@@ -23,7 +23,7 @@ TG_BOT_TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
 TG_ADMIN_ID = (os.getenv("ADMIN_CHAT_ID") or "").strip()
 TG_STORAGE_CHANNEL = (os.getenv("TELEGRAM_STORAGE_CHANNEL_ID") or TG_ADMIN_ID).strip()
 
-app = FastAPI(title="SENARA Academy API", version="3.3.0")
+app = FastAPI(title="SENARA Academy API", version="3.4.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -178,7 +178,7 @@ class TutorReq(BaseModel):
 def health():
     return {
         "ok": True,
-        "version": "3.3.0",
+        "version": "3.4.0",
         "postgres": db.is_postgres(),
         "gemini_configured": bool(GEMINI_API_KEY),
         "telegram_storage_ready": bool(TG_BOT_TOKEN and TG_STORAGE_CHANNEL),
@@ -462,7 +462,7 @@ def remove_lesson(lesson_id: int, x_teacher_secret: str = Header("")):
 
 
 
-# ---------------- LIVE TELEGRAM BOT Q&A FEED ----------------
+# ---------------- LIVE TELEGRAM BOT Q&A FEED & PERSONAL DASHBOARD ----------------
 
 class BotLogReq(BaseModel):
     student_name: str = "Student"
@@ -472,19 +472,41 @@ class BotLogReq(BaseModel):
     q_type: str = "qa"
     question: str
     answer: str
+    tg_user_id: str = ""
+    sync_code: str = ""
+
+
+class LinkReq(BaseModel):
+    student_key: str = "guest"
+    display_name: str = "Student"
+    sync_code: str
 
 
 @app.post("/api/bot/log")
 def bot_log(req: BotLogReq, x_admin_secret: str = Header("")):
     if x_admin_secret.strip() != ADMIN_SECRET:
         raise HTTPException(status_code=403, detail="Forbidden")
-    rid = db.log_bot_item(req.student_name, req.exam_level, req.subject, req.topic, req.q_type, req.question, req.answer)
+    rid = db.log_bot_item(
+        req.student_name, req.exam_level, req.subject, req.topic, req.q_type, req.question, req.answer,
+        tg_user_id=req.tg_user_id, sync_code=req.sync_code,
+    )
     return {"ok": True, "id": rid}
 
 
 @app.get("/api/bot/feed")
-def bot_feed(subject: str = "", limit: int = 40):
-    return {"ok": True, "items": db.list_bot_feed(subject=subject, limit=min(max(limit, 1), 60))}
+def bot_feed(subject: str = "", sync_code: str = "", scope: str = "all", limit: int = 40):
+    return {"ok": True, "items": db.list_bot_feed(subject=subject, sync_code=sync_code, scope=scope, limit=min(max(limit, 1), 60))}
+
+
+@app.get("/api/student/profile")
+def student_profile(sync_code: str = ""):
+    return {"ok": True, "profile": db.get_student_profile_by_code(sync_code)}
+
+
+@app.post("/api/student/link")
+def student_link(req: LinkReq):
+    db.link_student_code(req.student_key, req.display_name, req.sync_code)
+    return {"ok": True, "profile": db.get_student_profile_by_code(req.sync_code)}
 
 
 # ---------------- PRO SLIP SUBMISSION ----------------

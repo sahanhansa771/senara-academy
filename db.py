@@ -95,6 +95,9 @@ def init_db() -> None:
                         created_at TIMESTAMPTZ DEFAULT NOW()
                     );
                 """)
+                cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS sync_code TEXT DEFAULT '';")
+                cur.execute("ALTER TABLE bot_feed ADD COLUMN IF NOT EXISTS tg_user_id TEXT DEFAULT '';")
+                cur.execute("ALTER TABLE bot_feed ADD COLUMN IF NOT EXISTS sync_code TEXT DEFAULT '';")
     else:
         conn = _sqlite_conn()
         conn.executescript("""
@@ -158,6 +161,10 @@ def init_db() -> None:
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
         """)
+        for tbl, col in [("users", "sync_code"), ("bot_feed", "tg_user_id"), ("bot_feed", "sync_code")]:
+            cols = [r[1] for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()]
+            if col not in cols:
+                conn.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} TEXT DEFAULT ''")
         conn.commit()
         conn.close()
 
@@ -389,35 +396,54 @@ def delete_lesson(lesson_id: int) -> bool:
         return ok
 
 
-def log_bot_item(student_name: str, exam_level: str, subject: str, topic: str, q_type: str, question: str, answer: str) -> int:
+def log_bot_item(
+    student_name: str,
+    exam_level: str,
+    subject: str,
+    topic: str,
+    q_type: str,
+    question: str,
+    answer: str,
+    tg_user_id: str = "",
+    sync_code: str = "",
+) -> int:
     s_name = (student_name or "Student").strip().split()[0][:30]
+    s_code = (sync_code or "").strip().upper()[:20]
+    t_uid = (tg_user_id or "").strip()[:32]
     if is_postgres():
         with _pg_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute("""
-                    INSERT INTO bot_feed (student_name, exam_level, subject, topic, q_type, question, answer)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id;
-                """, (s_name, exam_level[:10], subject[:50], topic[:120], q_type[:20], question[:1500], answer[:4000]))
+                    INSERT INTO bot_feed (student_name, exam_level, subject, topic, q_type, question, answer, tg_user_id, sync_code)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id;
+                """, (s_name, exam_level[:10], subject[:50], topic[:120], q_type[:20], question[:1500], answer[:4000], t_uid, s_code))
                 return int(cur.fetchone()["id"])
     else:
         conn = _sqlite_conn()
         cur = conn.cursor()
         cur.execute("""
-            INSERT INTO bot_feed (student_name, exam_level, subject, topic, q_type, question, answer)
-            VALUES (?, ?, ?, ?, ?, ?, ?);
-        """, (s_name, exam_level[:10], subject[:50], topic[:120], q_type[:20], question[:1500], answer[:4000]))
+            INSERT INTO bot_feed (student_name, exam_level, subject, topic, q_type, question, answer, tg_user_id, sync_code)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+        """, (s_name, exam_level[:10], subject[:50], topic[:120], q_type[:20], question[:1500], answer[:4000], t_uid, s_code))
         conn.commit()
         rid = int(cur.lastrowid)
         conn.close()
         return rid
 
 
-def list_bot_feed(subject: str = "", limit: int = 40) -> List[Dict[str, Any]]:
-    where = ""
-    params: List[Any] = []
+def list_bot_feed(subject: str = "", sync_code: str = "", scope: str = "all", limit: int = 40) -> List[Dict[str, Any]]:
+    clauses, params = [], []
+    ph = "%s" if is_postgres() else "?"
     if subject.strip():
-        where = "WHERE subject = %s" if is_postgres() else "WHERE subject = ?"
+        clauses.append(f"subject = {ph}")
         params.append(subject.strip())
+    if scope == "mine":
+        sc = (sync_code or "").strip().upper()
+        if not sc:
+            return []
+        clauses.append(f"sync_code = {ph}")
+        params.append(sc)
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     if is_postgres():
         with _pg_conn() as conn:
             with conn.cursor() as cur:
@@ -441,3 +467,66 @@ def list_bot_feed(subject: str = "", limit: int = 40) -> List[Dict[str, Any]]:
         """, tuple(params + [limit])).fetchall()]
         conn.close()
         return rows
+
+
+def get_student_profile_by_code(sync_code: str) -> Dict[str, Any]:
+    sc = (sync_code or "").strip().upper()
+    if not sc:
+        return {"linked": False, "my_questions_count": 0}
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT COUNT(*) AS cnt, MAX(student_name) AS sname FROM bot_feed WHERE sync_code = %s;", (sc,))
+                bf = cur.fetchone()
+                cur.execute("SELECT display_name, total_correct, total_attempted, streak, is_pro FROM users WHERE sync_code = %s LIMIT 1;", (sc,))
+                u = cur.fetchone()
+                return {
+                    "linked": True,
+                    "sync_code": sc,
+                    "my_questions_count": int(bf["cnt"] or 0),
+                    "display_name": (u["display_name"] if u else None) or bf["sname"] or "Student",
+                    "total_correct": int(u["total_correct"]) if u else 0,
+                    "total_attempted": int(u["total_attempted"]) if u else 0,
+                    "streak": int(u["streak"]) if u else 0,
+                    "is_pro": bool(u["is_pro"]) if u else False,
+                }
+    else:
+        conn = _sqlite_conn()
+        bf = conn.execute("SELECT COUNT(*) AS cnt, MAX(student_name) AS sname FROM bot_feed WHERE sync_code = ?;", (sc,)).fetchone()
+        u = conn.execute("SELECT display_name, total_correct, total_attempted, streak, is_pro FROM users WHERE sync_code = ? LIMIT 1;", (sc,)).fetchone()
+        conn.close()
+        return {
+            "linked": True,
+            "sync_code": sc,
+            "my_questions_count": int(bf["cnt"] or 0),
+            "display_name": (u["display_name"] if u else None) or bf["sname"] or "Student",
+            "total_correct": int(u["total_correct"]) if u else 0,
+            "total_attempted": int(u["total_attempted"]) if u else 0,
+            "streak": int(u["streak"]) if u else 0,
+            "is_pro": bool(u["is_pro"]) if u else False,
+        }
+
+
+def link_student_code(student_key: str, display_name: str, sync_code: str) -> None:
+    sc = (sync_code or "").strip().upper()[:20]
+    sk = (student_key or "guest").strip()[:64]
+    dn = (display_name or "Student").strip()[:40]
+    if not sc:
+        return
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    INSERT INTO users (student_key, display_name, sync_code)
+                    VALUES (%s, %s, %s)
+                    ON CONFLICT (student_key) DO UPDATE SET sync_code = EXCLUDED.sync_code, display_name = EXCLUDED.display_name;
+                """, (sk, dn, sc))
+    else:
+        conn = _sqlite_conn()
+        conn.execute("""
+            INSERT INTO users (student_key, display_name, sync_code)
+            VALUES (?, ?, ?)
+            ON CONFLICT(student_key) DO UPDATE SET sync_code = excluded.sync_code, display_name = excluded.display_name;
+        """, (sk, dn, sc))
+        conn.commit()
+        conn.close()

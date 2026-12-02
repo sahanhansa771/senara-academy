@@ -141,6 +141,7 @@
     <div>
       <div class="greet-small" id="greetSmall">සුභ දවසක්</div>
       <div class="greet-name" id="greetName">Student</div>
+      <div id="syncBadge" style="font-size:12px; color:var(--accent); margin-top:3px;"></div>
     </div>
     <div style="display:flex; gap:14px; align-items:center;">
       <select id="lvlSel" onchange="onLevelChange()" style="width:auto; padding:7px 12px;">
@@ -235,12 +236,14 @@
       <div id="tutorOut" class="pre-box" style="display:none;"></div>
     </div>
     <div class="panel" style="margin-top:16px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <div>
-          <h3 style="margin:0;">💬 Telegram Bot සජීවී ප්‍රශ්න (Live Bot Q&amp;A Feed)</h3>
-          <div style="font-size:12.5px; color:var(--muted);">@SenaraALOLStudyBot වෙතින් සිසුන් අසන අලුත්ම ප්‍රශ්න හා පිළිතුරු</div>
+          <h3 style="margin:0;">👤 මගේ Personalized Bot Dashboard</h3>
+          <div style="font-size:12.5px; color:var(--muted);">@SenaraALOLStudyBot වෙතින් ඔබ අහන ප්‍රශ්න ඔබට පමණක් වෙනම මෙහි පෙන්වයි</div>
         </div>
-        <div style="display:flex; gap:8px; align-items:center;">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button class="btn-accent" id="btnScopeMine" onclick="setFeedScope('mine')">👤 මගේ ප්‍රශ්න</button>
+          <button class="btn-ghost" id="btnScopeAll" onclick="setFeedScope('all')">🌍 පොදු ප්‍රශ්න</button>
           <select id="botFeedSub" onchange="loadBotFeed()" style="width:auto; padding:7px 10px;">
             <option value="">සියලුම විෂයන්</option>
             <option value="Biology">Biology</option>
@@ -250,9 +253,24 @@
             <option value="Science">Science</option>
             <option value="General">General</option>
           </select>
-          <button class="btn-ghost" onclick="loadBotFeed()">🔄 Refresh</button>
+          <button class="btn-ghost" onclick="loadBotFeed()">🔄</button>
         </div>
       </div>
+
+      <div id="syncGuideBox" style="background:rgba(229,122,46,0.10); border:1px solid rgba(229,122,46,0.35); border-radius:12px; padding:14px; margin-bottom:12px;">
+        <div style="font-weight:700; color:var(--accent); margin-bottom:6px;">🔗 ඔබේ Telegram Bot ගිණුම Website එකට සම්බන්ධ කරගන්නේ කොහොමද?</div>
+        <div style="font-size:13.5px; line-height:1.7; color:var(--text);">
+          1. Telegram හි <strong>@SenaraALOLStudyBot</strong> වෙත ගොස් <code>/web</code> යනුවෙන් යවන්න.<br>
+          2. Bot එකෙන් ඔබට ලැබෙන <strong>රහස් Sync Code</strong> එක (උදා: <code>SN-4A9F12</code>) පහත කොටුවේ දාලා <strong>Connect</strong> ඔබන්න (හෝ Bot එකෙන් දෙන Link එක click කරන්න).<br>
+          3. ඉන්පසු ඔබ Bot එකෙන් අසන හැම ප්‍රශ්නයක්ම <strong>ඔබට පමණක් පෙනෙන</strong> ලෙස මෙහි save වේ!
+        </div>
+        <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+          <input id="syncCodeInput" placeholder="Bot එකෙන් ලැබුණු Code එක (උදා: SN-4A9F12)" style="max-width:290px;">
+          <button class="btn-accent" onclick="connectSyncCode()">🔗 Connect කරන්න</button>
+          <button class="btn-ghost" id="btnUnlink" onclick="unlinkSyncCode()" style="display:none;">Disconnect</button>
+        </div>
+      </div>
+
       <div id="botFeedList"></div>
     </div>
   </section>
@@ -803,17 +821,77 @@ async function deleteTeacherLesson(id, sec){
 }
 
 
+let FEED_SCOPE = localStorage.getItem('senara_sync_code') ? 'mine' : 'all';
+
+function updateSyncUI(){
+  const sc = localStorage.getItem('senara_sync_code') || '';
+  const badge = document.getElementById('syncBadge');
+  const inp = document.getElementById('syncCodeInput');
+  const unl = document.getElementById('btnUnlink');
+  if (inp && sc) inp.value = sc;
+  if (unl) unl.style.display = sc ? 'inline-block' : 'none';
+  if (badge) badge.textContent = sc ? `🔗 Telegram Linked (${sc}) • Personalized Mode` : '💡 /web මගින් Telegram Bot සම්බන්ධ කරන්න';
+  const bm = document.getElementById('btnScopeMine'), ba = document.getElementById('btnScopeAll');
+  if (bm && ba){
+    bm.className = FEED_SCOPE === 'mine' ? 'btn-accent' : 'btn-ghost';
+    ba.className = FEED_SCOPE === 'all' ? 'btn-accent' : 'btn-ghost';
+  }
+}
+
+function setFeedScope(sc){
+  FEED_SCOPE = sc;
+  updateSyncUI();
+  loadBotFeed();
+}
+
+async function connectSyncCode(codeOverride){
+  const raw = (codeOverride || document.getElementById('syncCodeInput').value || '').trim().toUpperCase();
+  if (!raw){ alert('Bot එකෙන් /web ගහලා ගත්ත Sync Code එක ඇතුළත් කරන්න.'); return; }
+  localStorage.setItem('senara_sync_code', raw);
+  FEED_SCOPE = 'mine';
+  try{
+    const r = await fetch(apiUrl('/api/student/link'), {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ student_key: STUDENT_KEY, display_name: document.getElementById('qName').value || 'Student', sync_code: raw })
+    });
+    const d = await r.json();
+    if (d.profile && d.profile.display_name && d.profile.display_name !== 'Student'){
+      saveName(d.profile.display_name);
+      document.getElementById('qName').value = d.profile.display_name;
+    }
+  }catch(_){}
+  updateSyncUI();
+  loadBotFeed();
+}
+
+function unlinkSyncCode(){
+  localStorage.removeItem('senara_sync_code');
+  document.getElementById('syncCodeInput').value = '';
+  FEED_SCOPE = 'all';
+  updateSyncUI();
+  loadBotFeed();
+}
+
 async function loadBotFeed(){
   const box = document.getElementById('botFeedList');
   if (!box) return;
-  box.innerHTML = '<div style="color:var(--muted);">⏳ Bot ප්‍රශ්න load වෙමින් පවතී...</div>';
+  updateSyncUI();
+  const sc = localStorage.getItem('senara_sync_code') || '';
+  if (FEED_SCOPE === 'mine' && !sc){
+    box.innerHTML = '<div style="color:var(--muted);">👆 ඉහත පියවර අනුව ඔබේ <strong>Sync Code</strong> එක Connect කළ පසු, ඔබ Bot එකෙන් අහන ප්‍රශ්න මෙහි පෙන්වයි.</div>';
+    return;
+  }
+  box.innerHTML = '<div style="color:var(--muted);">⏳ ප්‍රශ්න load වෙමින් පවතී...</div>';
   const sub = document.getElementById('botFeedSub').value;
   try{
-    const r = await fetch(apiUrl('/api/bot/feed?subject=' + encodeURIComponent(sub)));
+    const url = `/api/bot/feed?subject=${encodeURIComponent(sub)}&scope=${encodeURIComponent(FEED_SCOPE)}&sync_code=${encodeURIComponent(sc)}`;
+    const r = await fetch(apiUrl(url));
     const d = await r.json();
     const items = d.items || [];
     if (!items.length){
-      box.innerHTML = '<div style="color:var(--muted);">තවම Bot වෙතින් ප්‍රශ්න sync වී නැත.</div>';
+      box.innerHTML = FEED_SCOPE === 'mine'
+        ? '<div style="color:var(--muted);">ඔබ තවම Bot එකෙන් ප්‍රශ්න අසා නැත — @SenaraALOLStudyBot එකේ ප්‍රශ්නයක් ඇහුව ගමන් මෙතන පෙන්වයි!</div>'
+        : '<div style="color:var(--muted);">තවම Bot වෙතින් ප්‍රශ්න sync වී නැත.</div>';
       return;
     }
     box.innerHTML = items.map(it => `<div class="lesson-card" style="margin-top:10px;">
@@ -829,6 +907,13 @@ async function loadBotFeed(){
 }
 
 async function boot(){
+  const urlCode = new URLSearchParams(location.search).get('code');
+  if (urlCode) {
+    localStorage.setItem('senara_sync_code', urlCode.trim().toUpperCase());
+    FEED_SCOPE = 'mine';
+    history.replaceState({}, '', location.pathname);
+  }
+  updateSyncUI();
   const saved = localStorage.getItem('senara_stu_name') || 'Student';
   document.getElementById('qName').value = saved;
   document.getElementById('greetName').textContent = saved;
