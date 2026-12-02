@@ -753,10 +753,7 @@ async function uploadTeacherLesson(){
     const r = await fetch(apiUrl('/api/teacher/lessons/upload'), { method:'POST', headers:{'x-teacher-secret': sec}, body: fd });
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || 'Upload failed');
-    out.textContent = `✅ පාඩම #${d.lesson_id} සාර්ථකව Publish වුණා! සිසුන්ට දැන් '🎬 පාඩම්' tab එකෙන් නරඹන්න පුළුවන්.` + (d.ai_summary ? '
-
-🤖 AI Summary:
-' + d.ai_summary : '');
+    out.textContent = `✅ පාඩම #${d.lesson_id} සාර්ථකව Publish වුණා! සිසුන්ට දැන් '🎬 පාඩම්' tab එකෙන් නරඹන්න පුළුවන්.` + (d.ai_summary ? '\n\n🤖 AI Summary:\n' + d.ai_summary : '');
     document.getElementById('tTitle').value = '';
     document.getElementById('tFile').value = '';
     loadTeacherLessons();
