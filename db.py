@@ -96,6 +96,14 @@ def init_db() -> None:
                     );
                 """)
                 cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS sync_code TEXT DEFAULT '';")
+                cur.execute("""CREATE TABLE IF NOT EXISTS teachers (
+                    id SERIAL PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
+                    password_hash TEXT NOT NULL, workspace_name TEXT DEFAULT 'My Workspace',
+                    subjects TEXT DEFAULT '[]', created_at TIMESTAMPTZ DEFAULT NOW()
+                );""")
+                cur.execute("ALTER TABLE lessons ADD COLUMN IF NOT EXISTS teacher_id INTEGER REFERENCES teachers(id) ON DELETE CASCADE;")
+                cur.execute("ALTER TABLE lessons ADD COLUMN IF NOT EXISTS is_free BOOLEAN NOT NULL DEFAULT TRUE;")
+                cur.execute("ALTER TABLE lessons ADD COLUMN IF NOT EXISTS price_label TEXT DEFAULT '';" )
                 cur.execute("ALTER TABLE bot_feed ADD COLUMN IF NOT EXISTS tg_user_id TEXT DEFAULT '';")
                 cur.execute("ALTER TABLE bot_feed ADD COLUMN IF NOT EXISTS sync_code TEXT DEFAULT '';")
     else:
@@ -165,6 +173,15 @@ def init_db() -> None:
             cols = [r[1] for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()]
             if col not in cols:
                 conn.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} TEXT DEFAULT ''")
+        conn.execute("""CREATE TABLE IF NOT EXISTS teachers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL, workspace_name TEXT DEFAULT 'My Workspace',
+            subjects TEXT DEFAULT '[]', created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )""")
+        lesson_cols = [r[1] for r in conn.execute("PRAGMA table_info(lessons)").fetchall()]
+        if "teacher_id" not in lesson_cols: conn.execute("ALTER TABLE lessons ADD COLUMN teacher_id INTEGER REFERENCES teachers(id)")
+        if "is_free" not in lesson_cols: conn.execute("ALTER TABLE lessons ADD COLUMN is_free INTEGER NOT NULL DEFAULT 1")
+        if "price_label" not in lesson_cols: conn.execute("ALTER TABLE lessons ADD COLUMN price_label TEXT DEFAULT ''")
         conn.commit()
         conn.close()
 
@@ -296,22 +313,25 @@ def create_lesson(
     tg_message_id: str = "",
     video_url: str = "",
     ai_summary: str = "",
+    teacher_id: int = 0,
+    is_free: bool = True,
+    price_label: str = "",
 ) -> int:
     if is_postgres():
         with _pg_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute("""
-                    INSERT INTO lessons (teacher_name, exam_level, subject, topic, title, description, source_type, tg_file_id, tg_message_id, video_url, ai_summary)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id;
-                """, (teacher_name[:60], exam_level[:10], subject[:60], topic[:120], title[:140], description[:600], source_type[:20], tg_file_id[:200], tg_message_id[:60], video_url[:400], ai_summary[:1500]))
+                    INSERT INTO lessons (teacher_name, exam_level, subject, topic, title, description, source_type, tg_file_id, tg_message_id, video_url, ai_summary, teacher_id, is_free, price_label)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id;
+                """, (teacher_name[:60], exam_level[:10], subject[:60], topic[:120], title[:140], description[:600], source_type[:20], tg_file_id[:200], tg_message_id[:60], video_url[:400], ai_summary[:1500], teacher_id or None, is_free, price_label[:60]))
                 return int(cur.fetchone()["id"])
     else:
         conn = _sqlite_conn()
         cur = conn.cursor()
         cur.execute("""
-            INSERT INTO lessons (teacher_name, exam_level, subject, topic, title, description, source_type, tg_file_id, tg_message_id, video_url, ai_summary)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-        """, (teacher_name[:60], exam_level[:10], subject[:60], topic[:120], title[:140], description[:600], source_type[:20], tg_file_id[:200], tg_message_id[:60], video_url[:400], ai_summary[:1500]))
+            INSERT INTO lessons (teacher_name, exam_level, subject, topic, title, description, source_type, tg_file_id, tg_message_id, video_url, ai_summary, teacher_id, is_free, price_label)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        """, (teacher_name[:60], exam_level[:10], subject[:60], topic[:120], title[:140], description[:600], source_type[:20], tg_file_id[:200], tg_message_id[:60], video_url[:400], ai_summary[:1500], teacher_id or None, int(is_free), price_label[:60]))
         conn.commit()
         lid = int(cur.lastrowid)
         conn.close()
@@ -332,7 +352,7 @@ def list_lessons(exam_level: str = "", subject: str = "", limit: int = 50) -> Li
             with conn.cursor() as cur:
                 cur.execute(f"""
                     SELECT id, teacher_name, exam_level, subject, topic, title, description,
-                           source_type, video_url, ai_summary, views, created_at
+                           source_type, video_url, ai_summary, views, created_at, is_free, price_label, teacher_id
                     FROM lessons {where}
                     ORDER BY id DESC LIMIT %s;
                 """, tuple(params + [limit]))
@@ -346,7 +366,7 @@ def list_lessons(exam_level: str = "", subject: str = "", limit: int = 50) -> Li
         conn = _sqlite_conn()
         rows = [dict(r) for r in conn.execute(f"""
             SELECT id, teacher_name, exam_level, subject, topic, title, description,
-                   source_type, video_url, ai_summary, views, created_at
+                   source_type, video_url, ai_summary, views, created_at, is_free, price_label, teacher_id
             FROM lessons {where}
             ORDER BY id DESC LIMIT ?;
         """, tuple(params + [limit])).fetchall()]
@@ -542,3 +562,63 @@ def link_student_code(student_key: str, display_name: str, sync_code: str) -> No
         """, (sk, dn, sc))
         conn.commit()
         conn.close()
+
+
+def create_teacher(name: str, email: str, password_hash: str):
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("INSERT INTO teachers(name,email,password_hash) VALUES(%s,%s,%s) RETURNING id,name,email,workspace_name,subjects", (name[:80],email.lower()[:180],password_hash))
+                return dict(cur.fetchone())
+    conn=_sqlite_conn(); cur=conn.cursor()
+    cur.execute("INSERT INTO teachers(name,email,password_hash) VALUES(?,?,?)", (name[:80],email.lower()[:180],password_hash))
+    tid=cur.lastrowid; conn.commit(); row=dict(conn.execute("SELECT id,name,email,workspace_name,subjects FROM teachers WHERE id=?",(tid,)).fetchone()); conn.close(); return row
+
+
+def get_teacher_by_email(email: str):
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT * FROM teachers WHERE email=%s",(email.lower(),)); r=cur.fetchone(); return dict(r) if r else None
+    conn=_sqlite_conn(); r=conn.execute("SELECT * FROM teachers WHERE email=?",(email.lower(),)).fetchone(); conn.close(); return dict(r) if r else None
+
+
+def get_teacher(teacher_id: int):
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT id,name,email,workspace_name,subjects FROM teachers WHERE id=%s",(teacher_id,)); r=cur.fetchone(); return dict(r) if r else None
+    conn=_sqlite_conn(); r=conn.execute("SELECT id,name,email,workspace_name,subjects FROM teachers WHERE id=?",(teacher_id,)).fetchone(); conn.close(); return dict(r) if r else None
+
+
+def update_teacher(teacher_id: int, name: str, workspace_name: str, subjects: str):
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("UPDATE teachers SET name=%s,workspace_name=%s,subjects=%s WHERE id=%s RETURNING id,name,email,workspace_name,subjects",(name[:80],workspace_name[:100],subjects[:1000],teacher_id)); r=cur.fetchone(); return dict(r) if r else None
+    conn=_sqlite_conn(); conn.execute("UPDATE teachers SET name=?,workspace_name=?,subjects=? WHERE id=?",(name[:80],workspace_name[:100],subjects[:1000],teacher_id)); conn.commit(); r=conn.execute("SELECT id,name,email,workspace_name,subjects FROM teachers WHERE id=?",(teacher_id,)).fetchone(); conn.close(); return dict(r) if r else None
+
+
+def list_teacher_lessons(teacher_id: int):
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT id,teacher_name,exam_level,subject,topic,title,description,source_type,video_url,ai_summary,views,created_at,is_free,price_label FROM lessons WHERE teacher_id=%s ORDER BY id DESC",(teacher_id,))
+                return [dict(r) for r in cur.fetchall()]
+    conn=_sqlite_conn(); rows=[dict(r) for r in conn.execute("SELECT id,teacher_name,exam_level,subject,topic,title,description,source_type,video_url,ai_summary,views,created_at,is_free,price_label FROM lessons WHERE teacher_id=? ORDER BY id DESC",(teacher_id,)).fetchall()]; conn.close(); return rows
+
+
+def update_lesson_access(lesson_id: int, teacher_id: int, is_free: bool, price_label: str):
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("UPDATE lessons SET is_free=%s,price_label=%s WHERE id=%s AND teacher_id=%s RETURNING id",(is_free,price_label[:60],lesson_id,teacher_id)); return cur.fetchone() is not None
+    conn=_sqlite_conn(); cur=conn.execute("UPDATE lessons SET is_free=?,price_label=? WHERE id=? AND teacher_id=?",(int(is_free),price_label[:60],lesson_id,teacher_id)); conn.commit(); ok=cur.rowcount>0; conn.close(); return ok
+
+
+def delete_teacher_lesson(lesson_id: int, teacher_id: int):
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM lessons WHERE id=%s AND teacher_id=%s RETURNING id",(lesson_id,teacher_id)); return cur.fetchone() is not None
+    conn=_sqlite_conn(); cur=conn.execute("DELETE FROM lessons WHERE id=? AND teacher_id=?",(lesson_id,teacher_id)); conn.commit(); ok=cur.rowcount>0; conn.close(); return ok
