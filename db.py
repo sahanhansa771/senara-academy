@@ -40,16 +40,7 @@ def init_db() -> None:
                         streak INTEGER NOT NULL DEFAULT 0,
                         created_at TIMESTAMPTZ DEFAULT NOW()
                     );
-                    CREATE TABLE IF NOT EXISTS generated_bank (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                exam_level TEXT NOT NULL DEFAULT 'AL',
-                subject TEXT NOT NULL,
-                topic TEXT NOT NULL,
-                branch TEXT NOT NULL DEFAULT '',
-                question_json TEXT NOT NULL,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-            );
-        """)
+                """)
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS quiz_attempts (
                         id SERIAL PRIMARY KEY,
