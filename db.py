@@ -652,7 +652,13 @@ def save_harvested_mcqs(exam_level: str, subject: str, topic: str, branch: str, 
     if is_postgres():
         with _pg_conn() as conn:
             with conn.cursor() as cur:
+                cur.execute("SELECT question_json FROM generated_bank WHERE LOWER(subject) = LOWER(%s) ORDER BY id DESC LIMIT 400;", (subject[:60],))
+                existing = {json.loads(r["question_json"]).get("question", "").strip() for r in cur.fetchall() if r.get("question_json")}
                 for q in questions:
+                    qt = (q.get("question") or q.get("prompt") or "").strip()
+                    if not qt or qt in existing:
+                        continue
+                    existing.add(qt)
                     cur.execute(
                         "INSERT INTO generated_bank (exam_level, subject, topic, branch, question_json) VALUES (%s, %s, %s, %s, %s);",
                         (exam_level[:10], subject[:60], topic[:140], branch[:140], json.dumps(q, ensure_ascii=False)),
@@ -660,7 +666,13 @@ def save_harvested_mcqs(exam_level: str, subject: str, topic: str, branch: str, 
                     saved += 1
     else:
         conn = _sqlite_conn()
+        rows = conn.execute("SELECT question_json FROM generated_bank WHERE LOWER(subject) = LOWER(?) ORDER BY id DESC LIMIT 400;", (subject[:60],)).fetchall()
+        existing = {json.loads(r["question_json"]).get("question", "").strip() for r in rows if r["question_json"]}
         for q in questions:
+            qt = (q.get("question") or q.get("prompt") or "").strip()
+            if not qt or qt in existing:
+                continue
+            existing.add(qt)
             conn.execute(
                 "INSERT INTO generated_bank (exam_level, subject, topic, branch, question_json) VALUES (?, ?, ?, ?, ?);",
                 (exam_level[:10], subject[:60], topic[:140], branch[:140], json.dumps(q, ensure_ascii=False)),

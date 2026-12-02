@@ -185,7 +185,7 @@ class TutorReq(BaseModel):
 def health():
     return {
         "ok": True,
-        "version": "3.9.0",
+        "version": "3.9.2",
         "postgres": db.is_postgres(),
         "gemini_configured": bool(GEMINI_API_KEY),
         "telegram_storage_ready": bool(TG_BOT_TOKEN and TG_STORAGE_CHANNEL),
@@ -225,6 +225,10 @@ Return ONLY valid JSON:
     qs = [q for q in (data.get("questions") or []) if len(q.get("options") or []) == n_opts]
     if not qs:
         raise HTTPException(status_code=500, detail="Could not parse valid questions. Please retry.")
+    try:
+        db.save_harvested_mcqs(req.exam_level, req.subject, req.topic, "User AI Quiz", qs)
+    except Exception:
+        pass
     return {"ok": True, "questions": qs}
 
 

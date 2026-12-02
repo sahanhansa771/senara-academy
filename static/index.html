@@ -552,11 +552,29 @@ function getSelectedSubTopic(){
   return { sub, top };
 }
 
+
+function pickUnseen(pool, count){
+  const seen = new Set(JSON.parse(localStorage.getItem('senara_seen_qs') || '[]'));
+  let fresh = pool.filter(q => !seen.has(q.question));
+  if (fresh.length < count){
+    // Reset seen history for this pool only if exhausted, keeping current batch fresh
+    const poolSet = new Set(pool.map(q => q.question));
+    const kept = [...seen].filter(x => !poolSet.has(x));
+    localStorage.setItem('senara_seen_qs', JSON.stringify(kept));
+    fresh = [...pool];
+  }
+  fresh.sort(() => Math.random() - 0.5);
+  const picked = fresh.slice(0, count);
+  const upd = new Set(JSON.parse(localStorage.getItem('senara_seen_qs') || '[]'));
+  picked.forEach(q => upd.add(q.question));
+  localStorage.setItem('senara_seen_qs', JSON.stringify([...upd].slice(-500)));
+  return picked;
+}
+
 function startDailySlip(){
   const all = levelSubjects().flatMap(s => s.topics.flatMap(t => (t.questions||[]).map(q => ({ question: q.prompt, options: q.options, correct_index: q.answer, explanation: q.why, subId: s.id }))));
   if (!all.length) return;
-  all.sort(() => Math.random() - 0.5);
-  ACTIVE_QS = all.slice(0, 5); Q_IDX = 0; SCORE = 0;
+  ACTIVE_QS = pickUnseen(all, 5); Q_IDX = 0; SCORE = 0;
   go('quiz', document.querySelectorAll('.nav-btn')[1]);
   document.getElementById('scoreArea').style.display = 'none';
   document.getElementById('qStatus').textContent = '⚡ අද මිශ්‍ර ප්‍රශ්න 5 (Instant Bank)';
@@ -572,7 +590,7 @@ function startInstantBankQuiz(){
     const more = sub.topics.flatMap(t => (t.questions||[]).map(q => ({ question: q.prompt, options: q.options, correct_index: q.answer, explanation: q.why, subId: sub.id })));
     pool = [...pool, ...more.filter(m => !pool.some(p => p.question === m.question))];
   }
-  ACTIVE_QS = pool.slice(0, 5); Q_IDX = 0; SCORE = 0;
+  ACTIVE_QS = pickUnseen(pool, 5); Q_IDX = 0; SCORE = 0;
   document.getElementById('scoreArea').style.display = 'none';
   document.getElementById('qStatus').textContent = '⚡ ක්ෂණික Offline Bank (0ms)';
   renderQ();
