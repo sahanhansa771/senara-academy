@@ -1,0 +1,288 @@
+import base64
+import json
+import os
+import re
+from typing import Any, Dict, List, Optional
+
+import httpx
+from dotenv import load_dotenv
+from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+import db
+
+load_dotenv()
+
+GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or "").strip()
+ADMIN_SECRET = (os.getenv("ADMIN_SECRET") or "senara_admin_2026").strip()
+TG_BOT_TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
+TG_ADMIN_ID = (os.getenv("ADMIN_CHAT_ID") or "").strip()
+
+app = FastAPI(title="SENARA Academy API", version="1.0.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+db.init_db()
+
+CURRICULUM = {
+    "AL": {
+        "Biology": [
+            "ඒකකය 01 - ජීව විද්‍යාව හැඳින්වීම",
+            "ඒකකය 02 - ජීවයේ රසායනික හා සෛලීය පදනම",
+            "ඒකකය 03 - පරිණාමය සහ ජීවීන්ගේ විවිධත්වය",
+            "ඒකකය 04 - ශාක ආකාරය සහ ක්‍රියාකාරිත්වය",
+            "ඒකකය 05 - සත්ත්ව ආකාරය සහ ක්‍රියාකාරිත්වය",
+            "ඒකකය 06 - ප්‍රවේණිය",
+            "ඒකකය 07 - අණුක ජීව විද්‍යාව හා ප්‍රතිසංයෝජිත DNA තාක්ෂණය",
+            "ඒකකය 08 - පාරිසරික ජීව විද්‍යාව",
+            "ඒකකය 09 - ක්ෂුද්‍ර ජීව විද්‍යාව",
+            "ඒකකය 10 - ව්‍යවහාරික ජීව විද්‍යාව",
+        ],
+        "Physics": [
+            "ඒකකය 01 - මිනුම (Measurement)",
+            "ඒකකය 02 - යාන්ත්‍ර විද්‍යාව (Mechanics)",
+            "ඒකකය 03 - දෝලන හා තරංග (Oscillations & Waves)",
+            "ඒකකය 04 - තාප භෞතික විද්‍යාව (Thermal Physics)",
+            "ඒකකය 05 - ගුරුත්වාකර්ෂණ ක්ෂේත්‍ර",
+            "ඒකකය 06 - විද්‍යුත් ක්ෂේත්‍ර",
+            "ඒකකය 07 - ධාරා විද්‍යුතය (Current Electricity)",
+            "ඒකකය 08 - ඉලෙක්ට්‍රොනික විද්‍යාව (Electronics)",
+        ],
+        "Chemistry": [
+            "ඒකකය 01 - පරමාණුක ව්‍යුහය",
+            "ඒකකය 02 - ව්‍යුහය හා බන්ධන",
+            "ඒකකය 03 - රසායනික ගණනය කිරීම් (Stoichiometry)",
+            "ඒකකය 04 - පදාර්ථයේ වායු අවස්ථාව",
+            "ඒකකය 05 - ශක්ති විද්‍යාව (Energetics)",
+            "ඒකකය 06 - රසායනික සමතුලිතතාව",
+            "ඒකකය 07 - අයනික සමතුලිතතාව",
+            "ඒකකය 08 - කාබනික රසායනය (Organic Chemistry)",
+            "ඒකකය 09 - විද්‍යුත් රසායනය (Electrochemistry)",
+        ],
+        "Combined Maths": [
+            "ශුද්ධ ගණිතය - වර්ගජ සමීකරණ හා ශ්‍රිත",
+            "ශුද්ධ ගණිතය - අවකලනය හා අනුකලනය",
+            "ව්‍යවහාරික ගණිතය - චලිතය හා බල සමතුලිතතාව",
+            "ව්‍යවහාරික ගණිතය - සම්භාවිතාව හා සංඛ්‍යානය",
+        ],
+    },
+    "OL": {
+        "Science": [
+            "ජීවයේ රසායනික පදනම හා සෛල",
+            "චලිතය, බලය හා නිව්ටන් නියම",
+            "රසායනික ප්‍රතික්‍රියා හා අම්ල-භෂ්ම",
+            "විද්‍යුතය, චුම්බකත්වය හා ප්‍රකාශ විද්‍යාව",
+        ],
+        "Mathematics": [
+            "ප්‍රතිශත, පොලී හා අනුපාත",
+            "වීජ ගණිතය හා සමීකරණ",
+            "ජ්‍යාමිතිය හා ත්‍රිකෝණමිතිය",
+            "කුලක හා සම්භාවිතාව",
+        ],
+    },
+}
+
+
+async def call_gemini(prompt: str, image_bytes: Optional[bytes] = None, image_mime: str = "image/jpeg", json_mode: bool = False, max_tokens: int = 2600) -> str:
+    if not GEMINI_API_KEY:
+        raise HTTPException(status_code=500, detail="GEMINI_API_KEY is not configured on the server.")
+    parts: List[Dict[str, Any]] = [{"text": prompt}]
+    if image_bytes:
+        parts.append({"inline_data": {"mime_type": image_mime, "data": base64.b64encode(image_bytes).decode("ascii")}})
+
+    models = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3-flash-preview"]
+    last_err = ""
+    async with httpx.AsyncClient(timeout=45.0) as client:
+        for m in models:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={GEMINI_API_KEY}"
+            gen_cfg: Dict[str, Any] = {"temperature": 0.4, "maxOutputTokens": max_tokens}
+            if "gemini-3" in m:
+                gen_cfg["thinkingConfig"] = {"thinkingLevel": "minimal"}
+            if json_mode:
+                gen_cfg["responseMimeType"] = "application/json"
+            try:
+                r = await client.post(url, json={"contents": [{"parts": parts}], "generationConfig": gen_cfg})
+                if r.status_code in (400, 404, 429, 503):
+                    last_err = f"{m} HTTP {r.status_code}"
+                    continue
+                r.raise_for_status()
+                data = r.json()
+                cands = data.get("candidates") or []
+                if cands:
+                    txt = "".join(p.get("text", "") for p in cands[0].get("content", {}).get("parts", [])).strip()
+                    if txt:
+                        return txt
+            except Exception as exc:
+                last_err = str(exc)
+    raise HTTPException(status_code=502, detail=f"AI temporarily busy: {last_err}")
+
+
+def _extract_json(raw: str) -> Dict[str, Any]:
+    raw = re.sub(r"```(?:json)?|```", "", raw).strip()
+    s, e = raw.find("{"), raw.rfind("}")
+    if s != -1 and e > s:
+        raw = raw[s : e + 1]
+    raw = re.sub(r",\s*([}\]])", r"\1", raw)
+    return json.loads(raw)
+
+
+class QuizReq(BaseModel):
+    exam_level: str = "AL"
+    subject: str = "Physics"
+    topic: str = "යාන්ත්‍ර විද්‍යාව (Mechanics)"
+    count: int = 5
+
+
+class SubmitReq(BaseModel):
+    student_key: str = "guest"
+    display_name: str = "Student"
+    exam_level: str = "AL"
+    subject: str = "Physics"
+    topic: str = ""
+    score: int
+    total: int
+
+
+class PlanReq(BaseModel):
+    exam_level: str = "AL"
+    subjects: str = "Biology, Physics, Chemistry"
+    exam_date: str = "2026-08-10"
+    weak_areas: str = ""
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True, "postgres": db.is_postgres(), "gemini_configured": bool(GEMINI_API_KEY)}
+
+
+@app.get("/api/subjects")
+def get_subjects():
+    return {"ok": True, "curriculum": CURRICULUM}
+
+
+@app.post("/api/quiz/generate")
+async def generate_quiz(req: QuizReq):
+    n_opts = 5 if req.exam_level.upper() == "AL" else 4
+    prompt = f"""You are a senior Sri Lankan Department of Examinations {req.exam_level} {req.subject} paper setter.
+Topic: "{req.topic}"
+Create EXACTLY {min(max(req.count, 3), 10)} distinct, exam-grade MCQs strictly inside this topic.
+RULES:
+1. Write EVERYTHING in authentic Sri Lankan textbook Sinhala (නිල පෙළපොත් සිංහල). Use clean Unicode math (e.g. H₂SO₄, vₛ, 10⁻³, ΔH, λ) — NO raw LaTeX.
+2. Each question MUST have EXACTLY {n_opts} distinct options.
+3. "correct_index" is 0-based integer (0 to {n_opts - 1}).
+4. Include a crisp 1-2 sentence Sinhala "explanation" for each question.
+
+Return ONLY valid JSON:
+{{
+  "questions": [
+    {{
+      "question": "සිංහල ප්‍රශ්නය",
+      "options": ["opt1", "opt2", "opt3", "opt4"{', "opt5"' if n_opts == 5 else ''}],
+      "correct_index": 0,
+      "explanation": "කෙටි සිංහල පැහැදිලි කිරීම"
+    }}
+  ]
+}}"""
+    raw = await call_gemini(prompt, json_mode=True, max_tokens=3200)
+    data = _extract_json(raw)
+    qs = [q for q in (data.get("questions") or []) if len(q.get("options") or []) == n_opts]
+    if not qs:
+        raise HTTPException(status_code=500, detail="Could not parse valid questions. Please retry.")
+    return {"ok": True, "questions": qs}
+
+
+@app.post("/api/quiz/submit")
+def submit_quiz(req: SubmitReq):
+    user = db.record_quiz_score(req.student_key, req.display_name, req.exam_level, req.subject, req.topic, req.score, req.total)
+    return {"ok": True, "user": user}
+
+
+@app.get("/api/leaderboard")
+def leaderboard():
+    return {"ok": True, "rows": db.get_leaderboard(20)}
+
+
+@app.post("/api/grade-photo")
+async def grade_photo(
+    exam_level: str = Form("AL"),
+    subject: str = Form("Physics"),
+    question_text: str = Form(""),
+    student_text: str = Form(""),
+    photo: Optional[UploadFile] = File(None),
+):
+    img_bytes = await photo.read() if photo else None
+    if not img_bytes and not student_text.strip():
+        raise HTTPException(status_code=400, detail="Please provide a handwritten photo or answer text.")
+    prompt = f"""Senior Sri Lankan {exam_level} {subject} Examiner.
+Grade the student's answer strictly and encouragingly in Sinhala.
+Question/Topic: {question_text or 'Check the question written on the answer sheet'}
+Student Typed Text: {student_text or '[See attached handwritten photo]'}
+
+Provide:
+1. Estimated Marks (e.g. 7/10)
+2. ✓ නිවැරදි කරුණු (What is right)
+3. ✗ අඩුපාඩු / මඟහැරුණු කරුණු (What was missed)
+4. 💡 විභාග උපදෙස් (1-2 concise tips)"""
+    feedback = await call_gemini(prompt, image_bytes=img_bytes, image_mime=(photo.content_type if photo else "image/jpeg"), json_mode=False, max_tokens=1200)
+    return {"ok": True, "feedback": feedback}
+
+
+@app.post("/api/study-plan")
+async def study_plan(req: PlanReq):
+    prompt = f"""Create a practical, motivating 7-day Sri Lankan {req.exam_level} Study Plan in Sinhala.
+Subjects: {req.subjects}
+Exam Date: {req.exam_date}
+Weak Areas: {req.weak_areas or 'General revision'}
+Keep it structured by Day 1 to Day 7 with specific 45-min focus blocks, Past Paper practice slots, and memory tips."""
+    plan = await call_gemini(prompt, json_mode=False, max_tokens=1600)
+    return {"ok": True, "plan": plan}
+
+
+@app.post("/api/pro/submit-slip")
+async def submit_pro_slip(
+    student_key: str = Form(...),
+    display_name: str = Form(...),
+    phone: str = Form(""),
+    note: str = Form(""),
+    slip: UploadFile = File(...),
+):
+    raw = await slip.read()
+    if len(raw) > 4 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Slip image too large (max 4 MB).")
+    b64 = base64.b64encode(raw).decode("ascii")
+    req_id = db.create_pro_request(student_key, display_name, phone, note, b64)
+    if TG_BOT_TOKEN and TG_ADMIN_ID:
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                await client.post(
+                    f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage",
+                    json={
+                        "chat_id": TG_ADMIN_ID,
+                        "text": f"💳 New SENARA Academy Pro Slip #{req_id}\nName: {display_name}\nPhone: {phone}\nKey: {student_key}\nNote: {note}",
+                    },
+                )
+        except Exception:
+            pass
+    return {"ok": True, "request_id": req_id}
+
+
+@app.post("/api/admin/approve-pro/{req_id}")
+def approve_pro(req_id: int, x_admin_secret: str = Header("")):
+    if x_admin_secret != ADMIN_SECRET:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    s_key = db.approve_pro_request(req_id)
+    if not s_key:
+        raise HTTPException(status_code=404, detail="Request not found")
+    return {"ok": True, "approved_student_key": s_key}
+
+
+if os.path.isdir("static"):
+    app.mount("/", StaticFiles(directory="static", html=True), name="static")

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SENARA Academy — AI A/L &amp; O/L Study Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #070b18; --card: #0f172a; --card2: #162038; --line: rgba(56, 189, 248, 0.22);
+    --text: #f1f5f9; --muted: #94a3b8; --cyan: #38bdf8; --gold: #facc15; --green: #22c55e; --red: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(circle at top, #0f1e42 0%, var(--bg) 55%); color: var(--text); font-family: 'Noto Sans Sinhala', 'Plus Jakarta Sans', sans-serif; min-height: 100vh; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 18px 16px 64px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  .brand { font-size: 22px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 10px; }
+  .brand span { color: var(--cyan); }
+  .links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill-link { text-decoration: none; font-size: 13px; font-weight: 600; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); color: #e0f2fe; background: rgba(15, 23, 42, 0.8); }
+  .pill-link.gold { border-color: rgba(250, 204, 21, 0.5); color: var(--gold); }
+  .tabs { display: flex; gap: 8px; margin: 18px 0; overflow-x: auto; padding-bottom: 4px; }
+  .tab { border: 1px solid var(--line); background: var(--card); color: var(--muted); padding: 10px 16px; border-radius: 12px; cursor: pointer; font-weight: 600; white-space: nowrap; font-family: inherit; }
+  .tab.active { background: linear-gradient(135deg, #0284c7, #4f46e5); color: #fff; border-color: transparent; }
+  .panel { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
+  .panel.active { display: block; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  select, input, textarea { width: 100%; background: var(--card2); color: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; }
+  button.primary { background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff; border: 0; border-radius: 12px; padding: 12px 20px; font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  button.secondary { background: var(--card2); color: var(--cyan); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .q-card { background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-top: 14px; }
+  .opt { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 10px 14px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(148, 163, 184, 0.25); color: #fff; border-radius: 10px; cursor: pointer; font-family: inherit; font-size: 14px; }
+  .opt.correct { border-color: var(--green); background: rgba(34, 197, 94, 0.18); }
+  .opt.wrong { border-color: var(--red); background: rgba(239, 68, 68, 0.18); }
+  .exp { margin-top: 10px; font-size: 13.5px; color: #bae6fd; background: rgba(56, 189, 248, 0.08); padding: 10px; border-radius: 10px; }
+  .pre-box { white-space: pre-wrap; background: var(--card2); border: 1px solid var(--line); padding: 14px; border-radius: 12px; margin-top: 14px; line-height: 1.7; font-size: 14.5px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid rgba(148, 163, 184, 0.18); text-align: left; font-size: 14px; }
+  th { color: var(--cyan); }
+  .countdown { background: linear-gradient(135deg, rgba(14, 165, 233, 0.15), rgba(99, 102, 241, 0.15)); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">🎓 <span>SENARA</span> Academy</div>
+    <div class="links">
+      <a class="pill-link" href="https://senara-cloud-app.pages.dev/" target="_blank">🤖 3D AI Avatar</a>
+      <a class="pill-link gold" href="https://t.me/SenaraALOLStudyBot" target="_blank">📱 Telegram Study Bot</a>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="openTab('quiz', this)">⚡ Web Quiz &amp; Score Card</button>
+    <button class="tab" onclick="openTab('grader', this)">📸 AI Photo Grader</button>
+    <button class="tab" onclick="openTab('plan', this)">🗓️ Study Plan</button>
+    <button class="tab" onclick="openTab('top', this)">🏆 Leaderboard</button>
+    <button class="tab" onclick="openTab('pro', this)">⭐ SENARA Pro</button>
+  </div>
+
+  <!-- QUIZ TAB -->
+  <section id="tab-quiz" class="panel active">
+    <div class="grid2">
+      <div><label>ඔබේ නම (Leaderboard සඳහා)</label><input id="qName" value="Student"></div>
+      <div><label>විභාගය</label><select id="qLvl" onchange="fillSubjects()"><option value="AL">A/L (උසස් පෙළ)</option><option value="OL">O/L (සාමාන්‍ය පෙළ)</option></select></div>
+      <div><label>විෂය</label><select id="qSub" onchange="fillTopics()"></select></div>
+      <div><label>ඒකකය / පාඩම</label><select id="qTopic"></select></div>
+    </div>
+    <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+      <button class="primary" onclick="startQuiz()">🚀 ප්‍රශ්න 5ක් ආරම්භ කරන්න</button>
+      <span id="qStatus" style="font-size:13px; color:var(--muted);"></span>
+    </div>
+    <div id="quizArea"></div>
+    <div id="scoreArea" style="display:none; margin-top:18px; text-align:center;">
+      <canvas id="scoreCanvas" width="720" height="420" style="max-width:100%; border-radius:16px; border:1px solid var(--line);"></canvas>
+      <div style="margin-top:10px;"><button class="secondary" onclick="downloadScoreCard()">⬇️ Score Card PNG Download කරන්න (WhatsApp Status)</button></div>
+    </div>
+  </section>
+
+  <!-- PHOTO GRADER TAB -->
+  <section id="tab-grader" class="panel">
+    <div class="grid2">
+      <div><label>විභාගය</label><select id="gLvl"><option value="AL">A/L</option><option value="OL">O/L</option></select></div>
+      <div><label>විෂය</label><input id="gSub" value="Physics"></div>
+    </div>
+    <div style="margin-top:12px;"><label>ප්‍රශ්නය (Optional)</label><input id="gQ" placeholder="උදා: නිව්ටන්ගේ දෙවන නියමය පැහැදිලි කරන්න"></div>
+    <div style="margin-top:12px;"><label>ලියපු පිළිතුරු කොළයේ Photo එක</label><input id="gFile" type="file" accept="image/*"></div>
+    <div style="margin-top:12px;"><label>හෝ Text වලින් පිළිතුර</label><textarea id="gTxt" rows="3" placeholder="ඔබේ පිළිතුර මෙතන type කරන්න..."></textarea></div>
+    <button class="primary" style="margin-top:14px;" onclick="gradeAnswer()">🤖 AI ලකුණු බලන්න</button>
+    <div id="gOut" class="pre-box" style="display:none;"></div>
+  </section>
+
+  <!-- STUDY PLAN TAB -->
+  <section id="tab-plan" class="panel">
+    <div class="countdown">
+      <div><strong>🎯 විභාග ඉලක්ක ගණනය (Exam Countdown)</strong><div id="cdText" style="color:var(--gold); font-size:18px; font-weight:700; margin-top:4px;">දින ගණන බලමු...</div></div>
+      <div><input id="pDate" type="date" value="2026-08-10" onchange="updateCountdown()"></div>
+    </div>
+    <div class="grid2">
+      <div><label>විභාගය</label><select id="pLvl"><option value="AL">A/L</option><option value="OL">O/L</option></select></div>
+      <div><label>විෂයන්</label><input id="pSubs" value="Biology, Physics, Chemistry"></div>
+    </div>
+    <div style="margin-top:12px;"><label>අමාරු පාඩම් (Weak Areas)</label><input id="pWeak" placeholder="උදා: Organic Chemistry, Electronics, Genetics"></div>
+    <button class="primary" style="margin-top:14px;" onclick="makePlan()">🗓️ දින 7 Study Plan එක හදන්න</button>
+    <div id="pOut" class="pre-box" style="display:none;"></div>
+  </section>
+
+  <!-- LEADERBOARD TAB -->
+  <section id="tab-top" class="panel">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3 style="margin:0;">🏆 සමස්ත ප්‍රමුඛතා ලැයිස්තුව</h3>
+      <button class="secondary" onclick="loadTop()">🔄 Refresh</button>
+    </div>
+    <table><thead><tr><th>#</th><th>ශිෂ්‍යයා</th><th>විභාගය</th><th>නිවැරදි</th><th>Streak</th></tr></thead><tbody id="topBody"></tbody></table>
+  </section>
+
+  <!-- PRO TAB -->
+  <section id="tab-pro" class="panel">
+    <h3 style="margin-top:0;">⭐ SENARA Academy Pro (Rs. 490 / මාසයකට)</h3>
+    <p style="color:var(--muted); font-size:14.5px;">Unlimited AI Photo Marking, Past-Paper Packs, සහ Priority 3D AI Avatar සඳහා Bank Transfer / eZ Cash Slip එක upload කරන්න.</p>
+    <div class="grid2">
+      <div><label>ඔබේ නම</label><input id="proName" placeholder="Sahan Hansa"></div>
+      <div><label>WhatsApp / Phone අංකය</label><input id="proPhone" placeholder="07X XXX XXXX"></div>
+    </div>
+    <div style="margin-top:12px;"><label>Bank Slip / Receipt Photo</label><input id="proFile" type="file" accept="image/*" required></div>
+    <div style="margin-top:12px;"><label>සටහන (Optional)</label><input id="proNote" placeholder="Bank / Reference"></div>
+    <button class="primary" style="margin-top:14px;" onclick="submitPro()">💳 Slip එක Upload කරන්න</button>
+    <div id="proOut" class="pre-box" style="display:none;"></div>
+  </section>
+</div>
+
+<script>
+// Set your deployed Render backend URL here when hosting frontend on Cloudflare Pages:
+const API_BASE = new URLSearchParams(location.search).get('api') || localStorage.getItem('senara_academy_api') || (location.hostname.endsWith('.pages.dev') ? '' : '');
+const STUDENT_KEY = localStorage.getItem('senara_stu_key') || (() => { const k = 'stu_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('senara_stu_key', k); return k; })();
+
+let CURR = {};
+let ACTIVE_QS = [], Q_IDX = 0, SCORE = 0;
+
+function apiUrl(p){ return (API_BASE || '').replace(/\/$/, '') + p; }
+
+function openTab(name, btn){
+  document.querySelectorAll('.panel').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'top') loadTop();
+}
+
+async function init(){
+  updateCountdown();
+  try{
+    const r = await fetch(apiUrl('/api/subjects'));
+    const d = await r.json();
+    CURR = d.curriculum || {};
+    fillSubjects();
+  }catch(_){}
+}
+
+function fillSubjects(){
+  const lvl = document.getElementById('qLvl').value;
+  const subs = Object.keys(CURR[lvl] || {});
+  const el = document.getElementById('qSub');
+  el.innerHTML = subs.map(s => `<option value="${s}">${s}</option>`).join('');
+  fillTopics();
+}
+
+function fillTopics(){
+  const lvl = document.getElementById('qLvl').value;
+  const sub = document.getElementById('qSub').value;
+  const tops = (CURR[lvl] && CURR[lvl][sub]) || [];
+  document.getElementById('qTopic').innerHTML = tops.map(t => `<option value="${t}">${t}</option>`).join('');
+}
+
+async function startQuiz(){
+  const st = document.getElementById('qStatus');
+  st.textContent = '⚡ ප්‍රශ්න සකසමින් පවතී...';
+  document.getElementById('scoreArea').style.display = 'none';
+  try{
+    const r = await fetch(apiUrl('/api/quiz/generate'), {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ exam_level: qLvl.value, subject: qSub.value, topic: qTopic.value, count: 5 })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Error');
+    ACTIVE_QS = d.questions || []; Q_IDX = 0; SCORE = 0;
+    st.textContent = '';
+    renderQ();
+  }catch(e){ st.textContent = '❌ ' + e.message; }
+}
+
+function renderQ(){
+  const area = document.getElementById('quizArea');
+  if (Q_IDX >= ACTIVE_QS.length){ finishQuiz(); return; }
+  const q = ACTIVE_QS[Q_IDX];
+  area.innerHTML = `<div class="q-card"><div style="color:var(--gold); font-size:13px; font-weight:700;">ප්‍රශ්නය ${Q_IDX+1} / ${ACTIVE_QS.length}</div><div style="margin:8px 0; font-size:16px; font-weight:600;">${q.question}</div>${q.options.map((o,i)=>`<button class="opt" onclick="pickOpt(${i}, this)">${i+1}. ${o}</button>`).join('')}<div id="qExp"></div></div>`;
+}
+
+function pickOpt(i, btn){
+  const q = ACTIVE_QS[Q_IDX];
+  const btns = document.querySelectorAll('#quizArea .opt');
+  btns.forEach(b => b.disabled = true);
+  if (i === q.correct_index){ btn.classList.add('correct'); SCORE++; }
+  else { btn.classList.add('wrong'); if (btns[q.correct_index]) btns[q.correct_index].classList.add('correct'); }
+  document.getElementById('qExp').innerHTML = `<div class="exp">💡 ${q.explanation || ''}<div style="margin-top:10px;"><button class="primary" onclick="Q_IDX++;renderQ()">ඊළඟ ➡️</button></div></div>`;
+}
+
+async function finishQuiz(){
+  document.getElementById('quizArea').innerHTML = `<div class="q-card" style="text-align:center;"><h3>🎉 අවසන්! ලකුණු: ${SCORE} / ${ACTIVE_QS.length}</h3></div>`;
+  try{
+    await fetch(apiUrl('/api/quiz/submit'), {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ student_key: STUDENT_KEY, display_name: qName.value, exam_level: qLvl.value, subject: qSub.value, topic: qTopic.value, score: SCORE, total: ACTIVE_QS.length })
+    });
+  }catch(_){}
+  drawScoreCard();
+}
+
+function drawScoreCard(){
+  const area = document.getElementById('scoreArea');
+  area.style.display = 'block';
+  const c = document.getElementById('scoreCanvas'), ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0,0,720,420); g.addColorStop(0,'#091128'); g.addColorStop(1,'#1e1b4b');
+  ctx.fillStyle = g; ctx.fillRect(0,0,720,420);
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4; ctx.strokeRect(18,18,684,384);
+  ctx.fillStyle = '#facc15'; ctx.font = 'bold 26px sans-serif'; ctx.fillText('SENARA ACADEMY • SCORE CARD', 44, 74);
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 74px sans-serif'; ctx.fillText(`${SCORE} / ${ACTIVE_QS.length}`, 44, 180);
+  ctx.fillStyle = '#7dd3fc'; ctx.font = '24px sans-serif'; ctx.fillText(`${qName.value} • ${qLvl.value} ${qSub.value}`, 44, 240);
+  ctx.fillStyle = '#cbd5e1'; ctx.font = '18px sans-serif'; ctx.fillText(qTopic.value.slice(0,55), 44, 282);
+  ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 20px sans-serif'; ctx.fillText('Try Free: t.me/SenaraALOLStudyBot', 44, 360);
+}
+
+function downloadScoreCard(){
+  const a = document.createElement('a');
+  a.download = 'senara_score_card.png';
+  a.href = document.getElementById('scoreCanvas').toDataURL('image/png');
+  a.click();
+}
+
+async function gradeAnswer(){
+  const out = document.getElementById('gOut'); out.style.display = 'block'; out.textContent = '🤖 AI පිළිතුර පරීක්ෂා කරමින් පවතී...';
+  const fd = new FormData();
+  fd.append('exam_level', gLvl.value); fd.append('subject', gSub.value);
+  fd.append('question_text', gQ.value); fd.append('student_text', gTxt.value);
+  if (gFile.files[0]) fd.append('photo', gFile.files[0]);
+  try{
+    const r = await fetch(apiUrl('/api/grade-photo'), { method:'POST', body: fd });
+    const d = await r.json();
+    out.textContent = r.ok ? d.feedback : ('❌ ' + (d.detail || 'Error'));
+  }catch(e){ out.textContent = '❌ ' + e.message; }
+}
+
+function updateCountdown(){
+  const target = new Date(document.getElementById('pDate').value);
+  const diff = Math.max(0, Math.ceil((target - new Date()) / 86400000));
+  document.getElementById('cdText').textContent = `විභාගයට තව දින ${diff} ක් ඉතිරිව ඇත`;
+}
+
+async function makePlan(){
+  const out = document.getElementById('pOut'); out.style.display = 'block'; out.textContent = '🗓️ Study Plan එක හදමින් පවතී...';
+  try{
+    const r = await fetch(apiUrl('/api/study-plan'), {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ exam_level: pLvl.value, subjects: pSubs.value, exam_date: pDate.value, weak_areas: pWeak.value })
+    });
+    const d = await r.json();
+    out.textContent = r.ok ? d.plan : ('❌ ' + (d.detail || 'Error'));
+  }catch(e){ out.textContent = '❌ ' + e.message; }
+}
+
+async function loadTop(){
+  const tb = document.getElementById('topBody');
+  try{
+    const r = await fetch(apiUrl('/api/leaderboard'));
+    const d = await r.json();
+    tb.innerHTML = (d.rows || []).map((u, i) => `<tr><td>${i+1}</td><td>${u.display_name}${u.is_pro?' ⭐':''}</td><td>${u.exam_level}</td><td>✓ ${u.total_correct}/${u.total_attempted}</td><td>🔥 ${u.streak}</td></tr>`).join('') || '<tr><td colspan="5">තවම සිසුන් නැත.</td></tr>';
+  }catch(_){}
+}
+
+async function submitPro(){
+  const out = document.getElementById('proOut'); out.style.display = 'block';
+  if (!proFile.files[0]){ out.textContent = '⚠️ කරුණාකර Bank Slip photo එක තෝරන්න.'; return; }
+  out.textContent = '⏳ Upload වෙමින් පවතී...';
+  const fd = new FormData();
+  fd.append('student_key', STUDENT_KEY); fd.append('display_name', proName.value || 'Student');
+  fd.append('phone', proPhone.value); fd.append('note', proNote.value); fd.append('slip', proFile.files[0]);
+  try{
+    const r = await fetch(apiUrl('/api/pro/submit-slip'), { method:'POST', body: fd });
+    const d = await r.json();
+    out.textContent = r.ok ? `✅ Request #${d.request_id} යවන ලදී! Admin පරීක්ෂා කළ වහාම Pro unlock වේ.` : ('❌ ' + (d.detail || 'Error'));
+  }catch(e){ out.textContent = '❌ ' + e.message; }
+}
+
+init();
+</script>
+</body>
+</html>
