@@ -133,7 +133,7 @@
 
 <script>
 // Set your deployed Render backend URL here when hosting frontend on Cloudflare Pages:
-const API_BASE = new URLSearchParams(location.search).get('api') || localStorage.getItem('senara_academy_api') || (location.hostname.endsWith('.pages.dev') ? '' : '');
+const API_BASE = new URLSearchParams(location.search).get('api') || localStorage.getItem('senara_academy_api') || (location.hostname.endsWith('.pages.dev') ? 'https://senara-academy.onrender.com' : '');
 const STUDENT_KEY = localStorage.getItem('senara_stu_key') || (() => { const k = 'stu_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('senara_stu_key', k); return k; })();
 
 let CURR = {};
