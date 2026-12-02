@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SENARA Academy — Sri Lanka A/L &amp; O/L Study Desk</title>
+<meta name="description" content="Sri Lanka's AI-powered A/L & O/L Study Desk — Instant Past-Paper MCQs, Spaced Flashcards, Pomodoro Timer, AI Photo Marking & 3D AI Avatar.">
+<meta property="og:title" content="SENARA Academy — A/L & O/L Study Desk">
+<meta property="og:description" content="Practice A/L & O/L MCQs, Flip Flashcards, AI Photo Marking & Study Plans in Sinhala and English.">
+<meta property="og:image" content="/og.jpg">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0c1210; --sidebar: #0a0f0d; --surface: #131c18; --surface2: #192520;
+    --line: rgba(255, 255, 255, 0.09); --text: #f3f1eb; --muted: #9aa59f;
+    --paper: #f6f2e8; --paper-ink: #1a211d; --paper-mute: #5a635e;
+    --accent: #e57a2e; --accent-hover: #f28a3d; --green: #22c55e; --red: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Noto Sans Sinhala', 'Plus Jakarta Sans', sans-serif; min-height: 100vh; display: flex; }
+
+  /* Sidebar */
+  aside { width: 235px; background: var(--sidebar); border-right: 1px solid var(--line); padding: 22px 14px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; position: sticky; top: 0; height: 100vh; }
+  .brand { display: flex; align-items: center; gap: 11px; padding: 6px 10px 18px; }
+  .brand-mark { width: 34px; height: 34px; border-radius: 9px; background: var(--accent); color: #16110c; font-weight: 800; font-size: 18px; display: grid; place-items: center; font-family: 'Fraunces', serif; }
+  .brand-name { font-family: 'Fraunces', serif; font-size: 17px; font-weight: 700; line-height: 1.1; }
+  .brand-sub { font-size: 11.5px; color: var(--muted); }
+  .nav-btn { display: flex; align-items: center; gap: 11px; width: 100%; border: 0; background: transparent; color: var(--muted); padding: 10px 12px; border-radius: 10px; font-size: 14.5px; font-weight: 600; cursor: pointer; font-family: inherit; text-align: left; transition: 0.15s; }
+  .nav-btn:hover { background: rgba(255,255,255,0.04); color: var(--text); }
+  .nav-btn.active { background: var(--surface2); color: var(--accent); }
+  .side-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .lang-toggle { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px; gap: 4px; }
+  .lang-pill { flex: 1; border: 0; background: transparent; color: var(--muted); border-radius: 999px; padding: 6px 10px; font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .lang-pill.active { background: var(--accent); color: #16110c; }
+  .ext-link { text-decoration: none; font-size: 12.5px; color: var(--muted); padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); text-align: center; display: block; transition: 0.15s; }
+  .ext-link:hover { border-color: var(--accent); color: var(--text); }
+
+  /* Main Area */
+  main { flex: 1; padding: 26px clamp(18px, 4vw, 48px) 80px; max-width: 1060px; margin: 0 auto; width: 100%; }
+  .topbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+  .greet-small { font-size: 13px; color: var(--muted); }
+  .greet-name { font-family: 'Fraunces', 'Noto Sans Sinhala', serif; font-size: clamp(26px, 3.5vw, 36px); font-weight: 700; margin: 2px 0 0; }
+  .xp-box { text-align: right; }
+  .xp-val { font-family: 'Fraunces', serif; font-size: 28px; font-weight: 700; color: var(--accent); line-height: 1; }
+  .xp-lbl { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* Home Hero: Warm Paper Daily Slip + Pomodoro Timer */
+  .hero-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 18px; margin-bottom: 22px; }
+  .paper-card { background: var(--paper); color: var(--paper-ink); border-radius: 18px; padding: 24px 26px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .paper-kicker { font-size: 12.5px; font-weight: 700; color: #2d6a4f; margin-bottom: 6px; }
+  .paper-title { font-family: 'Fraunces', 'Noto Sans Sinhala', serif; font-size: 28px; font-weight: 700; margin: 0 0 8px; }
+  .paper-desc { font-size: 14px; color: var(--paper-mute); margin: 0 0 16px; line-height: 1.6; max-width: 40ch; }
+  .days-ring { width: 84px; height: 84px; border-radius: 50%; border: 2px solid var(--accent); display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; color: var(--accent); }
+  .days-num { font-family: 'Fraunces', serif; font-size: 26px; font-weight: 700; line-height: 1; }
+  .days-lbl { font-size: 11.5px; margin-top: 2px; }
+
+  .pomo-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 22px 24px; display: flex; flex-direction: column; justify-content: space-between; }
+  .pomo-time { font-family: 'Fraunces', serif; font-size: 46px; font-weight: 700; line-height: 1.1; margin: 6px 0 14px; color: var(--text); }
+
+  .btn-accent { background: var(--accent); color: #16110c; border: 0; border-radius: 11px; padding: 11px 18px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; transition: 0.15s; }
+  .btn-accent:hover { background: var(--accent-hover); }
+  .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--line); border-radius: 11px; padding: 10px 15px; font-size: 13.5px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .btn-ghost:hover { border-color: var(--accent); }
+
+  .sub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 12px; }
+  .sub-card { background: var(--surface); border: 1px solid var(--line); border-radius: 15px; padding: 16px 18px; cursor: pointer; transition: 0.15s; }
+  .sub-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .sub-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .sub-ico { width: 38px; height: 38px; border-radius: 10px; background: rgba(229, 122, 46, 0.14); color: var(--accent); display: grid; place-items: center; font-size: 18px; }
+  .bar-bg { height: 6px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+  .bar-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s; }
+
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+  select, input, textarea { width: 100%; background: var(--surface2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; }
+
+  .q-card { background: var(--surface2); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-top: 14px; }
+  .opt { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 11px 14px; background: rgba(12, 18, 16, 0.7); border: 1px solid var(--line); color: var(--text); border-radius: 10px; cursor: pointer; font-family: inherit; font-size: 14.5px; }
+  .opt:hover:not(:disabled) { border-color: var(--accent); }
+  .opt.correct { border-color: var(--green); background: rgba(34, 197, 94, 0.18); }
+  .opt.wrong { border-color: var(--red); background: rgba(239, 68, 68, 0.18); }
+  .exp { margin-top: 12px; font-size: 14px; color: #e2e8f0; background: rgba(229, 122, 46, 0.12); border-left: 3px solid var(--accent); padding: 11px 14px; border-radius: 8px; }
+
+  .fc-card { max-width: 600px; margin: 18px auto; min-height: 230px; background: var(--paper); color: var(--paper-ink); border-radius: 18px; padding: 28px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; cursor: pointer; }
+  .fact-item { background: var(--surface2); border-left: 3px solid var(--accent); padding: 12px 14px; border-radius: 10px; margin-bottom: 10px; }
+  .pre-box { white-space: pre-wrap; background: var(--surface2); border: 1px solid var(--line); padding: 14px; border-radius: 12px; margin-top: 14px; line-height: 1.75; font-size: 14.5px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; font-size: 14px; }
+  th { color: var(--accent); }
+
+  @media (max-width: 820px) {
+    body { flex-direction: column; }
+    aside { width: 100%; height: auto; position: static; flex-direction: row; flex-wrap: wrap; padding: 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .brand { padding: 4px 8px; }
+    .nav-btn { width: auto; padding: 8px 11px; font-size: 13px; }
+    .side-bottom { flex-direction: row; width: 100%; margin-top: 6px; padding-top: 8px; }
+    .hero-grid { grid-template-columns: 1fr; }
+  }
+  .lesson-card { background: var(--surface2); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-top: 14px; }
+  .lesson-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); margin: 6px 0 10px; }
+  .badge { background: rgba(229, 122, 46, 0.16); color: var(--accent); padding: 3px 9px; border-radius: 999px; font-weight: 700; font-size: 11.5px; }
+  .video-wrap { width: 100%; border-radius: 12px; overflow: hidden; background: #000; margin-top: 10px; border: 1px solid var(--line); }
+  .video-wrap video, .video-wrap iframe { width: 100%; max-height: 420px; display: block; border: 0; }
+  button, input, select, textarea { min-height: 42px; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 560px) { main { padding: 18px 12px 60px; } .panel { padding: 16px; } .nav-btn { font-size: 12px; } .topbar { align-items: flex-start; } .xp-val { font-size: 23px; } .paper-card { padding: 18px; } .paper-title { font-size: 23px; } }
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand">
+    <div class="brand-mark">S</div>
+    <div><div class="brand-name">SENARA</div><div class="brand-sub">Academy</div></div>
+  </div>
+  <button class="nav-btn active" onclick="go('home', this)">☀️ <span data-i18n="nav_home">අද</span></button>
+  <button class="nav-btn" onclick="go('quiz', this)">⚡ <span data-i18n="nav_quiz">ප්‍රශ්න</span></button>
+  <button class="nav-btn" onclick="go('cards', this)">🃏 <span data-i18n="nav_cards">කාඩ්</span></button>
+  <button class="nav-btn" onclick="go('desk', this)">📖 <span data-i18n="nav_desk">මේසය</span></button>
+  <button class="nav-btn" onclick="go('plan', this)">📅 <span data-i18n="nav_plan">සැලැස්ම</span></button>
+  <button class="nav-btn" onclick="go('grader', this)">📸 <span data-i18n="nav_grader">ලකුණු</span></button>
+  <button class="nav-btn" onclick="go('top', this)">📊 <span data-i18n="nav_top">ප්‍රගතිය</span></button>
+  <button class="nav-btn" onclick="go('pro', this)">⭐ <span>Pro</span></button>
+  <button class="nav-btn" onclick="go('lessons', this)">🎬 <span data-i18n="nav_lessons">පාඩම්</span></button>
+  <button class="nav-btn" onclick="go('teacher', this)">👨‍🏫 <span data-i18n="nav_teacher">ගුරු</span></button>
+
+  <div class="side-bottom">
+    <div class="lang-toggle">
+      <button class="lang-pill active" id="btnSi" onclick="setLang('si')">සිං</button>
+      <button class="lang-pill" id="btnEn" onclick="setLang('en')">EN</button>
+    </div>
+    <a class="ext-link" href="https://senara-cloud-app.pages.dev/" target="_blank">🤖 3D AI Avatar</a>
+    <a class="ext-link" href="https://t.me/SenaraALOLStudyBot" target="_blank">📱 Telegram Bot</a>
+  </div>
+</aside>
+
+<main>
+  <div class="topbar">
+    <div>
+      <div class="greet-small" id="greetSmall">සුභ දවසක්</div>
+      <div class="greet-name" id="greetName">Student</div>
+      <div id="syncBadge" style="font-size:12px; color:var(--accent); margin-top:3px;"></div>
+    </div>
+    <div style="display:flex; gap:14px; align-items:center;">
+      <select id="lvlSel" onchange="onLevelChange()" style="width:auto; padding:7px 12px;">
+        <option value="AL">A/L (උසස් පෙළ)</option>
+        <option value="OL">O/L (සාමාන්‍ය පෙළ)</option>
+      </select>
+      <div class="xp-box"><div class="xp-val" id="xpVal">0</div><div class="xp-lbl">XP</div></div>
+    </div>
+  </div>
+
+  <!-- HOME / TODAY VIEW -->
+  <section id="view-home" class="view active">
+    <div class="hero-grid">
+      <div class="paper-card">
+        <div>
+          <div class="paper-kicker" data-i18n="slip_kicker">අද රාත්‍රියේ ස්ලිප්</div>
+          <h2 class="paper-title" data-i18n="slip_title">අද ප්‍රශ්න 5</h2>
+          <p class="paper-desc" data-i18n="slip_desc">මිශ්‍ර ප්‍රශ්න පහක් — ක්ෂණික offline බැංකුවෙන් හෝ AI වලින්. අවසානයේ WhatsApp Score Card එකක්!</p>
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <button class="btn-accent" onclick="startDailySlip()" data-i18n="slip_btn">අද පත්‍රය අරඹන්න</button>
+            <span style="font-size:12.5px; color:var(--paper-mute);">මිනිත්තු 5ක් පමණ</span>
+          </div>
+        </div>
+        <div class="days-ring"><div class="days-num" id="daysRing">250</div><div class="days-lbl">දින</div></div>
+      </div>
+
+      <div class="pomo-card">
+        <div style="font-size:13px; color:var(--muted);">මිනිත්තු 25 අවධානය (Pomodoro)</div>
+        <div class="pomo-time" id="pomoTime">25:00</div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="btn-accent" id="pomoBtn" onclick="togglePomo()">අරඹන්න</button>
+          <button class="btn-ghost" onclick="resetPomo()">යළි</button>
+          <span style="margin-left:auto; font-size:13px; color:var(--muted);">🔥 <strong id="streakVal" style="color:var(--text);">0</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <div style="font-size:14px; color:var(--muted); margin-bottom:10px;" data-i18n="pick_sub">විෂයක් තෝරා ක්ෂණිකව පුහුණු වන්න (Offline Bank + AI)</div>
+    <div class="sub-grid" id="homeSubjects"></div>
+  </section>
+
+  <!-- QUIZ VIEW -->
+  <section id="view-quiz" class="view">
+    <div class="panel">
+      <div class="grid2">
+        <div><label>ඔබේ නම</label><input id="qName" value="Student" onchange="saveName(this.value)"></div>
+        <div><label>විෂය</label><select id="qSub" onchange="fillTopics()"></select></div>
+        <div><label>ඒකකය / පාඩම</label><select id="qTopic"></select></div>
+      </div>
+      <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <button class="btn-accent" onclick="startInstantBankQuiz()">⚡ ක්ෂණික ප්‍රශ්න (Offline Bank)</button>
+        <button class="btn-ghost" onclick="startAiQuiz()">🤖 AI අලුත් ප්‍රශ්න 5ක්</button>
+        <span id="qStatus" style="font-size:13px; color:var(--accent);"></span>
+      </div>
+      <div id="quizArea"></div>
+      <div id="scoreArea" style="display:none; margin-top:18px; text-align:center;">
+        <canvas id="scoreCanvas" width="720" height="420" style="max-width:100%; border-radius:16px; border:1px solid var(--line);"></canvas>
+        <div style="margin-top:10px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <button class="btn-ghost" onclick="downloadScoreCard()">⬇️ Score Card PNG Download</button>
+          <button class="btn-accent" onclick="startAiQuiz()">🤖 AI තව ප්‍රශ්න 5ක්</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FLASHCARDS VIEW -->
+  <section id="view-cards" class="view">
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div><h3 style="margin:0;">🃏 Revision Flashcards</h3><div id="fcTopicLbl" style="font-size:13px; color:var(--muted);">Card එක click කරලා පිළිතුර බලන්න</div></div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-ghost" onclick="loadOfflineCards()">⚡ Instant Deck</button>
+          <button class="btn-accent" onclick="loadAiCards()">🤖 AI අලුත් Cards</button>
+        </div>
+      </div>
+      <div id="fcArea"></div>
+    </div>
+  </section>
+
+  <!-- DESK (QUICK FACTS + AI TUTOR) VIEW -->
+  <section id="view-desk" class="view">
+    <div class="panel" style="margin-bottom:16px;">
+      <h3 style="margin:0 0 10px;">📖 කෙටි සටහන් (Key Exam Facts)</h3>
+      <div id="factsList"></div>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 10px;">🤖 SENARA AI Tutor ගෙන් අහන්න</h3>
+      <div style="display:flex; gap:8px;">
+        <input id="tutorIn" placeholder="ඕනෑම A/L හෝ O/L සංකල්පයක් සිංහලෙන් හෝ English වලින් අහන්න...">
+        <button class="btn-accent" onclick="askTutor()">අහන්න</button>
+      </div>
+      <div id="tutorOut" class="pre-box" style="display:none;"></div>
+    </div>
+    <div class="panel" style="margin-top:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0;">👤 මගේ Personalized Bot Dashboard</h3>
+          <div style="font-size:12.5px; color:var(--muted);">@SenaraALOLStudyBot වෙතින් ඔබ අහන ප්‍රශ්න ඔබට පමණක් වෙනම මෙහි පෙන්වයි</div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button class="btn-accent" id="btnScopeMine" onclick="setFeedScope('mine')">👤 මගේ ප්‍රශ්න</button>
+          <button class="btn-ghost" id="btnScopeAll" onclick="setFeedScope('all')">🌍 පොදු ප්‍රශ්න</button>
+          <select id="botFeedSub" onchange="loadBotFeed()" style="width:auto; padding:7px 10px;">
+            <option value="">සියලුම විෂයන්</option>
+            <option value="Biology">Biology</option>
+            <option value="Physics">Physics</option>
+            <option value="Chemistry">Chemistry</option>
+            <option value="Combined Maths">Combined Maths</option>
+            <option value="Science">Science</option>
+            <option value="General">General</option>
+          </select>
+          <button class="btn-ghost" onclick="loadBotFeed()">🔄</button>
+        </div>
+      </div>
+
+      <div id="syncGuideBox" style="background:rgba(229,122,46,0.10); border:1px solid rgba(229,122,46,0.35); border-radius:12px; padding:14px; margin-bottom:12px;">
+        <div style="font-weight:700; color:var(--accent); margin-bottom:6px;">👤 ඔබේ Personal Study Code එක (Telegram ඇති හා නැති සැමට)</div>
+        <div style="font-size:13.5px; line-height:1.7; color:var(--text);">
+          • <strong>Telegram නැති සිසුන්:</strong> ඔබට දැනටමත් Personal Web Code එකක් (<code id="webIdShow"></code>) ස්වයංක්‍රීයව සෑදී ඇත. ඔබ AI Tutor ගෙන් අසන ප්‍රශ්න හා Quiz ලකුණු සියල්ල ඔබට පමණක් මෙහි සුරැකේ!<br>
+          • <strong>Telegram Bot භාවිතා කරනවා නම්:</strong> <strong>@SenaraALOLStudyBot</strong> හි <code>/web</code> යවා ලැබෙන <code>SN-...</code> Code එක පහත දාලා <strong>Connect</strong> කරන්න.
+        </div>
+        <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+          <input id="syncCodeInput" placeholder="Sync Code (උදා: SN-4A9F12 හෝ WEB-...)" style="max-width:290px;">
+          <button class="btn-accent" onclick="connectSyncCode()">🔗 Connect / Restore</button>
+          <button class="btn-ghost" id="btnUnlink" onclick="unlinkSyncCode()" style="display:none;">Reset to Web ID</button>
+        </div>
+      </div>
+      <div id="myQuizHistory" style="margin-bottom:12px;"></div>
+
+      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+        <button class="btn-accent" id="ft_all" onclick="setFeedType('all')" style="padding:6px 12px; font-size:12.5px;">සියල්ල</button>
+        <button class="btn-ghost" id="ft_mcq" onclick="setFeedType('mcq')" style="padding:6px 12px; font-size:12.5px;">⚡ Quiz (MCQs)</button>
+        <button class="btn-ghost" id="ft_structured" onclick="setFeedType('structured')" style="padding:6px 12px; font-size:12.5px;">✍️ Structured</button>
+        <button class="btn-ghost" id="ft_essay" onclick="setFeedType('essay')" style="padding:6px 12px; font-size:12.5px;">📄 Essay</button>
+        <button class="btn-ghost" id="ft_qa" onclick="setFeedType('qa')" style="padding:6px 12px; font-size:12.5px;">🤖 Q&amp;A</button>
+        <span style="margin-left:auto; font-size:11.5px; color:var(--green);">🟢 Live Auto-Sync (8s)</span>
+      </div>
+      <div id="botFeedList"></div>
+    </div>
+  </section>
+
+  <!-- STUDY PLAN VIEW -->
+  <section id="view-plan" class="view">
+    <div class="panel">
+      <div class="grid2">
+        <div><label>විභාග දිනය</label><input id="pDate" type="date" value="2026-08-10" onchange="updateCountdown()"></div>
+        <div><label>විෂයන්</label><input id="pSubs" value="Biology, Physics, Chemistry"></div>
+        <div><label>අමාරු පාඩම්</label><input id="pWeak" placeholder="Organic Chemistry, Electronics..."></div>
+      </div>
+      <button class="btn-accent" style="margin-top:14px;" onclick="makePlan()">🗓️ දින 7 AI Study Plan එක හදන්න</button>
+      <div id="pOut" class="pre-box" style="display:none;"></div>
+    </div>
+  </section>
+
+  <!-- AI PHOTO GRADER VIEW -->
+  <section id="view-grader" class="view">
+    <div class="panel">
+      <h3 style="margin:0 0 12px;">📸 ලියපු පිළිතුරු කොළයේ Photo එකට AI ලකුණු</h3>
+      <div class="grid2">
+        <div><label>විෂය</label><input id="gSub" value="Physics"></div>
+        <div><label>ප්‍රශ්නය (Optional)</label><input id="gQ" placeholder="උදා: නිව්ටන්ගේ දෙවන නියමය"></div>
+      </div>
+      <div style="margin-top:12px;"><label>Photo Upload</label><input id="gFile" type="file" accept="image/*"></div>
+      <div style="margin-top:12px;"><label>හෝ Text පිළිතුර</label><textarea id="gTxt" rows="3"></textarea></div>
+      <button class="btn-accent" style="margin-top:14px;" onclick="gradeAnswer()">🤖 ලකුණු පරීක්ෂා කරන්න</button>
+      <div id="gOut" class="pre-box" style="display:none;"></div>
+    </div>
+  </section>
+
+  <!-- PROGRESS & LEADERBOARD VIEW -->
+  <section id="view-top" class="view">
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">🏆 සමස්ත ප්‍රමුඛතා ලැයිස්තුව (Leaderboard)</h3>
+        <button class="btn-ghost" onclick="loadTop()">🔄 Refresh</button>
+      </div>
+      <table><thead><tr><th>#</th><th>ශිෂ්‍යයා</th><th>විභාගය</th><th>නිවැරදි</th><th>Streak</th></tr></thead><tbody id="topBody"></tbody></table>
+    </div>
+  </section>
+
+  <!-- PRO VIEW -->
+  <section id="view-pro" class="view">
+    <div class="panel">
+      <h3 style="margin:0 0 8px;">⭐ SENARA Academy Pro (Rs. 490 / මාසයකට)</h3>
+      <p style="color:var(--muted); font-size:14px;">Unlimited AI Photo Marking, Past-Paper Packs සහ 3D AI Avatar සඳහා Bank Slip / eZ Cash Receipt එක upload කරන්න.</p>
+      <div class="grid2">
+        <div><label>ඔබේ නම</label><input id="proName" placeholder="Sahan Hansa"></div>
+        <div><label>WhatsApp / Phone</label><input id="proPhone" placeholder="07X XXX XXXX"></div>
+      </div>
+      <div style="margin-top:12px;"><label>Bank Slip Photo</label><input id="proFile" type="file" accept="image/*"></div>
+      <div style="margin-top:12px;"><label>සටහන (Optional)</label><input id="proNote" placeholder="Bank / Reference"></div>
+      <button class="btn-accent" style="margin-top:14px;" onclick="submitPro()">💳 Slip Upload කරන්න</button>
+      <div id="proOut" class="pre-box" style="display:none;"></div>
+    </div>
+  </section>
+
+  <!-- RECORDED LESSONS VIEW (STUDENTS) -->
+  <section id="view-lessons" class="view">
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h3 style="margin:0;">🎬 ගුරු පටිගත කළ පාඩම් (Recorded Lessons)</h3>
+          <div style="font-size:13px; color:var(--muted);">Telegram Private Cloud හරහා සුරක්ෂිතව stream වේ</div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <select id="lesSubFilter" onchange="loadLessons()" style="width:auto; padding:8px 12px;">
+            <option value="">සියලුම විෂයන්</option>
+            <option value="Biology">Biology</option>
+            <option value="Physics">Physics</option>
+            <option value="Chemistry">Chemistry</option>
+            <option value="Combined Maths">Combined Maths</option>
+            <option value="Science">Science (O/L)</option>
+            <option value="Mathematics">Mathematics (O/L)</option>
+          </select>
+          <button class="btn-ghost" onclick="loadLessons()">🔄 Refresh</button>
+        </div>
+      </div>
+      <div id="lessonsList" style="margin-top:12px;"></div>
+    </div>
+  </section>
+
+  <!-- TEACHER PORTAL VIEW -->
+  <section id="view-teacher" class="view">
+    <div class="panel" id="teacherAuthPanel">
+      <h3 style="margin:0 0 6px;">👨‍🏫 Teacher Workspace</h3>
+      <p style="color:var(--muted);font-size:13.5px;">ගුරුවරයෙකු ලෙස account එකක් සාදා ඔබේම lessons සහ workspace එක කළමනාකරණය කරන්න.</p>
+      <div class="grid2">
+        <div><label>Full name</label><input id="teacherSignupName" placeholder="Teacher name"></div>
+        <div><label>Email</label><input id="teacherEmail" type="email" autocomplete="username" placeholder="name@example.com"></div>
+        <div><label>Password (at least 10 characters)</label><input id="teacherPassword" type="password" autocomplete="new-password" placeholder="Create a password"></div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+        <button class="btn-accent" onclick="teacherSignup()">Create teacher account</button>
+        <button class="btn-ghost" onclick="teacherLogin()">Sign in</button>
+      </div>
+      <div id="teacherAuthOut" class="pre-box" style="display:none;"></div>
+    </div>
+
+    <div id="teacherDashboard" style="display:none;">
+      <div class="panel" style="margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;">
+          <div><h3 id="teacherWorkspaceTitle" style="margin:0;">My Workspace</h3><div id="teacherWelcome" style="color:var(--muted);font-size:13px;"></div></div>
+          <button class="btn-ghost" onclick="teacherLogout()">Sign out</button>
+        </div>
+        <h4>Personalize workspace</h4>
+        <div class="grid2">
+          <div><label>Teacher name</label><input id="workspaceTeacherName"></div>
+          <div><label>Workspace name</label><input id="workspaceName"></div>
+          <div><label>Subjects (comma separated)</label><input id="workspaceSubjects" placeholder="Biology, Chemistry"></div>
+        </div>
+        <button class="btn-accent" style="margin-top:12px;" onclick="saveTeacherWorkspace()">Save workspace</button>
+      </div>
+
+      <div class="panel" style="margin-bottom:16px;">
+        <h3 style="margin:0 0 6px;">Upload a lesson</h3>
+        <p style="color:var(--muted);font-size:13px;">Video file, Telegram File ID හෝ video URL එකක් භාවිතා කරන්න.</p>
+        <div class="grid2">
+          <div><label>Exam</label><select id="tLvl"><option value="AL">A/L</option><option value="OL">O/L</option></select></div>
+          <div><label>Subject</label><select id="tSub"><option>Physics</option><option>Biology</option><option>Chemistry</option><option>Combined Maths</option><option>Science</option><option>Mathematics</option></select></div>
+          <div><label>Lesson title</label><input id="tTitle" placeholder="Lesson title"></div>
+          <div><label>Topic</label><input id="tTopic" placeholder="Unit / topic"></div>
+        </div>
+        <div style="margin-top:12px;"><label>Description / notes</label><textarea id="tDesc" rows="2"></textarea></div>
+        <div class="grid2" style="margin-top:12px;">
+          <div><label>Video file (max 48 MB upload)</label><input id="tFile" type="file" accept="video/*"></div>
+          <div><label>Video URL</label><input id="tUrl" placeholder="YouTube or direct video URL"></div>
+          <div><label>Telegram File ID</label><input id="tFileId" placeholder="Optional Telegram file_id"></div>
+          <div><label>Paid lesson price label (optional)</label><input id="tPrice" placeholder="e.g. LKR 500 / Contact teacher"></div>
+        </div>
+        <div class="grid2" style="margin-top:12px;">
+          <div><label>Student access</label><select id="tAccess"><option value="true">Free for students</option><option value="false">Paid / Locked</option></select></div>
+          <label style="display:flex;align-items:center;gap:8px;margin-top:20px;color:var(--text);"><input id="tAiSum" type="checkbox" checked style="width:auto;"> Generate AI summary</label>
+        </div>
+        <button class="btn-accent" style="margin-top:14px;" onclick="uploadTeacherLesson()">🚀 Publish lesson</button>
+        <div id="tOut" class="pre-box" style="display:none;"></div>
+      </div>
+      <div class="panel"><h3 style="margin:0 0 10px;">My published lessons</h3><div id="tLessonsList">Loading...</div></div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+const IS_LOCAL = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname.endsWith('.onrender.com');
+const API_BASE = new URLSearchParams(location.search).get('api') || localStorage.getItem('senara_academy_api') || (IS_LOCAL ? '' : 'https://senara-academy.onrender.com');
+const STUDENT_KEY = localStorage.getItem('senara_stu_key') || (() => { const k = 'stu_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('senara_stu_key', k); return k; })();
+
+let BANK = [];
+let LANG = localStorage.getItem('senara_lang') || 'si';
+let ACTIVE_QS = [], Q_IDX = 0, SCORE = 0;
+let FC_LIST = [], FC_IDX = 0, FC_FLIPPED = false;
+let pomoSec = 1500, pomoTimer = null;
+
+const ICONS = { biology:'🧬', physics:'⚛️', chemistry:'🧪', 'combined-maths':'∑', 'ol-science':'🔬', 'ol-maths':'📐' };
+const I18N = {
+  si: { nav_home:'අද', nav_quiz:'ප්‍රශ්න', nav_cards:'කාඩ්', nav_desk:'මේසය', nav_plan:'සැලැස්ම', nav_grader:'ලකුණු', nav_top:'ප්‍රගතිය', nav_lessons:'පාඩම්', nav_teacher:'ගුරු', slip_kicker:'අද රාත්‍රියේ ස්ලිප්', slip_title:'අද ප්‍රශ්න 5', slip_desc:'මිශ්‍ර ප්‍රශ්න පහක් — ක්ෂණික offline බැංකුවෙන් හෝ AI වලින්. අවසානයේ WhatsApp Score Card එකක්!', slip_btn:'අද පත්‍රය අරඹන්න', pick_sub:'විෂයක් තෝරා ක්ෂණිකව පුහුණු වන්න (Offline Bank + AI)' },
+  en: { nav_home:'Today', nav_quiz:'Quiz', nav_cards:'Cards', nav_desk:'Desk', nav_plan:'Plan', nav_grader:'Grader', nav_top:'Progress', nav_lessons:'Lessons', nav_teacher:'Teacher', slip_kicker:"Tonight's Slip", slip_title:'Daily 5 Questions', slip_desc:'Five mixed exam questions from the instant offline bank or live AI — with a shareable Score Card.', slip_btn:'Start Daily Slip', pick_sub:'Choose a subject to practice instantly (Offline Bank + AI)' }
+};
+
+function apiUrl(p){ return (API_BASE || '').replace(/\/$/, '') + p; }
+
+function saveName(v){
+  const clean = (v || 'Student').trim();
+  localStorage.setItem('senara_stu_name', clean);
+  document.getElementById('greetName').textContent = clean;
+}
+
+function setLang(l){
+  LANG = l; localStorage.setItem('senara_lang', l);
+  document.getElementById('btnSi').classList.toggle('active', l==='si');
+  document.getElementById('btnEn').classList.toggle('active', l==='en');
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    if (I18N[l][k]) el.textContent = I18N[l][k];
+  });
+  renderHomeSubjects();
+  renderFacts();
+}
+
+function go(name, btn){
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name === 'top') loadTop();
+  if (name === 'cards' && !FC_LIST.length) loadOfflineCards();
+  if (FEED_TIMER){ clearInterval(FEED_TIMER); FEED_TIMER = null; }
+  if (name === 'desk') { renderFacts(); loadBotFeed(); FEED_TIMER = setInterval(() => loadBotFeed(true), 8000); }
+  if (name === 'lessons') loadLessons();
+  if (name === 'teacher') restoreTeacherSession();
+}
+
+function addXp(xp, done=0){
+  let curXp = Number(localStorage.getItem('senara_xp') || 0) + xp;
+  let st = Number(localStorage.getItem('senara_streak') || 0);
+  if (done > 0){
+    const td = new Date().toISOString().slice(0,10);
+    if (localStorage.getItem('senara_day') !== td){ st++; localStorage.setItem('senara_day', td); localStorage.setItem('senara_streak', st); }
+  }
+  localStorage.setItem('senara_xp', curXp);
+  document.getElementById('xpVal').textContent = curXp;
+  document.getElementById('streakVal').textContent = st;
+}
+
+function updateCountdown(){
+  const d = Math.max(0, Math.ceil((new Date(document.getElementById('pDate').value) - new Date()) / 86400000));
+  document.getElementById('daysRing').textContent = d;
+}
+
+function togglePomo(){
+  const btn = document.getElementById('pomoBtn');
+  if (pomoTimer){ clearInterval(pomoTimer); pomoTimer = null; btn.textContent = LANG==='si'?'අරඹන්න':'Start'; return; }
+  btn.textContent = LANG==='si'?'නවතන්න':'Pause';
+  pomoTimer = setInterval(() => {
+    pomoSec = Math.max(0, pomoSec - 1);
+    const m = String(Math.floor(pomoSec/60)).padStart(2,'0'), s = String(pomoSec%60).padStart(2,'0');
+    document.getElementById('pomoTime').textContent = `${m}:${s}`;
+    if (pomoSec === 0){ clearInterval(pomoTimer); pomoTimer = null; addXp(50, 1); alert('🎉 25 min focus complete! +50 XP'); }
+  }, 1000);
+}
+function resetPomo(){ if (pomoTimer){ clearInterval(pomoTimer); pomoTimer = null; } pomoSec = 1500; document.getElementById('pomoTime').textContent = '25:00'; document.getElementById('pomoBtn').textContent = LANG==='si'?'අරඹන්න':'Start'; }
+
+function levelSubjects(){ return BANK.filter(s => s.level === document.getElementById('lvlSel').value); }
+
+function renderHomeSubjects(){
+  const subs = levelSubjects();
+  const grid = document.getElementById('homeSubjects');
+  const mastery = JSON.parse(localStorage.getItem('senara_mastery') || '{}');
+  grid.innerHTML = subs.map(s => {
+    const pct = Math.min(100, Number(mastery[s.id] || 0));
+    const title = LANG==='si' ? s.nameSi : s.name;
+    const totalQ = s.topics.reduce((a,t) => a + (t.questions||[]).length, 0);
+    return `<div class="sub-card" onclick="openSubject('${s.id}')"><div class="sub-head"><div class="sub-ico">${ICONS[s.id]||'📘'}</div><div><div style="font-weight:700;font-size:15.5px;">${title}</div><div style="font-size:12px;color:var(--muted);">${s.topics.length} ඒකක • ${totalQ} MCQs</div></div></div><div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
+  }).join('');
+}
+
+function openSubject(subId){
+  document.getElementById('qSub').value = subId;
+  fillTopics();
+  go('quiz', document.querySelectorAll('.nav-btn')[1]);
+  startInstantBankQuiz();
+}
+
+function onLevelChange(){
+  const subs = levelSubjects();
+  document.getElementById('qSub').innerHTML = subs.map(s => `<option value="${s.id}">${LANG==='si'?s.nameSi:s.name} (${s.name})</option>`).join('');
+  fillTopics();
+  renderHomeSubjects();
+}
+
+function fillTopics(){
+  const sub = BANK.find(s => s.id === document.getElementById('qSub').value) || levelSubjects()[0];
+  if (!sub) return;
+  document.getElementById('qTopic').innerHTML = sub.topics.map(t => `<option value="${t.id}">${t.nameSi} (${t.name})</option>`).join('');
+  renderFacts();
+}
+
+function getSelectedSubTopic(){
+  const sub = BANK.find(s => s.id === document.getElementById('qSub').value) || levelSubjects()[0];
+  const top = (sub && sub.topics.find(t => t.id === document.getElementById('qTopic').value)) || (sub && sub.topics[0]);
+  return { sub, top };
+}
+
+function startDailySlip(){
+  const all = levelSubjects().flatMap(s => s.topics.flatMap(t => (t.questions||[]).map(q => ({ question: q.prompt, options: q.options, correct_index: q.answer, explanation: q.why, subId: s.id }))));
+  if (!all.length) return;
+  all.sort(() => Math.random() - 0.5);
+  ACTIVE_QS = all.slice(0, 5); Q_IDX = 0; SCORE = 0;
+  go('quiz', document.querySelectorAll('.nav-btn')[1]);
+  document.getElementById('scoreArea').style.display = 'none';
+  document.getElementById('qStatus').textContent = '⚡ අද මිශ්‍ර ප්‍රශ්න 5 (Instant Bank)';
+  renderQ();
+}
+
+function startInstantBankQuiz(){
+  const { sub, top } = getSelectedSubTopic();
+  if (!sub) return;
+  let pool = (top && top.questions ? top.questions : []).map(q => ({ question: q.prompt, options: q.options, correct_index: q.answer, explanation: q.why, subId: sub.id }));
+  if (pool.length < 5){
+    const more = sub.topics.flatMap(t => (t.questions||[]).map(q => ({ question: q.prompt, options: q.options, correct_index: q.answer, explanation: q.why, subId: sub.id })));
+    pool = [...pool, ...more.filter(m => !pool.some(p => p.question === m.question))];
+  }
+  ACTIVE_QS = pool.slice(0, 5); Q_IDX = 0; SCORE = 0;
+  document.getElementById('scoreArea').style.display = 'none';
+  document.getElementById('qStatus').textContent = '⚡ ක්ෂණික Offline Bank (0ms)';
+  renderQ();
+}
+
+async function startAiQuiz(){
+  const { sub, top } = getSelectedSubTopic();
+  const st = document.getElementById('qStatus');
+  st.textContent = '🤖 AI අලුත් ප්‍රශ්න 5 සකසමින් පවතී...';
+  document.getElementById('scoreArea').style.display = 'none';
+  try{
+    const r = await fetch(apiUrl('/api/quiz/generate'), {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ exam_level: lvlSel.value, subject: sub ? sub.name : 'Physics', topic: top ? top.nameSi : 'General', count: 5 })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'AI busy');
+    ACTIVE_QS = (d.questions || []).map(q => ({ ...q, subId: sub ? sub.id : '' })); Q_IDX = 0; SCORE = 0;
+    st.textContent = '✨ Live AI ප්‍රශ්න';
+    renderQ();
+  }catch(e){ st.textContent = '⚠️ ' + e.message + ' — Offline Bank පාවිච්චි කරන්න!'; }
+}
+
+function renderQ(){
+  const area = document.getElementById('quizArea');
+  if (Q_IDX >= ACTIVE_QS.length){ finishQuiz(); return; }
+  const q = ACTIVE_QS[Q_IDX];
+  area.innerHTML = `<div class="q-card"><div style="display:flex;justify-content:space-between;color:var(--accent);font-size:13px;font-weight:700;"><span>ප්‍රශ්නය ${Q_IDX+1} / ${ACTIVE_QS.length}</span><span>ලකුණු: ${SCORE}</span></div><div style="margin:10px 0;font-size:16px;font-weight:600;line-height:1.6;">${q.question}</div>${q.options.map((o,i)=>`<button class="opt" onclick="pickOpt(${i}, this)">${i+1}. ${o}</button>`).join('')}<div id="qExp"></div></div>`;
+}
+
+function pickOpt(i, btn){
+  const q = ACTIVE_QS[Q_IDX];
+  const btns = document.querySelectorAll('#quizArea .opt');
+  btns.forEach(b => b.disabled = true);
+  if (i === q.correct_index){
+    btn.classList.add('correct'); SCORE++; addXp(20, 1);
+    if (q.subId){
+      const m = JSON.parse(localStorage.getItem('senara_mastery') || '{}');
+      m[q.subId] = Math.min(100, Number(m[q.subId] || 0) + 10);
+      localStorage.setItem('senara_mastery', JSON.stringify(m));
+      renderHomeSubjects();
+    }
+  } else {
+    btn.classList.add('wrong'); if (btns[q.correct_index]) btns[q.correct_index].classList.add('correct'); addXp(5, 1);
+  }
+  document.getElementById('qExp').innerHTML = `<div class="exp">💡 ${q.explanation || ''}<div style="margin-top:10px;"><button class="btn-accent" onclick="Q_IDX++;renderQ()">ඊළඟ ➡️</button></div></div>`;
+}
+
+async function finishQuiz(){
+  const { sub, top } = getSelectedSubTopic();
+  document.getElementById('quizArea').innerHTML = `<div class="q-card" style="text-align:center;"><h3 style="margin:4px 0;">🎉 අවසන්! ලකුණු: ${SCORE} / ${ACTIVE_QS.length}</h3><div style="color:var(--accent);">+${SCORE*20} XP එකතු වුණා!</div></div>`;
+  try{
+    await fetch(apiUrl('/api/quiz/submit'), {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ student_key: STUDENT_KEY, display_name: qName.value, exam_level: lvlSel.value, subject: sub?sub.name:'General', topic: top?top.nameSi:'Daily Slip', score: SCORE, total: ACTIVE_QS.length })
+    });
+  }catch(_){}
+  drawScoreCard(sub?sub.name:'Daily Mix', top?top.nameSi:'Daily Slip');
+}
+
+function drawScoreCard(subName, topName){
+  document.getElementById('scoreArea').style.display = 'block';
+  const c = document.getElementById('scoreCanvas'), ctx = c.getContext('2d');
+  ctx.fillStyle = '#0c1210'; ctx.fillRect(0,0,720,420);
+  ctx.fillStyle = '#f6f2e8'; ctx.fillRect(24,24,672,372);
+  ctx.strokeStyle = '#e57a2e'; ctx.lineWidth = 4; ctx.strokeRect(24,24,672,372);
+  ctx.fillStyle = '#2d6a4f'; ctx.font = 'bold 20px sans-serif'; ctx.fillText('SENARA ACADEMY • OFFICIAL SCORE CARD', 54, 76);
+  ctx.fillStyle = '#1a211d'; ctx.font = 'bold 82px serif'; ctx.fillText(`${SCORE} / ${ACTIVE_QS.length}`, 54, 185);
+  ctx.fillStyle = '#e57a2e'; ctx.font = 'bold 24px sans-serif'; ctx.fillText(`${qName.value} • ${lvlSel.value} ${subName}`, 54, 245);
+  ctx.fillStyle = '#5a635e'; ctx.font = '18px sans-serif'; ctx.fillText(topName.slice(0,55), 54, 285);
+  ctx.fillStyle = '#1a211d'; ctx.font = 'bold 18px sans-serif'; ctx.fillText('Practice Free: senara-academy.sahanhansa-771.workers.dev', 54, 355);
+}
+
+function downloadScoreCard(){
+  const a = document.createElement('a'); a.download = 'senara_score_card.png';
+  a.href = document.getElementById('scoreCanvas').toDataURL('image/png'); a.click();
+}
+
+function loadOfflineCards(){
+  const { sub, top } = getSelectedSubTopic();
+  if (!sub) return;
+  FC_LIST = (top && top.cards && top.cards.length ? top.cards : sub.topics.flatMap(t => t.cards || []));
+  FC_IDX = 0; FC_FLIPPED = false;
+  document.getElementById('fcTopicLbl').textContent = `${sub.nameSi} — ${top ? top.nameSi : ''}`;
+  renderCard();
+}
+
+async function loadAiCards(){
+  const { sub, top } = getSelectedSubTopic();
+  document.getElementById('fcTopicLbl').textContent = '🤖 AI Flashcards 6ක් සකසමින්...';
+  try{
+    const r = await fetch(apiUrl('/api/flashcards/generate'), {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ exam_level: lvlSel.value, subject: sub?sub.name:'Physics', topic: top?top.nameSi:'General', count: 6 })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Error');
+    FC_LIST = d.cards || []; FC_IDX = 0; FC_FLIPPED = false;
+    document.getElementById('fcTopicLbl').textContent = '✨ Live AI Cards';
+    renderCard();
+  }catch(e){ document.getElementById('fcTopicLbl').textContent = '⚠️ ' + e.message; }
+}
+
+function renderCard(){
+  const area = document.getElementById('fcArea');
+  if (!FC_LIST.length){ area.innerHTML = '<p style="color:var(--muted);">Cards නොමැත.</p>'; return; }
+  const c = FC_LIST[FC_IDX];
+  area.innerHTML = `<div class="fc-card" onclick="FC_FLIPPED=!FC_FLIPPED;renderCard()"><div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:10px;">${FC_FLIPPED?'✅ පිළිතුර (ANSWER)':'❓ ප්‍රශ්නය'} • ${FC_IDX+1}/${FC_LIST.length}</div><div style="font-size:19px;font-weight:600;line-height:1.6;">${FC_FLIPPED?c.back:c.front}</div><div style="font-size:12px;color:var(--paper-mute);margin-top:16px;">👆 Flip කරන්න click කරන්න</div></div><div style="display:flex;justify-content:center;gap:10px;"><button class="btn-ghost" onclick="FC_IDX=(FC_IDX-1+FC_LIST.length)%FC_LIST.length;FC_FLIPPED=false;renderCard()">⬅️ කලින්</button><button class="btn-accent" onclick="addXp(10,0);FC_IDX=(FC_IDX+1)%FC_LIST.length;FC_FLIPPED=false;renderCard()">මතකයි ✓ (+10 XP)</button></div>`;
+}
+
+function renderFacts(){
+  const { sub, top } = getSelectedSubTopic();
+  const el = document.getElementById('factsList');
+  if (!el || !top) return;
+  const facts = top.facts || [];
+  el.innerHTML = facts.length ? facts.map(f => `<div class="fact-item"><div style="font-weight:600;">${LANG==='si'?f.si:f.en}</div><div style="font-size:12.5px;color:var(--muted);margin-top:4px;">${LANG==='si'?f.en:f.si}</div></div>`).join('') : '<div style="color:var(--muted);">මෙම ඒකකයට කෙටි සටහන් තවම නැත.</div>';
+}
+
+async function askTutor(){
+  const q = document.getElementById('tutorIn').value.trim();
+  if (!q) return;
+  const out = document.getElementById('tutorOut'); out.style.display = 'block'; out.textContent = '🤖 SENARA පිළිතුර සකසමින්...';
+  const { sub, top } = getSelectedSubTopic();
+  try{
+    const r = await fetch(apiUrl('/api/tutor/ask'), {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ exam_level: lvlSel.value, subject: sub?sub.name:'Science', topic: top?top.nameSi:'', question: q, lang: LANG, sync_code: activeCode(), student_name: document.getElementById('qName').value || 'Student' })
+    });
+    const d = await r.json();
+    out.textContent = r.ok ? d.answer : ('❌ ' + (d.detail || 'Error')); if (r.ok && FEED_SCOPE === 'mine') loadBotFeed();
+  }catch(e){ out.textContent = '❌ ' + e.message; }
+}
+
+async function gradeAnswer(){
+  const out = document.getElementById('gOut'); out.style.display = 'block'; out.textContent = '🤖 AI පිළිතුර පරීක්ෂා කරමින්...';
+  const fd = new FormData();
+  fd.append('exam_level', lvlSel.value); fd.append('subject', gSub.value);
+  fd.append('question_text', gQ.value); fd.append('student_text', gTxt.value);
+  if (gFile.files[0]) fd.append('photo', gFile.files[0]);
+  try{
+    const r = await fetch(apiUrl('/api/grade-photo'), { method:'POST', body: fd });
+    const d = await r.json();
+    out.textContent = r.ok ? d.feedback : ('❌ ' + (d.detail || 'Error'));
+  }catch(e){ out.textContent = '❌ ' + e.message; }
+}
+
+async function makePlan(){
+  const out = document.getElementById('pOut'); out.style.display = 'block'; out.textContent = '🗓️ Study Plan සකසමින්...';
+  try{
+    const r = await fetch(apiUrl('/api/study-plan'), {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ exam_level: lvlSel.value, subjects: pSubs.value, exam_date: pDate.value, weak_areas: pWeak.value })
+    });
+    const d = await r.json();
+    out.textContent = r.ok ? d.plan : ('❌ ' + (d.detail || 'Error'));
+  }catch(e){ out.textContent = '❌ ' + e.message; }
+}
+
+async function loadTop(){
+  const tb = document.getElementById('topBody');
+  try{
+    const r = await fetch(apiUrl('/api/leaderboard'));
+    const d = await r.json();
+    tb.innerHTML = (d.rows || []).map((u, i) => `<tr><td>${i+1}</td><td>${u.display_name}${u.is_pro?' ⭐':''}</td><td>${u.exam_level}</td><td>✓ ${u.total_correct}/${u.total_attempted}</td><td>🔥 ${u.streak}</td></tr>`).join('') || '<tr><td colspan="5">තවම සිසුන් නැත.</td></tr>';
+  }catch(_){ tb.innerHTML = '<tr><td colspan="5">Leaderboard loading…</td></tr>'; }
+}
+
+async function submitPro(){
+  const out = document.getElementById('proOut'); out.style.display = 'block';
+  if (!proFile.files[0]){ out.textContent = '⚠️ Bank Slip photo එක තෝරන්න.'; return; }
+  out.textContent = '⏳ Upload වෙමින්...';
+  const fd = new FormData();
+  fd.append('student_key', STUDENT_KEY); fd.append('display_name', proName.value || qName.value);
+  fd.append('phone', proPhone.value); fd.append('note', proNote.value); fd.append('slip', proFile.files[0]);
+  try{
+    const r = await fetch(apiUrl('/api/pro/submit-slip'), { method:'POST', body: fd });
+    const d = await r.json();
+    out.textContent = r.ok ? `✅ Request #${d.request_id} යවන ලදී! Admin පරීක්ෂා කළ වහාම Pro unlock වේ.` : ('❌ ' + (d.detail || 'Error'));
+  }catch(e){ out.textContent = '❌ ' + e.message; }
+}
+
+
+function ytEmbedUrl(u){
+  const m = (u || '').match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  return m ? 'https://www.youtube-nocookie.com/embed/' + m[1] + '?rel=0' : '';
+}
+
+function practiceFromLesson(lvl, subName, topicName){
+  document.getElementById('lvlSel').value = lvl;
+  onLevelChange();
+  const sub = BANK.find(s => s.level === lvl && s.name.toLowerCase() === subName.toLowerCase()) || levelSubjects()[0];
+  if (sub){
+    document.getElementById('qSub').value = sub.id;
+    fillTopics();
+  }
+  go('quiz', document.querySelectorAll('.nav-btn')[1]);
+  startAiQuiz();
+}
+
+async function loadLessons(){
+  const box = document.getElementById('lessonsList');
+  box.innerHTML = '<div style="color:var(--muted);">⏳ පාඩම් load වෙමින් පවතී...</div>';
+  const sub = document.getElementById('lesSubFilter').value;
+  const lvl = document.getElementById('lvlSel').value;
+  try{
+    const r = await fetch(apiUrl('/api/lessons?exam_level=' + encodeURIComponent(lvl) + '&subject=' + encodeURIComponent(sub)));
+    const d = await r.json();
+    const rows = d.lessons || [];
+    if (!rows.length){
+      box.innerHTML = '<div style="color:var(--muted); padding:14px 0;">තවම මෙම විෂයට පටිගත කළ පාඩම් upload කර නැත.</div>';
+      return;
+    }
+    box.innerHTML = rows.map(l => {
+      const locked = l.is_free === false || l.is_free === 0;
+      const yt = !locked && l.source_type === 'url' ? ytEmbedUrl(l.video_url) : '';
+      const player = locked
+        ? `<div class="video-wrap" style="padding:28px;text-align:center;background:linear-gradient(135deg,#201a16,#111);"><div style="font-size:32px;">🔒</div><strong>Paid lesson</strong><div style="color:var(--muted);font-size:13px;margin-top:6px;">${l.price_label || 'Contact the teacher for access details'}</div></div>`
+        : (yt ? `<div class="video-wrap"><iframe height="320" src="${yt}" allowfullscreen></iframe></div>` : `<div class="video-wrap"><video controls controlsList="nodownload" preload="metadata" src="${apiUrl('/api/lessons/' + l.id + '/stream')}"></video></div>`);
+      return `<div class="lesson-card">
+        <div style="font-size:17px; font-weight:700;">${l.title}</div>
+        <div class="lesson-meta">
+          <span class="badge">${l.exam_level} • ${l.subject}</span> ${locked ? '<span class="badge">🔒 PAID</span>' : '<span class="badge">FREE</span>'}
+          <span>👨‍🏫 ${l.teacher_name}</span>
+          ${l.topic ? `<span>📚 ${l.topic}</span>` : ''}
+          <span>👁️ ${l.views || 0}</span>
+        </div>
+        ${l.description ? `<div style="font-size:13.5px; color:var(--muted); margin-bottom:8px;">${l.description}</div>` : ''}
+        ${player}
+        ${!locked && l.ai_summary ? `<div class="exp" style="margin-top:12px;"><strong>🤖 AI කෙටි සටහන:</strong><div style="white-space:pre-wrap; margin-top:4px;">${l.ai_summary}</div></div>` : ''}
+        <div style="margin-top:12px;"><button class="btn-accent" onclick="practiceFromLesson('${l.exam_level}','${l.subject}','${(l.topic||l.title).replace(/'/g,'')}')">⚡ මේ පාඩමෙන් AI Quiz එකක් කරන්න</button></div>
+      </div>`;
+    }).join('');
+  }catch(e){ box.innerHTML = '<div style="color:var(--red);">❌ ' + e.message + '</div>'; }
+}
+
+const TEACHER_TOKEN_KEY = 'senara_teacher_token';
+let CURRENT_TEACHER = null;
+function teacherAuthHeaders(){ return {'Authorization':'Bearer ' + (localStorage.getItem(TEACHER_TOKEN_KEY) || '')}; }
+function teacherAuthMessage(msg){ const el=document.getElementById('teacherAuthOut'); el.style.display='block'; el.textContent=msg; }
+async function teacherSignup(){
+  const payload={name:document.getElementById('teacherSignupName').value.trim(),email:document.getElementById('teacherEmail').value.trim(),password:document.getElementById('teacherPassword').value};
+  try{ const r=await fetch(apiUrl('/api/teacher/signup'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}); const d=await r.json(); if(!r.ok) throw Error(d.detail||'Signup failed'); localStorage.setItem(TEACHER_TOKEN_KEY,d.token); CURRENT_TEACHER=d.teacher; showTeacherDashboard(d.teacher); }catch(e){teacherAuthMessage('❌ '+e.message);}
+}
+async function teacherLogin(){
+  const payload={email:document.getElementById('teacherEmail').value.trim(),password:document.getElementById('teacherPassword').value};
+  try{ const r=await fetch(apiUrl('/api/teacher/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}); const d=await r.json(); if(!r.ok) throw Error(d.detail||'Login failed'); localStorage.setItem(TEACHER_TOKEN_KEY,d.token); CURRENT_TEACHER=d.teacher; showTeacherDashboard(d.teacher); }catch(e){teacherAuthMessage('❌ '+e.message);}
+}
+async function restoreTeacherSession(){
+  const token=localStorage.getItem(TEACHER_TOKEN_KEY); if(!token){document.getElementById('teacherAuthPanel').style.display='block';document.getElementById('teacherDashboard').style.display='none';return;}
+  try{const r=await fetch(apiUrl('/api/teacher/me'),{headers:teacherAuthHeaders()});const d=await r.json();if(!r.ok)throw Error();CURRENT_TEACHER=d.teacher;showTeacherDashboard(d.teacher);}catch(e){localStorage.removeItem(TEACHER_TOKEN_KEY);document.getElementById('teacherAuthPanel').style.display='block';document.getElementById('teacherDashboard').style.display='none';}
+}
+function showTeacherDashboard(t){
+  document.getElementById('teacherAuthPanel').style.display='none';document.getElementById('teacherDashboard').style.display='block';
+  document.getElementById('teacherWorkspaceTitle').textContent=t.workspace_name||'My Workspace';document.getElementById('teacherWelcome').textContent='Signed in as '+t.name+' • '+t.email;
+  document.getElementById('workspaceTeacherName').value=t.name||'';document.getElementById('workspaceName').value=t.workspace_name||'My Workspace';
+  let subs=[];try{subs=JSON.parse(t.subjects||'[]')}catch(e){} document.getElementById('workspaceSubjects').value=Array.isArray(subs)?subs.join(', '):'';
+  loadTeacherLessons();
+}
+function teacherLogout(){localStorage.removeItem(TEACHER_TOKEN_KEY);CURRENT_TEACHER=null;restoreTeacherSession();}
+async function saveTeacherWorkspace(){
+  const payload={name:document.getElementById('workspaceTeacherName').value.trim(),workspace_name:document.getElementById('workspaceName').value.trim(),subjects:document.getElementById('workspaceSubjects').value.split(',').map(x=>x.trim()).filter(Boolean)};
+  try{const r=await fetch(apiUrl('/api/teacher/workspace'),{method:'PUT',headers:{...teacherAuthHeaders(),'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw Error(d.detail||'Save failed');CURRENT_TEACHER=d.teacher;showTeacherDashboard(d.teacher);teacherAuthMessage('Workspace saved successfully.');}catch(e){alert(e.message);}
+}
+async function uploadTeacherLesson(){
+  const out=document.getElementById('tOut');out.style.display='block';const title=document.getElementById('tTitle').value.trim();
+  if(!localStorage.getItem(TEACHER_TOKEN_KEY)){out.textContent='Please sign in first.';return;} if(!title){out.textContent='Please enter a lesson title.';return;}
+  out.textContent='Uploading and publishing...';const fd=new FormData();fd.append('teacher_name',CURRENT_TEACHER?.name||'Teacher');fd.append('exam_level',document.getElementById('tLvl').value);fd.append('subject',document.getElementById('tSub').value);fd.append('topic',document.getElementById('tTopic').value.trim());fd.append('title',title);fd.append('description',document.getElementById('tDesc').value.trim());fd.append('video_url',document.getElementById('tUrl').value.trim());fd.append('tg_file_id',document.getElementById('tFileId').value.trim());fd.append('is_free',document.getElementById('tAccess').value);fd.append('price_label',document.getElementById('tPrice').value.trim());fd.append('generate_ai_summary',document.getElementById('tAiSum').checked?'true':'false');if(document.getElementById('tFile').files[0])fd.append('video',document.getElementById('tFile').files[0]);
+  try{const r=await fetch(apiUrl('/api/teacher/lessons/upload'),{method:'POST',headers:teacherAuthHeaders(),body:fd});const d=await r.json();if(!r.ok)throw Error(d.detail||'Upload failed');out.textContent='✅ Lesson published. '+(d.ai_summary?'\n\nAI Summary:\n'+d.ai_summary:'');document.getElementById('tTitle').value='';document.getElementById('tFile').value='';loadTeacherLessons();}catch(e){out.textContent='❌ '+e.message;}
+}
+async function loadTeacherLessons(){
+  const box=document.getElementById('tLessonsList');if(!box)return;box.textContent='Loading your lessons...';
+  try{const r=await fetch(apiUrl('/api/teacher/lessons'),{headers:teacherAuthHeaders()});const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not load lessons');const rows=d.lessons||[];
+    box.innerHTML=rows.length?rows.map(l=>`<div class="lesson-card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;"><div><strong>${escapeHtml(l.title)}</strong><div class="lesson-meta">${l.exam_level} • ${escapeHtml(l.subject)} • ${l.views||0} views</div></div><div><span class="badge">${l.is_free?'FREE':'PAID / LOCKED'}</span></div></div><div class="grid2" style="margin-top:10px;"><select id="access-${l.id}"><option value="true" ${l.is_free?'selected':''}>Free for students</option><option value="false" ${!l.is_free?'selected':''}>Paid / Locked</option></select><input id="price-${l.id}" value="${escapeHtml(l.price_label||'')}" placeholder="Price label / contact info"></div><div style="display:flex;gap:8px;margin-top:10px;"><button class="btn-ghost" onclick="saveLessonAccess(${l.id})">Save access</button><button class="btn-ghost" style="color:var(--red);" onclick="deleteTeacherLesson(${l.id})">Delete</button></div></div>`).join(''):'No lessons published yet.';
+  }catch(e){box.textContent='❌ '+e.message;}
+}
+function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function saveLessonAccess(id){try{const r=await fetch(apiUrl('/api/teacher/lessons/'+id+'/access'),{method:'PATCH',headers:{...teacherAuthHeaders(),'Content-Type':'application/json'},body:JSON.stringify({is_free:document.getElementById('access-'+id).value==='true',price_label:document.getElementById('price-'+id).value})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Update failed');loadTeacherLessons();}catch(e){alert(e.message);}}
+async function deleteTeacherLesson(id){if(!confirm('Delete this lesson permanently?'))return;try{const r=await fetch(apiUrl('/api/teacher/account/lessons/'+id),{method:'DELETE',headers:teacherAuthHeaders()});const d=await r.json();if(!r.ok)throw Error(d.detail||'Delete failed');loadTeacherLessons();}catch(e){alert(e.message);}}
+
+
+const WEB_CODE = 'WEB-' + STUDENT_KEY.replace(/^stu_/i, '').toUpperCase();
+function activeCode(){ return (localStorage.getItem('senara_sync_code') || WEB_CODE).toUpperCase(); }
+let FEED_SCOPE = 'mine';
+let FEED_TYPE = 'all';
+let FEED_TIMER = null;
+
+function setFeedType(t){
+  FEED_TYPE = t;
+  ['all','mcq','structured','essay','qa'].forEach(k => {
+    const b = document.getElementById('ft_' + k);
+    if (b) b.className = (k === t) ? 'btn-accent' : 'btn-ghost';
+  });
+  loadBotFeed(false);
+}
+
+function updateSyncUI(){
+  const tg = localStorage.getItem('senara_sync_code') || '';
+  const sc = activeCode();
+  const wEl = document.getElementById('webIdShow'); if (wEl) wEl.textContent = WEB_CODE;
+  const badge = document.getElementById('syncBadge');
+  const inp = document.getElementById('syncCodeInput');
+  const unl = document.getElementById('btnUnlink');
+  if (inp && sc) inp.value = sc;
+  if (unl) unl.style.display = tg ? 'inline-block' : 'none';
+  if (badge) badge.textContent = tg ? `🔗 Telegram Linked (${tg})` : `👤 Personal Web ID: ${WEB_CODE}`;
+  const bm = document.getElementById('btnScopeMine'), ba = document.getElementById('btnScopeAll');
+  if (bm && ba){
+    bm.className = FEED_SCOPE === 'mine' ? 'btn-accent' : 'btn-ghost';
+    ba.className = FEED_SCOPE === 'all' ? 'btn-accent' : 'btn-ghost';
+  }
+}
+
+function setFeedScope(sc){
+  FEED_SCOPE = sc;
+  updateSyncUI();
+  loadBotFeed();
+}
+
+async function connectSyncCode(codeOverride){
+  const raw = (codeOverride || document.getElementById('syncCodeInput').value || '').trim().toUpperCase();
+  if (!raw){ alert('Bot එකෙන් /web ගහලා ගත්ත Sync Code එක ඇතුළත් කරන්න.'); return; }
+  localStorage.setItem('senara_sync_code', raw);
+  FEED_SCOPE = 'mine';
+  try{
+    const r = await fetch(apiUrl('/api/student/link'), {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ student_key: STUDENT_KEY, display_name: document.getElementById('qName').value || 'Student', sync_code: raw })
+    });
+    const d = await r.json();
+    if (d.profile && d.profile.display_name && d.profile.display_name !== 'Student'){
+      saveName(d.profile.display_name);
+      document.getElementById('qName').value = d.profile.display_name;
+    }
+  }catch(_){}
+  updateSyncUI();
+  loadBotFeed();
+}
+
+function unlinkSyncCode(){
+  localStorage.removeItem('senara_sync_code');
+  document.getElementById('syncCodeInput').value = '';
+  FEED_SCOPE = 'mine';
+  updateSyncUI();
+  loadBotFeed();
+}
+
+
+async function loadMyProfileHistory(){
+  const hBox = document.getElementById('myQuizHistory');
+  if (!hBox) return;
+  try{
+    const r = await fetch(apiUrl('/api/student/profile?sync_code=' + encodeURIComponent(activeCode()) + '&student_key=' + encodeURIComponent(STUDENT_KEY)));
+    const d = await r.json();
+    const qz = (d.profile && d.profile.recent_quizzes) || [];
+    if (!qz.length){ hBox.innerHTML = ''; return; }
+    hBox.innerHTML = `<div style="background:var(--surface2); border:1px solid var(--line); border-radius:12px; padding:12px;"><div style="font-weight:700; font-size:13px; color:var(--accent); margin-bottom:6px;">📊 මගේ මෑත Quiz ප්‍රතිඵල</div>${qz.slice(0,4).map(x => `<div style="font-size:12.5px; color:var(--text); padding:3px 0;">• ${x.exam_level} ${x.subject} (${x.topic || 'Mix'}) — <strong>${x.score}/${x.total}</strong></div>`).join('')}</div>`;
+  }catch(_){}
+}
+
+async function loadBotFeed(silent=false){
+  const box = document.getElementById('botFeedList');
+  if (!box) return;
+  updateSyncUI();
+  const sc = activeCode();
+  if (FEED_SCOPE === 'mine' && !sc){
+    box.innerHTML = '<div style="color:var(--muted);">👆 ඉහත පියවර අනුව ඔබේ <strong>Sync Code</strong> එක Connect කළ පසු, ඔබ Bot එකෙන් අහන ප්‍රශ්න මෙහි පෙන්වයි.</div>';
+    return;
+  }
+  if (!silent) box.innerHTML = '<div style="color:var(--muted);">⏳ ප්‍රශ්න load වෙමින් පවතී...</div>';
+  const sub = document.getElementById('botFeedSub').value;
+  try{
+    const url = `/api/bot/feed?subject=${encodeURIComponent(sub)}&scope=${encodeURIComponent(FEED_SCOPE)}&sync_code=${encodeURIComponent(sc)}&limit=60`;
+    if (!silent) loadMyProfileHistory();
+    const r = await fetch(apiUrl(url));
+    const d = await r.json();
+    const allItems = d.items || [];
+    const items = FEED_TYPE === 'all' ? allItems : allItems.filter(it => FEED_TYPE === 'qa' ? (it.q_type === 'qa' || it.q_type === 'web_qa') : it.q_type === FEED_TYPE);
+    if (!items.length){
+      box.innerHTML = FEED_SCOPE === 'mine'
+        ? '<div style="color:var(--muted);">මෙම වර්ගය යටතේ තවම ප්‍රශ්න නොමැත — @SenaraALOLStudyBot එකේ Quiz / Structured / Essay එකක් ගත්ත ගමන් සජීවීව මෙතන වැටේ!</div>'
+        : '<div style="color:var(--muted);">තවම ප්‍රශ්න sync වී නැත.</div>';
+      return;
+    }
+    const badgeLbl = t => t==='mcq' ? '⚡ Quiz MCQ' : (t==='structured' ? '✍️ Structured' : (t==='essay' ? '📄 Essay' : (t==='web_qa' ? '🌐 Web Tutor' : '🤖 Bot Q&A')));
+    box.innerHTML = items.map(it => `<div class="lesson-card" style="margin-top:10px;">
+      <div class="lesson-meta" style="margin-top:0;">
+        <span class="badge">${badgeLbl(it.q_type)} • ${it.subject}</span>
+        <span>👤 ${it.student_name}</span>
+        ${it.topic ? `<span>📚 ${it.topic}</span>` : ''}
+      </div>
+      <div style="font-weight:700; margin-bottom:6px; white-space:pre-wrap;">❓ ${it.question}</div>
+      <div style="white-space:pre-wrap; font-size:13.5px; color:#dce4df; line-height:1.65;">${it.answer}</div>
+    </div>`).join('');
+  }catch(e){ if (!silent) box.innerHTML = '<div style="color:var(--red);">❌ ' + e.message + '</div>'; }
+}
+
+async function boot(){
+  const urlCode = new URLSearchParams(location.search).get('code');
+  if (urlCode) {
+    localStorage.setItem('senara_sync_code', urlCode.trim().toUpperCase());
+    FEED_SCOPE = 'mine';
+    history.replaceState({}, '', location.pathname);
+  }
+  updateSyncUI();
+  const saved = localStorage.getItem('senara_stu_name') || 'Student';
+  document.getElementById('qName').value = saved;
+  document.getElementById('greetName').textContent = saved;
+  addXp(0, 0);
+  updateCountdown();
+  try{
+    const r = await fetch('./bank.json');
+    const d = await r.json();
+    BANK = d.subjects || [];
+  }catch(_){}
+  onLevelChange();
+  setLang(LANG);
+  // Wake Render backend quietly
+  fetch(apiUrl('/api/health')).catch(()=>{});
+}
+
+boot();
+</script>
+</body>
+</html>
