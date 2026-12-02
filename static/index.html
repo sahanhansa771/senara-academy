@@ -362,7 +362,8 @@
           <button class="btn-ghost" onclick="loadLessons()">🔄 Refresh</button>
         </div>
       </div>
-      <div id="lessonsList" style="margin-top:12px;"></div>
+      <div id="lessonSubjectGrid" class="sub-grid" style="margin-top:14px;"></div>
+      <div id="lessonsList" style="margin-top:16px;"></div>
     </div>
   </section>
 
@@ -533,6 +534,8 @@ function onLevelChange(){
   document.getElementById('qSub').innerHTML = subs.map(s => `<option value="${s.id}">${LANG==='si'?s.nameSi:s.name} (${s.name})</option>`).join('');
   fillTopics();
   renderHomeSubjects();
+  ACTIVE_LESSON_SUB = '';
+  if (document.getElementById('view-lessons').classList.contains('active')) loadLessons();
 }
 
 function fillTopics(){
@@ -767,70 +770,69 @@ function practiceFromLesson(lvl, subName, topicName){
   startAiQuiz();
 }
 
+let ACTIVE_LESSON_SUB = '';
+
+function pickLessonSubject(subName){
+  ACTIVE_LESSON_SUB = (ACTIVE_LESSON_SUB === subName) ? '' : subName;
+  const sel = document.getElementById('lesSubFilter');
+  if (sel) sel.value = ACTIVE_LESSON_SUB;
+  loadLessons();
+}
+
 async function loadLessons(){
   const box = document.getElementById('lessonsList');
-  box.innerHTML = '<div style="color:var(--muted);">⏳ පාඩම් load වෙමින් පවතී...</div>';
-  const sub = document.getElementById('lesSubFilter').value;
+  const grid = document.getElementById('lessonSubjectGrid');
+  const sel = document.getElementById('lesSubFilter');
   const lvl = document.getElementById('lvlSel').value;
+  const subs = levelSubjects();
+  if (sel){
+    const cur = ACTIVE_LESSON_SUB || sel.value || '';
+    sel.innerHTML = '<option value="">සියලුම විෂයන්</option>' + subs.map(s => `<option value="${s.name}">${LANG==='si'?s.nameSi:s.name} (${s.name})</option>`).join('');
+    sel.value = cur;
+    ACTIVE_LESSON_SUB = sel.value;
+  }
+  box.innerHTML = '<div style="color:var(--muted);">⏳ පාඩම් load වෙමින් පවතී...</div>';
   try{
-    const r = await fetch(apiUrl('/api/lessons?exam_level=' + encodeURIComponent(lvl) + '&subject=' + encodeURIComponent(sub)));
+    const r = await fetch(apiUrl('/api/lessons?exam_level=' + encodeURIComponent(lvl)));
     const d = await r.json();
-    const rows = d.lessons || [];
+    const allRows = d.lessons || [];
+    if (grid){
+      grid.innerHTML = subs.map(s => {
+        const cnt = allRows.filter(x => (x.subject || '').toLowerCase() === s.name.toLowerCase()).length;
+        const active = ACTIVE_LESSON_SUB.toLowerCase() === s.name.toLowerCase();
+        const title = LANG === 'si' ? s.nameSi : s.name;
+        return `<div class="sub-card" onclick="pickLessonSubject('${s.name}')" style="${active ? 'border-color:var(--accent); background:var(--surface2);' : ''}"><div class="sub-head"><div class="sub-ico">${ICONS[s.id]||'🎬'}</div><div><div style="font-weight:700;font-size:15px;">${title}</div><div style="font-size:12px;color:var(--muted);">${cnt} Recordings</div></div></div></div>`;
+      }).join('');
+    }
+    const rows = ACTIVE_LESSON_SUB ? allRows.filter(x => (x.subject || '').toLowerCase() === ACTIVE_LESSON_SUB.toLowerCase()) : allRows;
     if (!rows.length){
-      box.innerHTML = '<div style="color:var(--muted); padding:14px 0;">තවම මෙම විෂයට පටිගත කළ පාඩම් upload කර නැත.</div>';
+      box.innerHTML = `<div style="color:var(--muted); padding:14px 0;">${ACTIVE_LESSON_SUB ? ACTIVE_LESSON_SUB + ' සඳහා ' : ''}තවම පටිගත කළ පාඩම් upload කර නැත.</div>`;
       return;
     }
     box.innerHTML = rows.map(l => {
-      const locked = l.is_free === false || l.is_free === 0;
-      const yt = !locked && l.source_type === 'url' ? ytEmbedUrl(l.video_url) : '';
-      const player = locked
-        ? `<div class="video-wrap" style="padding:28px;text-align:center;background:linear-gradient(135deg,#201a16,#111);"><div style="font-size:32px;">🔒</div><strong>Paid lesson</strong><div style="color:var(--muted);font-size:13px;margin-top:6px;">${l.price_label || 'Contact the teacher for access details'}</div></div>`
-        : (yt ? `<div class="video-wrap"><iframe height="320" src="${yt}" allowfullscreen></iframe></div>` : `<div class="video-wrap"><video controls controlsList="nodownload" preload="metadata" src="${apiUrl('/api/lessons/' + l.id + '/stream')}"></video></div>`);
+      const yt = (!l.locked && l.source_type === 'url') ? ytEmbedUrl(l.video_url) : '';
+      const player = l.locked
+        ? `<div style="background:rgba(229,122,46,0.10); border:1px solid rgba(229,122,46,0.35); border-radius:10px; padding:12px; margin-top:8px; color:var(--accent); font-size:13.5px;">🔒 මෙම පාඩම Paid Class එකකි${l.price_label ? ' (' + l.price_label + ')' : ''}. Unlock කිරීමට ගුරුතුමා සම්බන්ධ කරගන්න.</div>`
+        : (yt
+          ? `<div class="video-wrap"><iframe height="320" src="${yt}" allowfullscreen></iframe></div>`
+          : `<div class="video-wrap"><video controls controlsList="nodownload" oncontextmenu="return false;" preload="metadata" src="${l.source_type === 'url' ? l.video_url : apiUrl('/api/lessons/' + l.id + '/stream')}"></video></div>`);
       return `<div class="lesson-card">
         <div style="font-size:17px; font-weight:700;">${l.title}</div>
         <div class="lesson-meta">
-          <span class="badge">${l.exam_level} • ${l.subject}</span> ${locked ? '<span class="badge">🔒 PAID</span>' : '<span class="badge">FREE</span>'}
+          <span class="badge">${l.exam_level} • ${l.subject}</span>
           <span>👨‍🏫 ${l.teacher_name}</span>
           ${l.topic ? `<span>📚 ${l.topic}</span>` : ''}
           <span>👁️ ${l.views || 0}</span>
         </div>
         ${l.description ? `<div style="font-size:13.5px; color:var(--muted); margin-bottom:8px;">${l.description}</div>` : ''}
         ${player}
-        ${!locked && l.ai_summary ? `<div class="exp" style="margin-top:12px;"><strong>🤖 AI කෙටි සටහන:</strong><div style="white-space:pre-wrap; margin-top:4px;">${l.ai_summary}</div></div>` : ''}
+        ${l.ai_summary ? `<div class="exp" style="margin-top:12px;"><strong>🤖 AI කෙටි සටහන:</strong><div style="white-space:pre-wrap; margin-top:4px;">${l.ai_summary}</div></div>` : ''}
         <div style="margin-top:12px;"><button class="btn-accent" onclick="practiceFromLesson('${l.exam_level}','${l.subject}','${(l.topic||l.title).replace(/'/g,'')}')">⚡ මේ පාඩමෙන් AI Quiz එකක් කරන්න</button></div>
       </div>`;
     }).join('');
   }catch(e){ box.innerHTML = '<div style="color:var(--red);">❌ ' + e.message + '</div>'; }
 }
 
-const TEACHER_TOKEN_KEY = 'senara_teacher_token';
-let CURRENT_TEACHER = null;
-function teacherAuthHeaders(){ return {'Authorization':'Bearer ' + (localStorage.getItem(TEACHER_TOKEN_KEY) || '')}; }
-function teacherAuthMessage(msg){ const el=document.getElementById('teacherAuthOut'); el.style.display='block'; el.textContent=msg; }
-async function teacherSignup(){
-  const payload={name:document.getElementById('teacherSignupName').value.trim(),email:document.getElementById('teacherEmail').value.trim(),password:document.getElementById('teacherPassword').value};
-  try{ const r=await fetch(apiUrl('/api/teacher/signup'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}); const d=await r.json(); if(!r.ok) throw Error(d.detail||'Signup failed'); localStorage.setItem(TEACHER_TOKEN_KEY,d.token); CURRENT_TEACHER=d.teacher; showTeacherDashboard(d.teacher); }catch(e){teacherAuthMessage('❌ '+e.message);}
-}
-async function teacherLogin(){
-  const payload={email:document.getElementById('teacherEmail').value.trim(),password:document.getElementById('teacherPassword').value};
-  try{ const r=await fetch(apiUrl('/api/teacher/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}); const d=await r.json(); if(!r.ok) throw Error(d.detail||'Login failed'); localStorage.setItem(TEACHER_TOKEN_KEY,d.token); CURRENT_TEACHER=d.teacher; showTeacherDashboard(d.teacher); }catch(e){teacherAuthMessage('❌ '+e.message);}
-}
-async function restoreTeacherSession(){
-  const token=localStorage.getItem(TEACHER_TOKEN_KEY); if(!token){document.getElementById('teacherAuthPanel').style.display='block';document.getElementById('teacherDashboard').style.display='none';return;}
-  try{const r=await fetch(apiUrl('/api/teacher/me'),{headers:teacherAuthHeaders()});const d=await r.json();if(!r.ok)throw Error();CURRENT_TEACHER=d.teacher;showTeacherDashboard(d.teacher);}catch(e){localStorage.removeItem(TEACHER_TOKEN_KEY);document.getElementById('teacherAuthPanel').style.display='block';document.getElementById('teacherDashboard').style.display='none';}
-}
-function showTeacherDashboard(t){
-  document.getElementById('teacherAuthPanel').style.display='none';document.getElementById('teacherDashboard').style.display='block';
-  document.getElementById('teacherWorkspaceTitle').textContent=t.workspace_name||'My Workspace';document.getElementById('teacherWelcome').textContent='Signed in as '+t.name+' • '+t.email;
-  document.getElementById('workspaceTeacherName').value=t.name||'';document.getElementById('workspaceName').value=t.workspace_name||'My Workspace';
-  let subs=[];try{subs=JSON.parse(t.subjects||'[]')}catch(e){} document.getElementById('workspaceSubjects').value=Array.isArray(subs)?subs.join(', '):'';
-  loadTeacherLessons();
-}
-function teacherLogout(){localStorage.removeItem(TEACHER_TOKEN_KEY);CURRENT_TEACHER=null;restoreTeacherSession();}
-async function saveTeacherWorkspace(){
-  const payload={name:document.getElementById('workspaceTeacherName').value.trim(),workspace_name:document.getElementById('workspaceName').value.trim(),subjects:document.getElementById('workspaceSubjects').value.split(',').map(x=>x.trim()).filter(Boolean)};
-  try{const r=await fetch(apiUrl('/api/teacher/workspace'),{method:'PUT',headers:{...teacherAuthHeaders(),'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw Error(d.detail||'Save failed');CURRENT_TEACHER=d.teacher;showTeacherDashboard(d.teacher);teacherAuthMessage('Workspace saved successfully.');}catch(e){alert(e.message);}
-}
 async function uploadTeacherLesson(){
   const out=document.getElementById('tOut');out.style.display='block';const title=document.getElementById('tTitle').value.trim();
   if(!localStorage.getItem(TEACHER_TOKEN_KEY)){out.textContent='Please sign in first.';return;} if(!title){out.textContent='Please enter a lesson title.';return;}
