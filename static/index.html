@@ -234,6 +234,27 @@
       </div>
       <div id="tutorOut" class="pre-box" style="display:none;"></div>
     </div>
+    <div class="panel" style="margin-top:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0;">💬 Telegram Bot සජීවී ප්‍රශ්න (Live Bot Q&amp;A Feed)</h3>
+          <div style="font-size:12.5px; color:var(--muted);">@SenaraALOLStudyBot වෙතින් සිසුන් අසන අලුත්ම ප්‍රශ්න හා පිළිතුරු</div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <select id="botFeedSub" onchange="loadBotFeed()" style="width:auto; padding:7px 10px;">
+            <option value="">සියලුම විෂයන්</option>
+            <option value="Biology">Biology</option>
+            <option value="Physics">Physics</option>
+            <option value="Chemistry">Chemistry</option>
+            <option value="Combined Maths">Combined Maths</option>
+            <option value="Science">Science</option>
+            <option value="General">General</option>
+          </select>
+          <button class="btn-ghost" onclick="loadBotFeed()">🔄 Refresh</button>
+        </div>
+      </div>
+      <div id="botFeedList"></div>
+    </div>
   </section>
 
   <!-- STUDY PLAN VIEW -->
@@ -400,7 +421,7 @@ function go(name, btn){
   if (btn) btn.classList.add('active');
   if (name === 'top') loadTop();
   if (name === 'cards' && !FC_LIST.length) loadOfflineCards();
-  if (name === 'desk') renderFacts();
+  if (name === 'desk') { renderFacts(); loadBotFeed(); }
   if (name === 'lessons') loadLessons();
   if (name === 'teacher') { const s = localStorage.getItem('senara_t_sec'); if (s) document.getElementById('tSecret').value = s; }
 }
@@ -779,6 +800,32 @@ async function deleteTeacherLesson(id, sec){
   if (!s){ alert('Teacher Passcode ඇතුළත් කරන්න.'); return; }
   const r = await fetch(apiUrl('/api/teacher/lessons/' + id), { method:'DELETE', headers:{'x-teacher-secret': s} });
   if (r.ok) loadTeacherLessons(); else alert('Delete failed');
+}
+
+
+async function loadBotFeed(){
+  const box = document.getElementById('botFeedList');
+  if (!box) return;
+  box.innerHTML = '<div style="color:var(--muted);">⏳ Bot ප්‍රශ්න load වෙමින් පවතී...</div>';
+  const sub = document.getElementById('botFeedSub').value;
+  try{
+    const r = await fetch(apiUrl('/api/bot/feed?subject=' + encodeURIComponent(sub)));
+    const d = await r.json();
+    const items = d.items || [];
+    if (!items.length){
+      box.innerHTML = '<div style="color:var(--muted);">තවම Bot වෙතින් ප්‍රශ්න sync වී නැත.</div>';
+      return;
+    }
+    box.innerHTML = items.map(it => `<div class="lesson-card" style="margin-top:10px;">
+      <div class="lesson-meta" style="margin-top:0;">
+        <span class="badge">${it.q_type === 'mcq' ? '⚡ Bot MCQ' : '🤖 Bot Q&A'} • ${it.subject}</span>
+        <span>👤 ${it.student_name}</span>
+        ${it.topic ? `<span>📚 ${it.topic}</span>` : ''}
+      </div>
+      <div style="font-weight:700; margin-bottom:6px;">❓ ${it.question}</div>
+      <div style="white-space:pre-wrap; font-size:13.5px; color:#dce4df; line-height:1.65;">${it.answer}</div>
+    </div>`).join('');
+  }catch(e){ box.innerHTML = '<div style="color:var(--red);">❌ ' + e.message + '</div>'; }
 }
 
 async function boot(){

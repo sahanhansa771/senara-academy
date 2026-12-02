@@ -82,6 +82,19 @@ def init_db() -> None:
                         created_at TIMESTAMPTZ DEFAULT NOW()
                     );
                 """)
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS bot_feed (
+                        id SERIAL PRIMARY KEY,
+                        student_name TEXT NOT NULL DEFAULT 'Student',
+                        exam_level TEXT NOT NULL DEFAULT 'AL',
+                        subject TEXT NOT NULL DEFAULT 'General',
+                        topic TEXT DEFAULT '',
+                        q_type TEXT NOT NULL DEFAULT 'qa',
+                        question TEXT NOT NULL,
+                        answer TEXT NOT NULL,
+                        created_at TIMESTAMPTZ DEFAULT NOW()
+                    );
+                """)
     else:
         conn = _sqlite_conn()
         conn.executescript("""
@@ -131,6 +144,17 @@ def init_db() -> None:
                 video_url TEXT DEFAULT '',
                 ai_summary TEXT DEFAULT '',
                 views INTEGER NOT NULL DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS bot_feed (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_name TEXT NOT NULL DEFAULT 'Student',
+                exam_level TEXT NOT NULL DEFAULT 'AL',
+                subject TEXT NOT NULL DEFAULT 'General',
+                topic TEXT DEFAULT '',
+                q_type TEXT NOT NULL DEFAULT 'qa',
+                question TEXT NOT NULL,
+                answer TEXT NOT NULL,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
         """)
@@ -363,3 +387,57 @@ def delete_lesson(lesson_id: int) -> bool:
         conn.commit()
         conn.close()
         return ok
+
+
+def log_bot_item(student_name: str, exam_level: str, subject: str, topic: str, q_type: str, question: str, answer: str) -> int:
+    s_name = (student_name or "Student").strip().split()[0][:30]
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    INSERT INTO bot_feed (student_name, exam_level, subject, topic, q_type, question, answer)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id;
+                """, (s_name, exam_level[:10], subject[:50], topic[:120], q_type[:20], question[:1500], answer[:4000]))
+                return int(cur.fetchone()["id"])
+    else:
+        conn = _sqlite_conn()
+        cur = conn.cursor()
+        cur.execute("""
+            INSERT INTO bot_feed (student_name, exam_level, subject, topic, q_type, question, answer)
+            VALUES (?, ?, ?, ?, ?, ?, ?);
+        """, (s_name, exam_level[:10], subject[:50], topic[:120], q_type[:20], question[:1500], answer[:4000]))
+        conn.commit()
+        rid = int(cur.lastrowid)
+        conn.close()
+        return rid
+
+
+def list_bot_feed(subject: str = "", limit: int = 40) -> List[Dict[str, Any]]:
+    where = ""
+    params: List[Any] = []
+    if subject.strip():
+        where = "WHERE subject = %s" if is_postgres() else "WHERE subject = ?"
+        params.append(subject.strip())
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(f"""
+                    SELECT id, student_name, exam_level, subject, topic, q_type, question, answer, created_at
+                    FROM bot_feed {where}
+                    ORDER BY id DESC LIMIT %s;
+                """, tuple(params + [limit]))
+                rows = []
+                for r in cur.fetchall():
+                    d = dict(r)
+                    d["created_at"] = str(d["created_at"])[:16]
+                    rows.append(d)
+                return rows
+    else:
+        conn = _sqlite_conn()
+        rows = [dict(r) for r in conn.execute(f"""
+            SELECT id, student_name, exam_level, subject, topic, q_type, question, answer, created_at
+            FROM bot_feed {where}
+            ORDER BY id DESC LIMIT ?;
+        """, tuple(params + [limit])).fetchall()]
+        conn.close()
+        return rows

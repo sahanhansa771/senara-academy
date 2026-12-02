@@ -23,7 +23,7 @@ TG_BOT_TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
 TG_ADMIN_ID = (os.getenv("ADMIN_CHAT_ID") or "").strip()
 TG_STORAGE_CHANNEL = (os.getenv("TELEGRAM_STORAGE_CHANNEL_ID") or TG_ADMIN_ID).strip()
 
-app = FastAPI(title="SENARA Academy API", version="3.1.0")
+app = FastAPI(title="SENARA Academy API", version="3.3.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -178,7 +178,7 @@ class TutorReq(BaseModel):
 def health():
     return {
         "ok": True,
-        "version": "3.1.0",
+        "version": "3.3.0",
         "postgres": db.is_postgres(),
         "gemini_configured": bool(GEMINI_API_KEY),
         "telegram_storage_ready": bool(TG_BOT_TOKEN and TG_STORAGE_CHANNEL),
@@ -458,6 +458,33 @@ def remove_lesson(lesson_id: int, x_teacher_secret: str = Header("")):
     if not db.delete_lesson(lesson_id):
         raise HTTPException(status_code=404, detail="Lesson not found")
     return {"ok": True}
+
+
+
+
+# ---------------- LIVE TELEGRAM BOT Q&A FEED ----------------
+
+class BotLogReq(BaseModel):
+    student_name: str = "Student"
+    exam_level: str = "AL"
+    subject: str = "General"
+    topic: str = ""
+    q_type: str = "qa"
+    question: str
+    answer: str
+
+
+@app.post("/api/bot/log")
+def bot_log(req: BotLogReq, x_admin_secret: str = Header("")):
+    if x_admin_secret.strip() != ADMIN_SECRET:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    rid = db.log_bot_item(req.student_name, req.exam_level, req.subject, req.topic, req.q_type, req.question, req.answer)
+    return {"ok": True, "id": rid}
+
+
+@app.get("/api/bot/feed")
+def bot_feed(subject: str = "", limit: int = 40):
+    return {"ok": True, "items": db.list_bot_feed(subject=subject, limit=min(max(limit, 1), 60))}
 
 
 # ---------------- PRO SLIP SUBMISSION ----------------
