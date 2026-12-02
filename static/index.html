@@ -274,6 +274,14 @@
       </div>
       <div id="myQuizHistory" style="margin-bottom:12px;"></div>
 
+      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+        <button class="btn-accent" id="ft_all" onclick="setFeedType('all')" style="padding:6px 12px; font-size:12.5px;">සියල්ල</button>
+        <button class="btn-ghost" id="ft_mcq" onclick="setFeedType('mcq')" style="padding:6px 12px; font-size:12.5px;">⚡ Quiz (MCQs)</button>
+        <button class="btn-ghost" id="ft_structured" onclick="setFeedType('structured')" style="padding:6px 12px; font-size:12.5px;">✍️ Structured</button>
+        <button class="btn-ghost" id="ft_essay" onclick="setFeedType('essay')" style="padding:6px 12px; font-size:12.5px;">📄 Essay</button>
+        <button class="btn-ghost" id="ft_qa" onclick="setFeedType('qa')" style="padding:6px 12px; font-size:12.5px;">🤖 Q&amp;A</button>
+        <span style="margin-left:auto; font-size:11.5px; color:var(--green);">🟢 Live Auto-Sync (8s)</span>
+      </div>
       <div id="botFeedList"></div>
     </div>
   </section>
@@ -463,7 +471,8 @@ function go(name, btn){
   if (btn) btn.classList.add('active');
   if (name === 'top') loadTop();
   if (name === 'cards' && !FC_LIST.length) loadOfflineCards();
-  if (name === 'desk') { renderFacts(); loadBotFeed(); }
+  if (FEED_TIMER){ clearInterval(FEED_TIMER); FEED_TIMER = null; }
+  if (name === 'desk') { renderFacts(); loadBotFeed(); FEED_TIMER = setInterval(() => loadBotFeed(true), 8000); }
   if (name === 'lessons') loadLessons();
   if (name === 'teacher') restoreTeacherSession();
 }
@@ -842,6 +851,17 @@ async function deleteTeacherLesson(id){if(!confirm('Delete this lesson permanent
 const WEB_CODE = 'WEB-' + STUDENT_KEY.replace(/^stu_/i, '').toUpperCase();
 function activeCode(){ return (localStorage.getItem('senara_sync_code') || WEB_CODE).toUpperCase(); }
 let FEED_SCOPE = 'mine';
+let FEED_TYPE = 'all';
+let FEED_TIMER = null;
+
+function setFeedType(t){
+  FEED_TYPE = t;
+  ['all','mcq','structured','essay','qa'].forEach(k => {
+    const b = document.getElementById('ft_' + k);
+    if (b) b.className = (k === t) ? 'btn-accent' : 'btn-ghost';
+  });
+  loadBotFeed(false);
+}
 
 function updateSyncUI(){
   const tg = localStorage.getItem('senara_sync_code') || '';
@@ -907,7 +927,7 @@ async function loadMyProfileHistory(){
   }catch(_){}
 }
 
-async function loadBotFeed(){
+async function loadBotFeed(silent=false){
   const box = document.getElementById('botFeedList');
   if (!box) return;
   updateSyncUI();
@@ -916,30 +936,32 @@ async function loadBotFeed(){
     box.innerHTML = '<div style="color:var(--muted);">👆 ඉහත පියවර අනුව ඔබේ <strong>Sync Code</strong> එක Connect කළ පසු, ඔබ Bot එකෙන් අහන ප්‍රශ්න මෙහි පෙන්වයි.</div>';
     return;
   }
-  box.innerHTML = '<div style="color:var(--muted);">⏳ ප්‍රශ්න load වෙමින් පවතී...</div>';
+  if (!silent) box.innerHTML = '<div style="color:var(--muted);">⏳ ප්‍රශ්න load වෙමින් පවතී...</div>';
   const sub = document.getElementById('botFeedSub').value;
   try{
-    const url = `/api/bot/feed?subject=${encodeURIComponent(sub)}&scope=${encodeURIComponent(FEED_SCOPE)}&sync_code=${encodeURIComponent(sc)}`;
-    loadMyProfileHistory();
+    const url = `/api/bot/feed?subject=${encodeURIComponent(sub)}&scope=${encodeURIComponent(FEED_SCOPE)}&sync_code=${encodeURIComponent(sc)}&limit=60`;
+    if (!silent) loadMyProfileHistory();
     const r = await fetch(apiUrl(url));
     const d = await r.json();
-    const items = d.items || [];
+    const allItems = d.items || [];
+    const items = FEED_TYPE === 'all' ? allItems : allItems.filter(it => FEED_TYPE === 'qa' ? (it.q_type === 'qa' || it.q_type === 'web_qa') : it.q_type === FEED_TYPE);
     if (!items.length){
       box.innerHTML = FEED_SCOPE === 'mine'
-        ? '<div style="color:var(--muted);">ඔබ තවම Bot එකෙන් ප්‍රශ්න අසා නැත — @SenaraALOLStudyBot එකේ ප්‍රශ්නයක් ඇහුව ගමන් මෙතන පෙන්වයි!</div>'
-        : '<div style="color:var(--muted);">තවම Bot වෙතින් ප්‍රශ්න sync වී නැත.</div>';
+        ? '<div style="color:var(--muted);">මෙම වර්ගය යටතේ තවම ප්‍රශ්න නොමැත — @SenaraALOLStudyBot එකේ Quiz / Structured / Essay එකක් ගත්ත ගමන් සජීවීව මෙතන වැටේ!</div>'
+        : '<div style="color:var(--muted);">තවම ප්‍රශ්න sync වී නැත.</div>';
       return;
     }
+    const badgeLbl = t => t==='mcq' ? '⚡ Quiz MCQ' : (t==='structured' ? '✍️ Structured' : (t==='essay' ? '📄 Essay' : (t==='web_qa' ? '🌐 Web Tutor' : '🤖 Bot Q&A')));
     box.innerHTML = items.map(it => `<div class="lesson-card" style="margin-top:10px;">
       <div class="lesson-meta" style="margin-top:0;">
-        <span class="badge">${it.q_type === 'mcq' ? '⚡ Bot MCQ' : (it.q_type === 'web_qa' ? '🌐 Web Tutor' : '🤖 Bot Q&A')} • ${it.subject}</span>
+        <span class="badge">${badgeLbl(it.q_type)} • ${it.subject}</span>
         <span>👤 ${it.student_name}</span>
         ${it.topic ? `<span>📚 ${it.topic}</span>` : ''}
       </div>
-      <div style="font-weight:700; margin-bottom:6px;">❓ ${it.question}</div>
+      <div style="font-weight:700; margin-bottom:6px; white-space:pre-wrap;">❓ ${it.question}</div>
       <div style="white-space:pre-wrap; font-size:13.5px; color:#dce4df; line-height:1.65;">${it.answer}</div>
     </div>`).join('');
-  }catch(e){ box.innerHTML = '<div style="color:var(--red);">❌ ' + e.message + '</div>'; }
+  }catch(e){ if (!silent) box.innerHTML = '<div style="color:var(--red);">❌ ' + e.message + '</div>'; }
 }
 
 async function boot(){
