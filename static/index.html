@@ -993,6 +993,19 @@ async function loadBotFeed(silent=false){
   }catch(e){ if (!silent) box.innerHTML = '<div style="color:var(--red);">❌ ' + e.message + '</div>'; }
 }
 
+
+async function refreshLiveBank(){
+  try{
+    const lr = await fetch(apiUrl('/api/bank/live?limit=300'));
+    const ld = await lr.json();
+    const items = ld.items || [];
+    if (items.length !== LIVE_BANK.length){
+      LIVE_BANK = items;
+      renderHomeSubjects();
+    }
+  }catch(_){}
+}
+
 async function boot(){
   const urlCode = new URLSearchParams(location.search).get('code');
   if (urlCode) {
@@ -1011,12 +1024,8 @@ async function boot(){
     const d = await r.json();
     BANK = d.subjects || [];
   }catch(_){}
-  try{
-    const lr = await fetch(apiUrl('/api/bank/live?limit=250'));
-    const ld = await lr.json();
-    LIVE_BANK = ld.items || [];
-    renderHomeSubjects();
-  }catch(_){}
+  await refreshLiveBank();
+  setInterval(refreshLiveBank, 30000);
   onLevelChange();
   setLang(LANG);
   // Wake Render backend quietly
