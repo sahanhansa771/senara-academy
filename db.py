@@ -469,41 +469,53 @@ def list_bot_feed(subject: str = "", sync_code: str = "", scope: str = "all", li
         return rows
 
 
-def get_student_profile_by_code(sync_code: str) -> Dict[str, Any]:
+def get_student_profile_by_code(sync_code: str, student_key: str = "") -> Dict[str, Any]:
     sc = (sync_code or "").strip().upper()
-    if not sc:
-        return {"linked": False, "my_questions_count": 0}
+    sk = (student_key or "").strip()
+    if not sc and not sk:
+        return {"linked": False, "my_questions_count": 0, "recent_quizzes": []}
     if is_postgres():
         with _pg_conn() as conn:
             with conn.cursor() as cur:
-                cur.execute("SELECT COUNT(*) AS cnt, MAX(student_name) AS sname FROM bot_feed WHERE sync_code = %s;", (sc,))
+                cur.execute("SELECT COUNT(*) AS cnt, MAX(student_name) AS sname FROM bot_feed WHERE sync_code = %s;", (sc or sk,))
                 bf = cur.fetchone()
-                cur.execute("SELECT display_name, total_correct, total_attempted, streak, is_pro FROM users WHERE sync_code = %s LIMIT 1;", (sc,))
+                cur.execute("SELECT student_key, display_name, total_correct, total_attempted, streak, is_pro FROM users WHERE sync_code = %s OR student_key = %s LIMIT 1;", (sc, sk))
                 u = cur.fetchone()
+                q_key = (u["student_key"] if u else None) or sk
+                recent = []
+                if q_key:
+                    cur.execute("SELECT exam_level, subject, topic, score, total, created_at FROM quiz_attempts WHERE student_key = %s ORDER BY id DESC LIMIT 8;", (q_key,))
+                    recent = [{"exam_level": r["exam_level"], "subject": r["subject"], "topic": r["topic"], "score": r["score"], "total": r["total"], "created_at": str(r["created_at"])[:16]} for r in cur.fetchall()]
                 return {
-                    "linked": True,
-                    "sync_code": sc,
+                    "linked": bool(sc),
+                    "sync_code": sc or sk,
                     "my_questions_count": int(bf["cnt"] or 0),
                     "display_name": (u["display_name"] if u else None) or bf["sname"] or "Student",
                     "total_correct": int(u["total_correct"]) if u else 0,
                     "total_attempted": int(u["total_attempted"]) if u else 0,
                     "streak": int(u["streak"]) if u else 0,
                     "is_pro": bool(u["is_pro"]) if u else False,
+                    "recent_quizzes": recent,
                 }
     else:
         conn = _sqlite_conn()
-        bf = conn.execute("SELECT COUNT(*) AS cnt, MAX(student_name) AS sname FROM bot_feed WHERE sync_code = ?;", (sc,)).fetchone()
-        u = conn.execute("SELECT display_name, total_correct, total_attempted, streak, is_pro FROM users WHERE sync_code = ? LIMIT 1;", (sc,)).fetchone()
+        bf = conn.execute("SELECT COUNT(*) AS cnt, MAX(student_name) AS sname FROM bot_feed WHERE sync_code = ?;", (sc or sk,)).fetchone()
+        u = conn.execute("SELECT student_key, display_name, total_correct, total_attempted, streak, is_pro FROM users WHERE sync_code = ? OR student_key = ? LIMIT 1;", (sc, sk)).fetchone()
+        q_key = (u["student_key"] if u else None) or sk
+        recent = []
+        if q_key:
+            recent = [dict(r) for r in conn.execute("SELECT exam_level, subject, topic, score, total, created_at FROM quiz_attempts WHERE student_key = ? ORDER BY id DESC LIMIT 8;", (q_key,)).fetchall()]
         conn.close()
         return {
-            "linked": True,
-            "sync_code": sc,
+            "linked": bool(sc),
+            "sync_code": sc or sk,
             "my_questions_count": int(bf["cnt"] or 0),
             "display_name": (u["display_name"] if u else None) or bf["sname"] or "Student",
             "total_correct": int(u["total_correct"]) if u else 0,
             "total_attempted": int(u["total_attempted"]) if u else 0,
             "streak": int(u["streak"]) if u else 0,
             "is_pro": bool(u["is_pro"]) if u else False,
+            "recent_quizzes": recent,
         }
 
 

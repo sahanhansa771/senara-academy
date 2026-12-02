@@ -23,7 +23,7 @@ TG_BOT_TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
 TG_ADMIN_ID = (os.getenv("ADMIN_CHAT_ID") or "").strip()
 TG_STORAGE_CHANNEL = (os.getenv("TELEGRAM_STORAGE_CHANNEL_ID") or TG_ADMIN_ID).strip()
 
-app = FastAPI(title="SENARA Academy API", version="3.4.0")
+app = FastAPI(title="SENARA Academy API", version="3.5.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -172,13 +172,15 @@ class TutorReq(BaseModel):
     topic: str = ""
     question: str
     lang: str = "si"
+    sync_code: str = ""
+    student_name: str = "Student"
 
 
 @app.get("/api/health")
 def health():
     return {
         "ok": True,
-        "version": "3.4.0",
+        "version": "3.5.0",
         "postgres": db.is_postgres(),
         "gemini_configured": bool(GEMINI_API_KEY),
         "telegram_storage_ready": bool(TG_BOT_TOKEN and TG_STORAGE_CHANNEL),
@@ -287,6 +289,20 @@ Topic: {req.topic or 'General syllabus'}
 Student question: {req.question}
 Answer in {lang_hint} in 3-5 short, exam-accurate sentences (use clean Unicode math like H₂SO₄, ΔH, λ — no raw LaTeX)."""
     ans = await call_gemini(prompt, json_mode=False, max_tokens=800)
+    if req.sync_code.strip():
+        try:
+            db.log_bot_item(
+                student_name=req.student_name or "Student",
+                exam_level=req.exam_level,
+                subject=req.subject,
+                topic=req.topic,
+                q_type="web_qa",
+                question=req.question,
+                answer=ans,
+                sync_code=req.sync_code.strip().upper(),
+            )
+        except Exception:
+            pass
     return {"ok": True, "answer": ans}
 
 
@@ -499,8 +515,8 @@ def bot_feed(subject: str = "", sync_code: str = "", scope: str = "all", limit: 
 
 
 @app.get("/api/student/profile")
-def student_profile(sync_code: str = ""):
-    return {"ok": True, "profile": db.get_student_profile_by_code(sync_code)}
+def student_profile(sync_code: str = "", student_key: str = ""):
+    return {"ok": True, "profile": db.get_student_profile_by_code(sync_code, student_key)}
 
 
 @app.post("/api/student/link")
