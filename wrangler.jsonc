@@ -1,0 +1,7 @@
+{
+  "name": "senara-academy",
+  "compatibility_date": "2026-12-02",
+  "assets": {
+    "directory": "./static"
+  }
+}
