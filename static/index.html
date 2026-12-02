@@ -3,43 +3,76 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SENARA Academy — AI A/L &amp; O/L Study Hub</title>
+<title>SENARA Academy — Sri Lanka AI A/L &amp; O/L Study Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #070b18; --card: #0f172a; --card2: #162038; --line: rgba(56, 189, 248, 0.22);
-    --text: #f1f5f9; --muted: #94a3b8; --cyan: #38bdf8; --gold: #facc15; --green: #22c55e; --red: #ef4444;
+    --bg: #060a16; --card: #0e1629; --card2: #15213d; --line: rgba(56, 189, 248, 0.22);
+    --text: #f1f5f9; --muted: #94a3b8; --cyan: #38bdf8; --indigo: #6366f1;
+    --gold: #facc15; --green: #22c55e; --red: #ef4444;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: radial-gradient(circle at top, #0f1e42 0%, var(--bg) 55%); color: var(--text); font-family: 'Noto Sans Sinhala', 'Plus Jakarta Sans', sans-serif; min-height: 100vh; }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 18px 16px 64px; }
-  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-  .brand { font-size: 22px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 10px; }
+  body { margin: 0; background: radial-gradient(circle at 20% 0%, #11224e 0%, var(--bg) 52%); color: var(--text); font-family: 'Noto Sans Sinhala', 'Plus Jakarta Sans', sans-serif; min-height: 100vh; }
+  .wrap { max-width: 1020px; margin: 0 auto; padding: 18px 16px 72px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .brand { font-size: 22px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 10px; letter-spacing: -0.02em; }
   .brand span { color: var(--cyan); }
-  .links { display: flex; gap: 8px; flex-wrap: wrap; }
-  .pill-link { text-decoration: none; font-size: 13px; font-weight: 600; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); color: #e0f2fe; background: rgba(15, 23, 42, 0.8); }
-  .pill-link.gold { border-color: rgba(250, 204, 21, 0.5); color: var(--gold); }
-  .tabs { display: flex; gap: 8px; margin: 18px 0; overflow-x: auto; padding-bottom: 4px; }
-  .tab { border: 1px solid var(--line); background: var(--card); color: var(--muted); padding: 10px 16px; border-radius: 12px; cursor: pointer; font-weight: 600; white-space: nowrap; font-family: inherit; }
-  .tab.active { background: linear-gradient(135deg, #0284c7, #4f46e5); color: #fff; border-color: transparent; }
+  .links { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pill-link { text-decoration: none; font-size: 13px; font-weight: 600; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); color: #e0f2fe; background: rgba(15, 23, 42, 0.85); transition: 0.2s; }
+  .pill-link:hover { border-color: var(--cyan); transform: translateY(-1px); }
+  .pill-link.gold { border-color: rgba(250, 204, 21, 0.55); color: var(--gold); }
+
+  /* Gamified Hero Stats Bar (Duolingo-inspired) */
+  .hero-bar { margin: 16px 0; display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px; }
+  @media (max-width: 720px) { .hero-bar { grid-template-columns: 1fr; } }
+  .hero-card { background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(99, 102, 241, 0.16)); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat-pill { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; text-align: center; }
+  .stat-val { font-size: 20px; font-weight: 800; color: #fff; }
+  .stat-lbl { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+  .tabs { display: flex; gap: 8px; margin: 14px 0 16px; overflow-x: auto; padding-bottom: 4px; }
+  .tab { border: 1px solid var(--line); background: var(--card); color: var(--muted); padding: 10px 15px; border-radius: 12px; cursor: pointer; font-weight: 600; white-space: nowrap; font-family: inherit; transition: 0.2s; }
+  .tab.active { background: linear-gradient(135deg, #0284c7, #4f46e5); color: #fff; border-color: transparent; box-shadow: 0 6px 18px rgba(14, 165, 233, 0.25); }
+
   .panel { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
   .panel.active { display: block; }
-  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+
+  .sub-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .chip { background: var(--card2); border: 1px solid var(--line); color: #e2e8f0; padding: 8px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 600; cursor: pointer; font-family: inherit; transition: 0.2s; }
+  .chip.active, .chip:hover { background: rgba(56, 189, 248, 0.18); border-color: var(--cyan); color: #fff; }
+
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
   select, input, textarea { width: 100%; background: var(--card2); color: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; }
-  button.primary { background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff; border: 0; border-radius: 12px; padding: 12px 20px; font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; }
-  button.secondary { background: var(--card2); color: var(--cyan); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
-  .q-card { background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-top: 14px; }
-  .opt { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 10px 14px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(148, 163, 184, 0.25); color: #fff; border-radius: 10px; cursor: pointer; font-family: inherit; font-size: 14px; }
-  .opt.correct { border-color: var(--green); background: rgba(34, 197, 94, 0.18); }
-  .opt.wrong { border-color: var(--red); background: rgba(239, 68, 68, 0.18); }
-  .exp { margin-top: 10px; font-size: 13.5px; color: #bae6fd; background: rgba(56, 189, 248, 0.08); padding: 10px; border-radius: 10px; }
-  .pre-box { white-space: pre-wrap; background: var(--card2); border: 1px solid var(--line); padding: 14px; border-radius: 12px; margin-top: 14px; line-height: 1.7; font-size: 14.5px; }
+  button.primary { background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff; border: 0; border-radius: 12px; padding: 12px 20px; font-size: 14.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  button.secondary { background: var(--card2); color: var(--cyan); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 13.5px; font-weight: 600; cursor: pointer; font-family: inherit; }
+
+  .prog-wrap { height: 8px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-bottom: 12px; }
+  .prog-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--gold)); width: 0%; transition: width 0.35s ease; }
+
+  .q-card { background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-top: 14px; }
+  .opt { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 11px 14px; background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(148, 163, 184, 0.28); color: #fff; border-radius: 10px; cursor: pointer; font-family: inherit; font-size: 14px; transition: 0.15s; }
+  .opt:hover:not(:disabled) { border-color: var(--cyan); }
+  .opt.correct { border-color: var(--green); background: rgba(34, 197, 94, 0.2); }
+  .opt.wrong { border-color: var(--red); background: rgba(239, 68, 68, 0.2); }
+  .exp { margin-top: 12px; font-size: 13.5px; color: #bae6fd; background: rgba(56, 189, 248, 0.1); padding: 12px; border-radius: 10px; }
+
+  /* Quizlet-style 3D Flip Flashcard */
+  .fc-stage { perspective: 1000px; margin: 16px auto; max-width: 580px; }
+  .fc-card { position: relative; min-height: 220px; border-radius: 18px; border: 1px solid var(--cyan); background: linear-gradient(145deg, #132247, #0d162c); padding: 26px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; cursor: pointer; transition: transform 0.25s ease; }
+  .fc-card:hover { transform: translateY(-2px); }
+  .fc-badge { font-size: 12px; font-weight: 700; color: var(--gold); margin-bottom: 10px; letter-spacing: 0.04em; }
+  .fc-body { font-size: 18px; line-height: 1.6; color: #fff; }
+  .fc-hint { font-size: 12px; color: var(--muted); margin-top: 14px; }
+
+  .pre-box { white-space: pre-wrap; background: var(--card2); border: 1px solid var(--line); padding: 14px; border-radius: 12px; margin-top: 14px; line-height: 1.75; font-size: 14.5px; }
   table { width: 100%; border-collapse: collapse; margin-top: 10px; }
   th, td { padding: 10px 8px; border-bottom: 1px solid rgba(148, 163, 184, 0.18); text-align: left; font-size: 14px; }
   th { color: var(--cyan); }
-  .countdown { background: linear-gradient(135deg, rgba(14, 165, 233, 0.15), rgba(99, 102, 241, 0.15)); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); margin-right: 6px; }
+  .status-dot.ok { background: var(--green); }
 </style>
 </head>
 <body>
@@ -47,13 +80,30 @@
   <header>
     <div class="brand">🎓 <span>SENARA</span> Academy</div>
     <div class="links">
+      <span id="srvBadge" style="font-size:12px; color:var(--muted);"><span class="status-dot" id="srvDot"></span>AI Connecting…</span>
       <a class="pill-link" href="https://senara-cloud-app.pages.dev/" target="_blank">🤖 3D AI Avatar</a>
-      <a class="pill-link gold" href="https://t.me/SenaraALOLStudyBot" target="_blank">📱 Telegram Study Bot</a>
+      <a class="pill-link gold" href="https://t.me/SenaraALOLStudyBot" target="_blank">📱 Telegram Bot</a>
     </div>
   </header>
 
+  <div class="hero-bar">
+    <div class="hero-card">
+      <div>
+        <div style="font-size:16px; font-weight:700; color:#fff;">⚡ 60s A/L &amp; O/L Daily Challenge</div>
+        <div style="font-size:13px; color:#cbd5e1; margin-top:3px;">නිල සම්පත් පොත් MCQs, Flashcards &amp; AI Photo Marking</div>
+      </div>
+      <button class="primary" onclick="quickChallenge()">🔥 Start Now</button>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-pill"><div class="stat-val" id="stXp">0</div><div class="stat-lbl">⚡ XP</div></div>
+      <div class="stat-pill"><div class="stat-val" id="stStreak">0 🔥</div><div class="stat-lbl">Streak</div></div>
+      <div class="stat-pill"><div class="stat-val" id="stDone">0</div><div class="stat-lbl">✓ Done</div></div>
+    </div>
+  </div>
+
   <div class="tabs">
-    <button class="tab active" onclick="openTab('quiz', this)">⚡ Web Quiz &amp; Score Card</button>
+    <button class="tab active" onclick="openTab('quiz', this)">⚡ Web Quiz</button>
+    <button class="tab" onclick="openTab('cards', this)">🃏 AI Flashcards</button>
     <button class="tab" onclick="openTab('grader', this)">📸 AI Photo Grader</button>
     <button class="tab" onclick="openTab('plan', this)">🗓️ Study Plan</button>
     <button class="tab" onclick="openTab('top', this)">🏆 Leaderboard</button>
@@ -62,21 +112,38 @@
 
   <!-- QUIZ TAB -->
   <section id="tab-quiz" class="panel active">
+    <div class="sub-chips" id="subChips"></div>
     <div class="grid2">
-      <div><label>ඔබේ නම (Leaderboard සඳහා)</label><input id="qName" value="Student"></div>
+      <div><label>ඔබේ නම (Leaderboard සඳහා)</label><input id="qName" value="Student" onchange="localStorage.setItem('senara_stu_name', this.value)"></div>
       <div><label>විභාගය</label><select id="qLvl" onchange="fillSubjects()"><option value="AL">A/L (උසස් පෙළ)</option><option value="OL">O/L (සාමාන්‍ය පෙළ)</option></select></div>
       <div><label>විෂය</label><select id="qSub" onchange="fillTopics()"></select></div>
       <div><label>ඒකකය / පාඩම</label><select id="qTopic"></select></div>
     </div>
     <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
       <button class="primary" onclick="startQuiz()">🚀 ප්‍රශ්න 5ක් ආරම්භ කරන්න</button>
-      <span id="qStatus" style="font-size:13px; color:var(--muted);"></span>
+      <span id="qStatus" style="font-size:13px; color:var(--gold);"></span>
     </div>
     <div id="quizArea"></div>
     <div id="scoreArea" style="display:none; margin-top:18px; text-align:center;">
       <canvas id="scoreCanvas" width="720" height="420" style="max-width:100%; border-radius:16px; border:1px solid var(--line);"></canvas>
-      <div style="margin-top:10px;"><button class="secondary" onclick="downloadScoreCard()">⬇️ Score Card PNG Download කරන්න (WhatsApp Status)</button></div>
+      <div style="margin-top:10px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <button class="secondary" onclick="downloadScoreCard()">⬇️ Score Card PNG Download</button>
+        <button class="primary" onclick="startQuiz()">🔁 තව ප්‍රශ්න 5ක්</button>
+      </div>
     </div>
+  </section>
+
+  <!-- FLASHCARDS TAB (Quizlet-style Spaced Review) -->
+  <section id="tab-cards" class="panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div>
+        <h3 style="margin:0;">🃏 Smart AI Flashcards</h3>
+        <div style="font-size:13px; color:var(--muted);">වැදගත් සූත්‍ර සහ නිර්වචන ඉක්මනින් මතක තබාගන්න (Card එක tap කරලා පිළිතුර බලන්න)</div>
+      </div>
+      <button class="primary" onclick="loadFlashcards()">⚡ Flashcards 6ක් හදන්න</button>
+    </div>
+    <div id="fcStatus" style="margin-top:10px; font-size:13px; color:var(--gold);"></div>
+    <div id="fcArea"></div>
   </section>
 
   <!-- PHOTO GRADER TAB -->
@@ -94,7 +161,7 @@
 
   <!-- STUDY PLAN TAB -->
   <section id="tab-plan" class="panel">
-    <div class="countdown">
+    <div class="hero-card" style="margin-bottom:14px;">
       <div><strong>🎯 විභාග ඉලක්ක ගණනය (Exam Countdown)</strong><div id="cdText" style="color:var(--gold); font-size:18px; font-weight:700; margin-top:4px;">දින ගණන බලමු...</div></div>
       <div><input id="pDate" type="date" value="2026-08-10" onchange="updateCountdown()"></div>
     </div>
@@ -132,31 +199,73 @@
 </div>
 
 <script>
-// Set your deployed Render backend URL here when hosting frontend on Cloudflare Pages:
-const API_BASE = new URLSearchParams(location.search).get('api') || localStorage.getItem('senara_academy_api') || (location.hostname.endsWith('.pages.dev') ? 'https://senara-academy.onrender.com' : '');
+// Works automatically on workers.dev, pages.dev, custom domains, and localhost!
+const IS_LOCAL_BACKEND = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname.endsWith('.onrender.com');
+const API_BASE = new URLSearchParams(location.search).get('api') || localStorage.getItem('senara_academy_api') || (IS_LOCAL_BACKEND ? '' : 'https://senara-academy.onrender.com');
 const STUDENT_KEY = localStorage.getItem('senara_stu_key') || (() => { const k = 'stu_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('senara_stu_key', k); return k; })();
 
-let CURR = {};
+// Instant local curriculum so dropdowns NEVER appear empty even while Render cold-starts
+let CURR = {
+  AL: {
+    Biology: ["ඒකකය 01 - ජීව විද්‍යාව හැඳින්වීම","ඒකකය 02 - ජීවයේ රසායනික හා සෛලීය පදනම","ඒකකය 03 - පරිණාමය සහ ජීවීන්ගේ විවිධත්වය","ඒකකය 04 - ශාක ආකාරය සහ ක්‍රියාකාරිත්වය","ඒකකය 05 - සත්ත්ව ආකාරය සහ ක්‍රියාකාරිත්වය","ඒකකය 06 - ප්‍රවේණිය","ඒකකය 07 - අණුක ජීව විද්‍යාව හා ප්‍රතිසංයෝජිත DNA තාක්ෂණය","ඒකකය 08 - පාරිසරික ජීව විද්‍යාව","ඒකකය 09 - ක්ෂුද්‍ර ජීව විද්‍යාව","ඒකකය 10 - ව්‍යවහාරික ජීව විද්‍යාව"],
+    Physics: ["ඒකකය 01 - මිනුම (Measurement)","ඒකකය 02 - යාන්ත්‍ර විද්‍යාව (Mechanics)","ඒකකය 03 - දෝලන හා තරංග (Oscillations & Waves)","ඒකකය 04 - තාප භෞතික විද්‍යාව (Thermal Physics)","ඒකකය 05 - ගුරුත්වාකර්ෂණ ක්ෂේත්‍ර","ඒකකය 06 - විද්‍යුත් ක්ෂේත්‍ර","ඒකකය 07 - ධාරා විද්‍යුතය (Current Electricity)","ඒකකය 08 - ඉලෙක්ට්‍රොනික විද්‍යාව (Electronics)"],
+    Chemistry: ["ඒකකය 01 - පරමාණුක ව්‍යුහය","ඒකකය 02 - ව්‍යුහය හා බන්ධන","ඒකකය 03 - රසායනික ගණනය කිරීම් (Stoichiometry)","ඒකකය 04 - පදාර්ථයේ වායු අවස්ථාව","ඒකකය 05 - ශක්ති විද්‍යාව (Energetics)","ඒකකය 06 - රසායනික සමතුලිතතාව","ඒකකය 07 - අයනික සමතුලිතතාව","ඒකකය 08 - කාබනික රසායනය (Organic Chemistry)","ඒකකය 09 - විද්‍යුත් රසායනය (Electrochemistry)"],
+    "Combined Maths": ["ශුද්ධ ගණිතය - වර්ගජ සමීකරණ හා ශ්‍රිත","ශුද්ධ ගණිතය - අවකලනය හා අනුකලනය","ව්‍යවහාරික ගණිතය - චලිතය හා බල සමතුලිතතාව","ව්‍යවහාරික ගණිතය - සම්භාවිතාව හා සංඛ්‍යානය"]
+  },
+  OL: {
+    Science: ["ජීවයේ රසායනික පදනම හා සෛල","චලිතය, බලය හා නිව්ටන් නියම","රසායනික ප්‍රතික්‍රියා හා අම්ල-භෂ්ම","විද්‍යුතය, චුම්බකත්වය හා ප්‍රකාශ විද්‍යාව"],
+    Mathematics: ["ප්‍රතිශත, පොලී හා අනුපාත","වීජ ගණිතය හා සමීකරණ","ජ්‍යාමිතිය හා ත්‍රිකෝණමිතිය","කුලක හා සම්භාවිතාව"]
+  }
+};
+
+const SUB_ICONS = { Biology: '🧬', Physics: '⚡', Chemistry: '🧪', 'Combined Maths': '📐', Science: '🔬', Mathematics: '➗' };
 let ACTIVE_QS = [], Q_IDX = 0, SCORE = 0;
+let FC_LIST = [], FC_IDX = 0, FC_FLIPPED = false;
 
 function apiUrl(p){ return (API_BASE || '').replace(/\/$/, '') + p; }
+
+function syncLocalStats(addXp=0, addDone=0){
+  let xp = Number(localStorage.getItem('senara_xp') || 0) + addXp;
+  let done = Number(localStorage.getItem('senara_done') || 0) + addDone;
+  let streak = Number(localStorage.getItem('senara_streak') || 0);
+  if (addDone > 0){
+    const today = new Date().toISOString().slice(0,10);
+    if (localStorage.getItem('senara_last_day') !== today){
+      streak++; localStorage.setItem('senara_last_day', today); localStorage.setItem('senara_streak', streak);
+    }
+  }
+  localStorage.setItem('senara_xp', xp); localStorage.setItem('senara_done', done);
+  document.getElementById('stXp').textContent = xp;
+  document.getElementById('stStreak').textContent = streak + ' 🔥';
+  document.getElementById('stDone').textContent = done;
+}
 
 function openTab(name, btn){
   document.querySelectorAll('.panel').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
   document.getElementById('tab-' + name).classList.add('active');
-  btn.classList.add('active');
+  if (btn) btn.classList.add('active');
   if (name === 'top') loadTop();
 }
 
 async function init(){
+  const savedName = localStorage.getItem('senara_stu_name');
+  if (savedName) document.getElementById('qName').value = savedName;
+  syncLocalStats(0, 0);
   updateCountdown();
+  fillSubjects();
+  // Wake Render backend quietly on page load
   try{
     const r = await fetch(apiUrl('/api/subjects'));
-    const d = await r.json();
-    CURR = d.curriculum || {};
-    fillSubjects();
-  }catch(_){}
+    if (r.ok){
+      const d = await r.json();
+      if (d.curriculum) { CURR = d.curriculum; fillSubjects(); }
+      document.getElementById('srvDot').classList.add('ok');
+      document.getElementById('srvBadge').innerHTML = '<span class="status-dot ok"></span>AI Online';
+    }
+  }catch(_){
+    document.getElementById('srvBadge').innerHTML = '<span class="status-dot"></span>Server Waking…';
+  }
 }
 
 function fillSubjects(){
@@ -164,6 +273,15 @@ function fillSubjects(){
   const subs = Object.keys(CURR[lvl] || {});
   const el = document.getElementById('qSub');
   el.innerHTML = subs.map(s => `<option value="${s}">${s}</option>`).join('');
+  const chips = document.getElementById('subChips');
+  chips.innerHTML = subs.map((s, idx) => `<button type="button" class="chip ${idx===0?'active':''}" onclick="pickChip('${s}', this)">${SUB_ICONS[s]||'📘'} ${s}</button>`).join('');
+  fillTopics();
+}
+
+function pickChip(sub, btn){
+  document.getElementById('qSub').value = sub;
+  document.querySelectorAll('#subChips .chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
   fillTopics();
 }
 
@@ -174,9 +292,14 @@ function fillTopics(){
   document.getElementById('qTopic').innerHTML = tops.map(t => `<option value="${t}">${t}</option>`).join('');
 }
 
+function quickChallenge(){
+  openTab('quiz', document.querySelectorAll('.tab')[0]);
+  startQuiz();
+}
+
 async function startQuiz(){
   const st = document.getElementById('qStatus');
-  st.textContent = '⚡ ප්‍රශ්න සකසමින් පවතී...';
+  st.textContent = '⚡ AI ප්‍රශ්න 5 සකසමින් පවතී (පළමු වතාවට තත්පර 10–20ක් යා හැක)...';
   document.getElementById('scoreArea').style.display = 'none';
   try{
     const r = await fetch(apiUrl('/api/quiz/generate'), {
@@ -187,6 +310,7 @@ async function startQuiz(){
     if (!r.ok) throw new Error(d.detail || 'Error');
     ACTIVE_QS = d.questions || []; Q_IDX = 0; SCORE = 0;
     st.textContent = '';
+    document.getElementById('srvDot').classList.add('ok');
     renderQ();
   }catch(e){ st.textContent = '❌ ' + e.message; }
 }
@@ -195,20 +319,21 @@ function renderQ(){
   const area = document.getElementById('quizArea');
   if (Q_IDX >= ACTIVE_QS.length){ finishQuiz(); return; }
   const q = ACTIVE_QS[Q_IDX];
-  area.innerHTML = `<div class="q-card"><div style="color:var(--gold); font-size:13px; font-weight:700;">ප්‍රශ්නය ${Q_IDX+1} / ${ACTIVE_QS.length}</div><div style="margin:8px 0; font-size:16px; font-weight:600;">${q.question}</div>${q.options.map((o,i)=>`<button class="opt" onclick="pickOpt(${i}, this)">${i+1}. ${o}</button>`).join('')}<div id="qExp"></div></div>`;
+  const pct = Math.round((Q_IDX / ACTIVE_QS.length) * 100);
+  area.innerHTML = `<div class="q-card"><div class="prog-wrap"><div class="prog-fill" style="width:${pct}%"></div></div><div style="display:flex;justify-content:space-between;color:var(--gold);font-size:13px;font-weight:700;"><span>ප්‍රශ්නය ${Q_IDX+1} / ${ACTIVE_QS.length}</span><span>ලකුණු: ${SCORE}</span></div><div style="margin:10px 0; font-size:16px; font-weight:600; line-height:1.6;">${q.question}</div>${q.options.map((o,i)=>`<button class="opt" onclick="pickOpt(${i}, this)">${i+1}. ${o}</button>`).join('')}<div id="qExp"></div></div>`;
 }
 
 function pickOpt(i, btn){
   const q = ACTIVE_QS[Q_IDX];
   const btns = document.querySelectorAll('#quizArea .opt');
   btns.forEach(b => b.disabled = true);
-  if (i === q.correct_index){ btn.classList.add('correct'); SCORE++; }
-  else { btn.classList.add('wrong'); if (btns[q.correct_index]) btns[q.correct_index].classList.add('correct'); }
-  document.getElementById('qExp').innerHTML = `<div class="exp">💡 ${q.explanation || ''}<div style="margin-top:10px;"><button class="primary" onclick="Q_IDX++;renderQ()">ඊළඟ ➡️</button></div></div>`;
+  if (i === q.correct_index){ btn.classList.add('correct'); SCORE++; syncLocalStats(20, 1); }
+  else { btn.classList.add('wrong'); if (btns[q.correct_index]) btns[q.correct_index].classList.add('correct'); syncLocalStats(5, 1); }
+  document.getElementById('qExp').innerHTML = `<div class="exp">💡 ${q.explanation || ''}<div style="margin-top:10px;"><button class="primary" onclick="Q_IDX++;renderQ()">ඊළඟ ප්‍රශ්නය ➡️</button></div></div>`;
 }
 
 async function finishQuiz(){
-  document.getElementById('quizArea').innerHTML = `<div class="q-card" style="text-align:center;"><h3>🎉 අවසන්! ලකුණු: ${SCORE} / ${ACTIVE_QS.length}</h3></div>`;
+  document.getElementById('quizArea').innerHTML = `<div class="q-card" style="text-align:center;"><div class="prog-wrap"><div class="prog-fill" style="width:100%"></div></div><h3 style="margin:6px 0;">🎉 අවසන්! ලකුණු: ${SCORE} / ${ACTIVE_QS.length}</h3><div style="color:var(--cyan);font-size:14px;">+${SCORE*20} XP එකතු වුණා!</div></div>`;
   try{
     await fetch(apiUrl('/api/quiz/submit'), {
       method: 'POST', headers: {'Content-Type':'application/json'},
@@ -222,21 +347,42 @@ function drawScoreCard(){
   const area = document.getElementById('scoreArea');
   area.style.display = 'block';
   const c = document.getElementById('scoreCanvas'), ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0,0,720,420); g.addColorStop(0,'#091128'); g.addColorStop(1,'#1e1b4b');
+  const g = ctx.createLinearGradient(0,0,720,420); g.addColorStop(0,'#070d20'); g.addColorStop(1,'#1e1b4b');
   ctx.fillStyle = g; ctx.fillRect(0,0,720,420);
   ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4; ctx.strokeRect(18,18,684,384);
-  ctx.fillStyle = '#facc15'; ctx.font = 'bold 26px sans-serif'; ctx.fillText('SENARA ACADEMY • SCORE CARD', 44, 74);
-  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 74px sans-serif'; ctx.fillText(`${SCORE} / ${ACTIVE_QS.length}`, 44, 180);
+  ctx.fillStyle = '#facc15'; ctx.font = 'bold 24px sans-serif'; ctx.fillText('SENARA ACADEMY • OFFICIAL SCORE CARD', 44, 72);
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 78px sans-serif'; ctx.fillText(`${SCORE} / ${ACTIVE_QS.length}`, 44, 180);
   ctx.fillStyle = '#7dd3fc'; ctx.font = '24px sans-serif'; ctx.fillText(`${qName.value} • ${qLvl.value} ${qSub.value}`, 44, 240);
   ctx.fillStyle = '#cbd5e1'; ctx.font = '18px sans-serif'; ctx.fillText(qTopic.value.slice(0,55), 44, 282);
-  ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 20px sans-serif'; ctx.fillText('Try Free: t.me/SenaraALOLStudyBot', 44, 360);
+  ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 20px sans-serif'; ctx.fillText('Free AI Study Bot: t.me/SenaraALOLStudyBot', 44, 360);
 }
 
 function downloadScoreCard(){
-  const a = document.createElement('a');
-  a.download = 'senara_score_card.png';
-  a.href = document.getElementById('scoreCanvas').toDataURL('image/png');
-  a.click();
+  const a = document.createElement('a'); a.download = 'senara_score_card.png';
+  a.href = document.getElementById('scoreCanvas').toDataURL('image/png'); a.click();
+}
+
+async function loadFlashcards(){
+  const st = document.getElementById('fcStatus');
+  st.textContent = '⚡ Flashcards 6ක් සකසමින් පවතී...';
+  try{
+    const r = await fetch(apiUrl('/api/flashcards/generate'), {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ exam_level: qLvl.value, subject: qSub.value, topic: qTopic.value, count: 6 })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Error');
+    FC_LIST = d.cards || []; FC_IDX = 0; FC_FLIPPED = false;
+    st.textContent = `📘 ${qSub.value} — ${qTopic.value}`;
+    renderCard();
+  }catch(e){ st.textContent = '❌ ' + e.message; }
+}
+
+function renderCard(){
+  const area = document.getElementById('fcArea');
+  if (!FC_LIST.length){ area.innerHTML = ''; return; }
+  const c = FC_LIST[FC_IDX];
+  area.innerHTML = `<div class="fc-stage"><div class="fc-card" onclick="FC_FLIPPED=!FC_FLIPPED;renderCard()"><div class="fc-badge">${FC_FLIPPED ? '✅ පිළිතුර (ANSWER)' : '❓ ප්‍රශ්නය / සංකල්පය'} • ${FC_IDX+1}/${FC_LIST.length}</div><div class="fc-body">${FC_FLIPPED ? c.back : c.front}</div><div class="fc-hint">👆 Flip කරන්න click කරන්න</div></div><div style="display:flex;justify-content:center;gap:10px;margin-top:12px;"><button class="secondary" onclick="FC_IDX=(FC_IDX-1+FC_LIST.length)%FC_LIST.length;FC_FLIPPED=false;renderCard()">⬅️ කලින්</button><button class="primary" onclick="syncLocalStats(10,0);FC_IDX=(FC_IDX+1)%FC_LIST.length;FC_FLIPPED=false;renderCard()">මතකයි ✓ (+10 XP)</button></div></div>`;
 }
 
 async function gradeAnswer(){
@@ -276,7 +422,7 @@ async function loadTop(){
     const r = await fetch(apiUrl('/api/leaderboard'));
     const d = await r.json();
     tb.innerHTML = (d.rows || []).map((u, i) => `<tr><td>${i+1}</td><td>${u.display_name}${u.is_pro?' ⭐':''}</td><td>${u.exam_level}</td><td>✓ ${u.total_correct}/${u.total_attempted}</td><td>🔥 ${u.streak}</td></tr>`).join('') || '<tr><td colspan="5">තවම සිසුන් නැත.</td></tr>';
-  }catch(_){}
+  }catch(_){ tb.innerHTML = '<tr><td colspan="5">Loading leaderboard…</td></tr>'; }
 }
 
 async function submitPro(){

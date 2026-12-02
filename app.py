@@ -235,6 +235,29 @@ Provide:
     return {"ok": True, "feedback": feedback}
 
 
+
+@app.post("/api/flashcards/generate")
+async def generate_flashcards(req: QuizReq):
+    prompt = f"""Senior Sri Lankan {req.exam_level} {req.subject} teacher.
+Topic: "{req.topic}"
+Create EXACTLY 6 concise, high-yield exam revision flashcards in natural Sri Lankan textbook Sinhala (clean Unicode math like H₂SO₄, λ, ΔH — no raw LaTeX).
+Return ONLY valid JSON:
+{{
+  "cards": [
+    {{
+      "front": "කෙටි ප්‍රශ්නය / සංකල්පය / සූත්‍ර නම",
+      "back": "පැහැදිලි නිල පිළිතුර / සූත්‍රය (1-2 sentences)"
+    }}
+  ]
+}}"""
+    raw = await call_gemini(prompt, json_mode=True, max_tokens=2000)
+    data = _extract_json(raw)
+    cards = [c for c in (data.get("cards") or []) if c.get("front") and c.get("back")]
+    if not cards:
+        raise HTTPException(status_code=500, detail="Could not generate flashcards. Please retry.")
+    return {"ok": True, "cards": cards}
+
+
 @app.post("/api/study-plan")
 async def study_plan(req: PlanReq):
     prompt = f"""Create a practical, motivating 7-day Sri Lankan {req.exam_level} Study Plan in Sinhala.
