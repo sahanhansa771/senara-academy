@@ -258,6 +258,26 @@ Return ONLY valid JSON:
     return {"ok": True, "cards": cards}
 
 
+
+class TutorReq(BaseModel):
+    exam_level: str = "AL"
+    subject: str = "Biology"
+    topic: str = ""
+    question: str
+    lang: str = "si"
+
+
+@app.post("/api/tutor/ask")
+async def tutor_ask(req: TutorReq):
+    lang_hint = "clear natural Sri Lankan textbook Sinhala" if req.lang == "si" else "clear concise English"
+    prompt = f"""You are SENARA, a warm, exam-focused Sri Lankan {req.exam_level} {req.subject} tutor.
+Topic: {req.topic or 'General syllabus'}
+Student question: {req.question}
+Answer in {lang_hint} in 3-5 short, exam-accurate sentences (use clean Unicode math like H₂SO₄, ΔH, λ — no raw LaTeX)."""
+    ans = await call_gemini(prompt, json_mode=False, max_tokens=800)
+    return {"ok": True, "answer": ans}
+
+
 @app.post("/api/study-plan")
 async def study_plan(req: PlanReq):
     prompt = f"""Create a practical, motivating 7-day Sri Lankan {req.exam_level} Study Plan in Sinhala.
