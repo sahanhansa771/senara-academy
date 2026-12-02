@@ -6,8 +6,9 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -17,10 +18,12 @@ load_dotenv()
 
 GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or "").strip()
 ADMIN_SECRET = (os.getenv("ADMIN_SECRET") or "senara_admin_2026").strip()
+TEACHER_SECRET = (os.getenv("TEACHER_SECRET") or "senara_teacher_2026").strip()
 TG_BOT_TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
 TG_ADMIN_ID = (os.getenv("ADMIN_CHAT_ID") or "").strip()
+TG_STORAGE_CHANNEL = (os.getenv("TELEGRAM_STORAGE_CHANNEL_ID") or TG_ADMIN_ID).strip()
 
-app = FastAPI(title="SENARA Academy API", version="1.0.0")
+app = FastAPI(title="SENARA Academy API", version="3.1.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -134,6 +137,11 @@ def _extract_json(raw: str) -> Dict[str, Any]:
     return json.loads(raw)
 
 
+def _check_teacher(secret: str) -> None:
+    if secret.strip() not in (TEACHER_SECRET, ADMIN_SECRET):
+        raise HTTPException(status_code=403, detail="Invalid Teacher Passcode.")
+
+
 class QuizReq(BaseModel):
     exam_level: str = "AL"
     subject: str = "Physics"
@@ -158,9 +166,23 @@ class PlanReq(BaseModel):
     weak_areas: str = ""
 
 
+class TutorReq(BaseModel):
+    exam_level: str = "AL"
+    subject: str = "Biology"
+    topic: str = ""
+    question: str
+    lang: str = "si"
+
+
 @app.get("/api/health")
 def health():
-    return {"ok": True, "postgres": db.is_postgres(), "gemini_configured": bool(GEMINI_API_KEY)}
+    return {
+        "ok": True,
+        "version": "3.1.0",
+        "postgres": db.is_postgres(),
+        "gemini_configured": bool(GEMINI_API_KEY),
+        "telegram_storage_ready": bool(TG_BOT_TOKEN and TG_STORAGE_CHANNEL),
+    }
 
 
 @app.get("/api/subjects")
@@ -235,7 +257,6 @@ Provide:
     return {"ok": True, "feedback": feedback}
 
 
-
 @app.post("/api/flashcards/generate")
 async def generate_flashcards(req: QuizReq):
     prompt = f"""Senior Sri Lankan {req.exam_level} {req.subject} teacher.
@@ -256,15 +277,6 @@ Return ONLY valid JSON:
     if not cards:
         raise HTTPException(status_code=500, detail="Could not generate flashcards. Please retry.")
     return {"ok": True, "cards": cards}
-
-
-
-class TutorReq(BaseModel):
-    exam_level: str = "AL"
-    subject: str = "Biology"
-    topic: str = ""
-    question: str
-    lang: str = "si"
 
 
 @app.post("/api/tutor/ask")
@@ -288,6 +300,167 @@ Keep it structured by Day 1 to Day 7 with specific 45-min focus blocks, Past Pap
     plan = await call_gemini(prompt, json_mode=False, max_tokens=1600)
     return {"ok": True, "plan": plan}
 
+
+# ---------------- TEACHER PORTAL & RECORDED LESSONS (TELEGRAM PRIVATE CHANNEL) ----------------
+
+@app.post("/api/teacher/verify")
+def verify_teacher(x_teacher_secret: str = Header("")):
+    _check_teacher(x_teacher_secret)
+    return {"ok": True, "telegram_storage_ready": bool(TG_BOT_TOKEN and TG_STORAGE_CHANNEL)}
+
+
+@app.get("/api/lessons")
+def get_lessons(exam_level: str = "", subject: str = ""):
+    rows = db.list_lessons(exam_level=exam_level, subject=subject, limit=60)
+    return {"ok": True, "lessons": rows}
+
+
+@app.post("/api/teacher/lessons/upload")
+async def upload_lesson(
+    teacher_name: str = Form(...),
+    exam_level: str = Form("AL"),
+    subject: str = Form("Physics"),
+    topic: str = Form(""),
+    title: str = Form(...),
+    description: str = Form(""),
+    tg_file_id: str = Form(""),
+    video_url: str = Form(""),
+    generate_ai_summary: str = Form("true"),
+    video: Optional[UploadFile] = File(None),
+    x_teacher_secret: str = Header(""),
+):
+    _check_teacher(x_teacher_secret)
+
+    saved_file_id = tg_file_id.strip()
+    saved_msg_id = ""
+    saved_url = video_url.strip()
+    source_type = "url" if saved_url and not (video or saved_file_id) else "telegram"
+
+    if video and video.filename:
+        if not TG_BOT_TOKEN or not TG_STORAGE_CHANNEL:
+            raise HTTPException(
+                status_code=500,
+                detail="TELEGRAM_BOT_TOKEN or TELEGRAM_STORAGE_CHANNEL_ID is not configured on Render.",
+            )
+        raw = await video.read()
+        if len(raw) > 48 * 1024 * 1024:
+            raise HTTPException(
+                status_code=413,
+                detail="Web upload limit is 48 MB. For larger recordings (up to 2 GB), upload directly to your Telegram Private Channel and paste the File ID or link.",
+            )
+        caption = f"🎬 {title}\n👨‍🏫 {teacher_name} | {exam_level} {subject}\n📚 {topic}"[:1000]
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            resp = await client.post(
+                f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendVideo",
+                data={"chat_id": TG_STORAGE_CHANNEL, "caption": caption, "supports_streaming": "true"},
+                files={"video": (video.filename, raw, video.content_type or "video/mp4")},
+            )
+        tg_data = resp.json()
+        if not tg_data.get("ok"):
+            raise HTTPException(status_code=502, detail=f"Telegram upload failed: {tg_data.get('description', 'Unknown error')}")
+        res = tg_data["result"]
+        saved_msg_id = str(res.get("message_id", ""))
+        v_obj = res.get("video") or res.get("document") or {}
+        saved_file_id = v_obj.get("file_id", "")
+        source_type = "telegram"
+
+    if not saved_file_id and not saved_url:
+        raise HTTPException(status_code=400, detail="Please upload a video file, paste a Telegram file_id, or provide a video URL.")
+
+    ai_summary = ""
+    if generate_ai_summary.lower() == "true" and GEMINI_API_KEY:
+        try:
+            ai_summary = await call_gemini(
+                f"""Create a crisp 3-bullet Sri Lankan {exam_level} {subject} lesson study summary in natural Sinhala for students watching this recorded class.
+Lesson Title: {title}
+Topic: {topic}
+Teacher Notes: {description or 'Standard syllabus coverage'}
+Keep it concise (3 short bullets with key exam points/formulas).""",
+                json_mode=False,
+                max_tokens=450,
+            )
+        except Exception:
+            ai_summary = ""
+
+    lesson_id = db.create_lesson(
+        teacher_name=teacher_name,
+        exam_level=exam_level,
+        subject=subject,
+        topic=topic,
+        title=title,
+        description=description,
+        source_type=source_type,
+        tg_file_id=saved_file_id,
+        tg_message_id=saved_msg_id,
+        video_url=saved_url,
+        ai_summary=ai_summary,
+    )
+    return {"ok": True, "lesson_id": lesson_id, "source_type": source_type, "ai_summary": ai_summary}
+
+
+@app.get("/api/lessons/{lesson_id}/stream")
+async def stream_lesson(lesson_id: int, request: Request):
+    lesson = db.get_lesson(lesson_id)
+    if not lesson:
+        raise HTTPException(status_code=404, detail="Lesson not found")
+    db.increment_lesson_view(lesson_id)
+
+    if lesson.get("source_type") == "url" and lesson.get("video_url"):
+        return RedirectResponse(lesson["video_url"])
+
+    file_id = (lesson.get("tg_file_id") or "").strip()
+    if not file_id or not TG_BOT_TOKEN:
+        raise HTTPException(status_code=404, detail="Telegram video source unavailable")
+
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        gf = await client.get(f"https://api.telegram.org/bot{TG_BOT_TOKEN}/getFile", params={"file_id": file_id})
+        gf_data = gf.json()
+        if not gf_data.get("ok"):
+            raise HTTPException(
+                status_code=502,
+                detail=f"Telegram stream error (note: Bot API download limit is 20 MB): {gf_data.get('description', '')}",
+            )
+        file_path = gf_data["result"]["file_path"]
+
+    tg_file_url = f"https://api.telegram.org/file/bot{TG_BOT_TOKEN}/{file_path}"
+    req_headers = {}
+    if "range" in request.headers:
+        req_headers["Range"] = request.headers["range"]
+
+    client = httpx.AsyncClient(timeout=60.0)
+    tg_req = client.build_request("GET", tg_file_url, headers=req_headers)
+    tg_resp = await client.send(tg_req, stream=True)
+
+    resp_headers = {
+        "Accept-Ranges": "bytes",
+        "Content-Disposition": "inline",
+    }
+    for h in ("content-length", "content-range", "content-type"):
+        if h in tg_resp.headers:
+            resp_headers[h.title()] = tg_resp.headers[h]
+    if "Content-Type" not in resp_headers:
+        resp_headers["Content-Type"] = "video/mp4"
+
+    async def iter_stream():
+        try:
+            async for chunk in tg_resp.aiter_bytes(chunk_size=65536):
+                yield chunk
+        finally:
+            await tg_resp.aclose()
+            await client.aclose()
+
+    return StreamingResponse(iter_stream(), status_code=tg_resp.status_code, headers=resp_headers)
+
+
+@app.delete("/api/teacher/lessons/{lesson_id}")
+def remove_lesson(lesson_id: int, x_teacher_secret: str = Header("")):
+    _check_teacher(x_teacher_secret)
+    if not db.delete_lesson(lesson_id):
+        raise HTTPException(status_code=404, detail="Lesson not found")
+    return {"ok": True}
+
+
+# ---------------- PRO SLIP SUBMISSION ----------------
 
 @app.post("/api/pro/submit-slip")
 async def submit_pro_slip(

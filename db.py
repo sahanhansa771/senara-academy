@@ -8,7 +8,6 @@ DATABASE_URL = (os.getenv("DATABASE_URL") or "").strip()
 def _pg_conn():
     import psycopg
     from psycopg.rows import dict_row
-    # Strip channel_binding if needed for maximum compatibility
     url = DATABASE_URL.replace("&channel_binding=require", "").replace("?channel_binding=require&", "?")
     return psycopg.connect(url, row_factory=dict_row, autocommit=True)
 
@@ -65,6 +64,24 @@ def init_db() -> None:
                         created_at TIMESTAMPTZ DEFAULT NOW()
                     );
                 """)
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS lessons (
+                        id SERIAL PRIMARY KEY,
+                        teacher_name TEXT NOT NULL,
+                        exam_level TEXT NOT NULL DEFAULT 'AL',
+                        subject TEXT NOT NULL,
+                        topic TEXT NOT NULL DEFAULT '',
+                        title TEXT NOT NULL,
+                        description TEXT DEFAULT '',
+                        source_type TEXT NOT NULL DEFAULT 'telegram',
+                        tg_file_id TEXT DEFAULT '',
+                        tg_message_id TEXT DEFAULT '',
+                        video_url TEXT DEFAULT '',
+                        ai_summary TEXT DEFAULT '',
+                        views INTEGER NOT NULL DEFAULT 0,
+                        created_at TIMESTAMPTZ DEFAULT NOW()
+                    );
+                """)
     else:
         conn = _sqlite_conn()
         conn.executescript("""
@@ -98,6 +115,22 @@ def init_db() -> None:
                 note TEXT DEFAULT '',
                 slip_b64 TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'pending',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS lessons (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                teacher_name TEXT NOT NULL,
+                exam_level TEXT NOT NULL DEFAULT 'AL',
+                subject TEXT NOT NULL,
+                topic TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL,
+                description TEXT DEFAULT '',
+                source_type TEXT NOT NULL DEFAULT 'telegram',
+                tg_file_id TEXT DEFAULT '',
+                tg_message_id TEXT DEFAULT '',
+                video_url TEXT DEFAULT '',
+                ai_summary TEXT DEFAULT '',
+                views INTEGER NOT NULL DEFAULT 0,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
         """)
@@ -218,3 +251,115 @@ def approve_pro_request(req_id: int) -> Optional[str]:
         conn.commit()
         conn.close()
         return s_key
+
+
+def create_lesson(
+    teacher_name: str,
+    exam_level: str,
+    subject: str,
+    topic: str,
+    title: str,
+    description: str,
+    source_type: str,
+    tg_file_id: str = "",
+    tg_message_id: str = "",
+    video_url: str = "",
+    ai_summary: str = "",
+) -> int:
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    INSERT INTO lessons (teacher_name, exam_level, subject, topic, title, description, source_type, tg_file_id, tg_message_id, video_url, ai_summary)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id;
+                """, (teacher_name[:60], exam_level[:10], subject[:60], topic[:120], title[:140], description[:600], source_type[:20], tg_file_id[:200], tg_message_id[:60], video_url[:400], ai_summary[:1500]))
+                return int(cur.fetchone()["id"])
+    else:
+        conn = _sqlite_conn()
+        cur = conn.cursor()
+        cur.execute("""
+            INSERT INTO lessons (teacher_name, exam_level, subject, topic, title, description, source_type, tg_file_id, tg_message_id, video_url, ai_summary)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        """, (teacher_name[:60], exam_level[:10], subject[:60], topic[:120], title[:140], description[:600], source_type[:20], tg_file_id[:200], tg_message_id[:60], video_url[:400], ai_summary[:1500]))
+        conn.commit()
+        lid = int(cur.lastrowid)
+        conn.close()
+        return lid
+
+
+def list_lessons(exam_level: str = "", subject: str = "", limit: int = 50) -> List[Dict[str, Any]]:
+    clauses, params = [], []
+    if exam_level.strip():
+        clauses.append("exam_level = %s" if is_postgres() else "exam_level = ?")
+        params.append(exam_level.strip())
+    if subject.strip():
+        clauses.append("subject = %s" if is_postgres() else "subject = ?")
+        params.append(subject.strip())
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(f"""
+                    SELECT id, teacher_name, exam_level, subject, topic, title, description,
+                           source_type, video_url, ai_summary, views, created_at
+                    FROM lessons {where}
+                    ORDER BY id DESC LIMIT %s;
+                """, tuple(params + [limit]))
+                rows = []
+                for r in cur.fetchall():
+                    d = dict(r)
+                    d["created_at"] = str(d["created_at"])[:16]
+                    rows.append(d)
+                return rows
+    else:
+        conn = _sqlite_conn()
+        rows = [dict(r) for r in conn.execute(f"""
+            SELECT id, teacher_name, exam_level, subject, topic, title, description,
+                   source_type, video_url, ai_summary, views, created_at
+            FROM lessons {where}
+            ORDER BY id DESC LIMIT ?;
+        """, tuple(params + [limit])).fetchall()]
+        conn.close()
+        return rows
+
+
+def get_lesson(lesson_id: int) -> Optional[Dict[str, Any]]:
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT * FROM lessons WHERE id = %s;", (lesson_id,))
+                row = cur.fetchone()
+                return dict(row) if row else None
+    else:
+        conn = _sqlite_conn()
+        row = conn.execute("SELECT * FROM lessons WHERE id = ?;", (lesson_id,)).fetchone()
+        conn.close()
+        return dict(row) if row else None
+
+
+def increment_lesson_view(lesson_id: int) -> None:
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("UPDATE lessons SET views = views + 1 WHERE id = %s;", (lesson_id,))
+    else:
+        conn = _sqlite_conn()
+        conn.execute("UPDATE lessons SET views = views + 1 WHERE id = ?;", (lesson_id,))
+        conn.commit()
+        conn.close()
+
+
+def delete_lesson(lesson_id: int) -> bool:
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM lessons WHERE id = %s RETURNING id;", (lesson_id,))
+                return cur.fetchone() is not None
+    else:
+        conn = _sqlite_conn()
+        cur = conn.cursor()
+        cur.execute("DELETE FROM lessons WHERE id = ?;", (lesson_id,))
+        ok = cur.rowcount > 0
+        conn.commit()
+        conn.close()
+        return ok

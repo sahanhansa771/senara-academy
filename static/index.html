@@ -102,6 +102,11 @@
     .side-bottom { flex-direction: row; width: 100%; margin-top: 6px; padding-top: 8px; }
     .hero-grid { grid-template-columns: 1fr; }
   }
+  .lesson-card { background: var(--surface2); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-top: 14px; }
+  .lesson-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); margin: 6px 0 10px; }
+  .badge { background: rgba(229, 122, 46, 0.16); color: var(--accent); padding: 3px 9px; border-radius: 999px; font-weight: 700; font-size: 11.5px; }
+  .video-wrap { width: 100%; border-radius: 12px; overflow: hidden; background: #000; margin-top: 10px; border: 1px solid var(--line); }
+  .video-wrap video, .video-wrap iframe { width: 100%; max-height: 420px; display: block; border: 0; }
 </style>
 </head>
 <body>
@@ -118,6 +123,8 @@
   <button class="nav-btn" onclick="go('grader', this)">📸 <span data-i18n="nav_grader">ලකුණු</span></button>
   <button class="nav-btn" onclick="go('top', this)">📊 <span data-i18n="nav_top">ප්‍රගතිය</span></button>
   <button class="nav-btn" onclick="go('pro', this)">⭐ <span>Pro</span></button>
+  <button class="nav-btn" onclick="go('lessons', this)">🎬 <span data-i18n="nav_lessons">පාඩම්</span></button>
+  <button class="nav-btn" onclick="go('teacher', this)">👨‍🏫 <span data-i18n="nav_teacher">ගුරු</span></button>
 
   <div class="side-bottom">
     <div class="lang-toggle">
@@ -283,6 +290,70 @@
       <div id="proOut" class="pre-box" style="display:none;"></div>
     </div>
   </section>
+
+  <!-- RECORDED LESSONS VIEW (STUDENTS) -->
+  <section id="view-lessons" class="view">
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h3 style="margin:0;">🎬 ගුරු පටිගත කළ පාඩම් (Recorded Lessons)</h3>
+          <div style="font-size:13px; color:var(--muted);">Telegram Private Cloud හරහා සුරක්ෂිතව stream වේ</div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <select id="lesSubFilter" onchange="loadLessons()" style="width:auto; padding:8px 12px;">
+            <option value="">සියලුම විෂයන්</option>
+            <option value="Biology">Biology</option>
+            <option value="Physics">Physics</option>
+            <option value="Chemistry">Chemistry</option>
+            <option value="Combined Maths">Combined Maths</option>
+            <option value="Science">Science (O/L)</option>
+            <option value="Mathematics">Mathematics (O/L)</option>
+          </select>
+          <button class="btn-ghost" onclick="loadLessons()">🔄 Refresh</button>
+        </div>
+      </div>
+      <div id="lessonsList" style="margin-top:12px;"></div>
+    </div>
+  </section>
+
+  <!-- TEACHER PORTAL VIEW -->
+  <section id="view-teacher" class="view">
+    <div class="panel" style="margin-bottom:16px;">
+      <h3 style="margin:0 0 6px;">👨‍🏫 Teacher Portal — Recording Upload</h3>
+      <p style="color:var(--muted); font-size:13.5px; margin:0 0 14px;">
+        කෙටි පාඩම් (≤ 20 MB) කෙලින්ම Telegram Private Channel එකට upload කරලා site එකේම stream කරන්න. පැය 1–2 දිගු පන්ති සඳහා YouTube Unlisted හෝ Telegram File ID පාවිච්චි කරන්න.
+      </p>
+      <div class="grid2">
+        <div><label>Teacher Passcode</label><input id="tSecret" type="password" placeholder="Default: senara_teacher_2026"></div>
+        <div><label>ගුරුතුමාගේ නම (Teacher Name)</label><input id="tName" placeholder="උදා: කසුන් සර්"></div>
+        <div><label>විභාගය</label><select id="tLvl"><option value="AL">A/L (උසස් පෙළ)</option><option value="OL">O/L (සාමාන්‍ය පෙළ)</option></select></div>
+        <div><label>විෂය</label><select id="tSub"><option>Physics</option><option>Biology</option><option>Chemistry</option><option>Combined Maths</option><option>Science</option><option>Mathematics</option></select></div>
+      </div>
+      <div class="grid2" style="margin-top:12px;">
+        <div><label>පාඩමේ මාතෘකාව (Lesson Title)</label><input id="tTitle" placeholder="උදා: යාන්ත්‍ර විද්‍යාව - නිව්ටන් නියම"></div>
+        <div><label>ඒකකය (Topic)</label><input id="tTopic" placeholder="උදා: ඒකකය 02 - යාන්ත්‍ර විද්‍යාව"></div>
+      </div>
+      <div style="margin-top:12px;"><label>කෙටි විස්තරය / සටහන් (Optional)</label><textarea id="tDesc" rows="2" placeholder="මෙම පාඩමේ ආවරණය වන කරුණු..."></textarea></div>
+      <div class="grid2" style="margin-top:12px;">
+        <div><label>📹 Video File (Telegram Cloud — ≤ 20 MB stream)</label><input id="tFile" type="file" accept="video/*"></div>
+        <div><label>🔗 හෝ YouTube Unlisted / Video URL (Unlimited)</label><input id="tUrl" placeholder="https://youtu.be/... හෝ direct MP4 link"></div>
+      </div>
+      <div style="margin-top:10px;"><label>🆔 හෝ Telegram File ID (2 GB දක්වා Telegram App එකෙන් දැමූ විට)</label><input id="tFileId" placeholder="Optional: BAACAgUAAxkBAA..."></div>
+      <label style="display:flex; align-items:center; gap:8px; margin-top:12px; cursor:pointer; color:var(--text);">
+        <input id="tAiSum" type="checkbox" checked style="width:auto;"> 🤖 Upload කළ ගමන් AI කෙටි සටහන (Summary) ස්වයංක්‍රීයව හදන්න
+      </label>
+      <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <button class="btn-accent" onclick="uploadTeacherLesson()">🚀 පාඩම Publish කරන්න</button>
+        <button class="btn-ghost" onclick="loadTeacherLessons()">📋 මගේ පාඩම් බලන්න</button>
+      </div>
+      <div id="tOut" class="pre-box" style="display:none;"></div>
+    </div>
+    <div class="panel">
+      <h4 style="margin:0 0 10px;">📚 Publish කළ පාඩම් කළමනාකරණය</h4>
+      <div id="tLessonsList" style="font-size:13.5px; color:var(--muted);">Teacher Passcode දාලා 'මගේ පාඩම් බලන්න' click කරන්න.</div>
+    </div>
+  </section>
+
 </main>
 
 <script>
@@ -298,8 +369,8 @@ let pomoSec = 1500, pomoTimer = null;
 
 const ICONS = { biology:'🧬', physics:'⚛️', chemistry:'🧪', 'combined-maths':'∑', 'ol-science':'🔬', 'ol-maths':'📐' };
 const I18N = {
-  si: { nav_home:'අද', nav_quiz:'ප්‍රශ්න', nav_cards:'කාඩ්', nav_desk:'මේසය', nav_plan:'සැලැස්ම', nav_grader:'ලකුණු', nav_top:'ප්‍රගතිය', slip_kicker:'අද රාත්‍රියේ ස්ලිප්', slip_title:'අද ප්‍රශ්න 5', slip_desc:'මිශ්‍ර ප්‍රශ්න පහක් — ක්ෂණික offline බැංකුවෙන් හෝ AI වලින්. අවසානයේ WhatsApp Score Card එකක්!', slip_btn:'අද පත්‍රය අරඹන්න', pick_sub:'විෂයක් තෝරා ක්ෂණිකව පුහුණු වන්න (Offline Bank + AI)' },
-  en: { nav_home:'Today', nav_quiz:'Quiz', nav_cards:'Cards', nav_desk:'Desk', nav_plan:'Plan', nav_grader:'Grader', nav_top:'Progress', slip_kicker:"Tonight's Slip", slip_title:'Daily 5 Questions', slip_desc:'Five mixed exam questions from the instant offline bank or live AI — with a shareable Score Card.', slip_btn:'Start Daily Slip', pick_sub:'Choose a subject to practice instantly (Offline Bank + AI)' }
+  si: { nav_home:'අද', nav_quiz:'ප්‍රශ්න', nav_cards:'කාඩ්', nav_desk:'මේසය', nav_plan:'සැලැස්ම', nav_grader:'ලකුණු', nav_top:'ප්‍රගතිය', nav_lessons:'පාඩම්', nav_teacher:'ගුරු', slip_kicker:'අද රාත්‍රියේ ස්ලිප්', slip_title:'අද ප්‍රශ්න 5', slip_desc:'මිශ්‍ර ප්‍රශ්න පහක් — ක්ෂණික offline බැංකුවෙන් හෝ AI වලින්. අවසානයේ WhatsApp Score Card එකක්!', slip_btn:'අද පත්‍රය අරඹන්න', pick_sub:'විෂයක් තෝරා ක්ෂණිකව පුහුණු වන්න (Offline Bank + AI)' },
+  en: { nav_home:'Today', nav_quiz:'Quiz', nav_cards:'Cards', nav_desk:'Desk', nav_plan:'Plan', nav_grader:'Grader', nav_top:'Progress', nav_lessons:'Lessons', nav_teacher:'Teacher', slip_kicker:"Tonight's Slip", slip_title:'Daily 5 Questions', slip_desc:'Five mixed exam questions from the instant offline bank or live AI — with a shareable Score Card.', slip_btn:'Start Daily Slip', pick_sub:'Choose a subject to practice instantly (Offline Bank + AI)' }
 };
 
 function apiUrl(p){ return (API_BASE || '').replace(/\/$/, '') + p; }
@@ -330,6 +401,8 @@ function go(name, btn){
   if (name === 'top') loadTop();
   if (name === 'cards' && !FC_LIST.length) loadOfflineCards();
   if (name === 'desk') renderFacts();
+  if (name === 'lessons') loadLessons();
+  if (name === 'teacher') { const s = localStorage.getItem('senara_t_sec'); if (s) document.getElementById('tSecret').value = s; }
 }
 
 function addXp(xp, done=0){
@@ -602,6 +675,113 @@ async function submitPro(){
     const d = await r.json();
     out.textContent = r.ok ? `✅ Request #${d.request_id} යවන ලදී! Admin පරීක්ෂා කළ වහාම Pro unlock වේ.` : ('❌ ' + (d.detail || 'Error'));
   }catch(e){ out.textContent = '❌ ' + e.message; }
+}
+
+
+function ytEmbedUrl(u){
+  const m = (u || '').match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  return m ? 'https://www.youtube-nocookie.com/embed/' + m[1] + '?rel=0' : '';
+}
+
+function practiceFromLesson(lvl, subName, topicName){
+  document.getElementById('lvlSel').value = lvl;
+  onLevelChange();
+  const sub = BANK.find(s => s.level === lvl && s.name.toLowerCase() === subName.toLowerCase()) || levelSubjects()[0];
+  if (sub){
+    document.getElementById('qSub').value = sub.id;
+    fillTopics();
+  }
+  go('quiz', document.querySelectorAll('.nav-btn')[1]);
+  startAiQuiz();
+}
+
+async function loadLessons(){
+  const box = document.getElementById('lessonsList');
+  box.innerHTML = '<div style="color:var(--muted);">⏳ පාඩම් load වෙමින් පවතී...</div>';
+  const sub = document.getElementById('lesSubFilter').value;
+  const lvl = document.getElementById('lvlSel').value;
+  try{
+    const r = await fetch(apiUrl('/api/lessons?exam_level=' + encodeURIComponent(lvl) + '&subject=' + encodeURIComponent(sub)));
+    const d = await r.json();
+    const rows = d.lessons || [];
+    if (!rows.length){
+      box.innerHTML = '<div style="color:var(--muted); padding:14px 0;">තවම මෙම විෂයට පටිගත කළ පාඩම් upload කර නැත.</div>';
+      return;
+    }
+    box.innerHTML = rows.map(l => {
+      const yt = l.source_type === 'url' ? ytEmbedUrl(l.video_url) : '';
+      const player = yt
+        ? `<div class="video-wrap"><iframe height="320" src="${yt}" allowfullscreen></iframe></div>`
+        : `<div class="video-wrap"><video controls controlsList="nodownload" oncontextmenu="return false;" preload="metadata" src="${l.source_type === 'url' ? l.video_url : apiUrl('/api/lessons/' + l.id + '/stream')}"></video></div>`;
+      return `<div class="lesson-card">
+        <div style="font-size:17px; font-weight:700;">${l.title}</div>
+        <div class="lesson-meta">
+          <span class="badge">${l.exam_level} • ${l.subject}</span>
+          <span>👨‍🏫 ${l.teacher_name}</span>
+          ${l.topic ? `<span>📚 ${l.topic}</span>` : ''}
+          <span>👁️ ${l.views || 0}</span>
+        </div>
+        ${l.description ? `<div style="font-size:13.5px; color:var(--muted); margin-bottom:8px;">${l.description}</div>` : ''}
+        ${player}
+        ${l.ai_summary ? `<div class="exp" style="margin-top:12px;"><strong>🤖 AI කෙටි සටහන:</strong><div style="white-space:pre-wrap; margin-top:4px;">${l.ai_summary}</div></div>` : ''}
+        <div style="margin-top:12px;"><button class="btn-accent" onclick="practiceFromLesson('${l.exam_level}','${l.subject}','${(l.topic||l.title).replace(/'/g,'')}')">⚡ මේ පාඩමෙන් AI Quiz එකක් කරන්න</button></div>
+      </div>`;
+    }).join('');
+  }catch(e){ box.innerHTML = '<div style="color:var(--red);">❌ ' + e.message + '</div>'; }
+}
+
+async function uploadTeacherLesson(){
+  const out = document.getElementById('tOut'); out.style.display = 'block';
+  const sec = document.getElementById('tSecret').value.trim();
+  const tName = document.getElementById('tName').value.trim();
+  const tTitle = document.getElementById('tTitle').value.trim();
+  if (!sec || !tName || !tTitle){ out.textContent = '⚠️ Passcode, ගුරුතුමාගේ නම සහ පාඩමේ මාතෘකාව අනිවාර්යයි.'; return; }
+  localStorage.setItem('senara_t_sec', sec);
+  out.textContent = '⏳ Telegram Private Channel වෙත upload වෙමින් පවතී...';
+  const fd = new FormData();
+  fd.append('teacher_name', tName);
+  fd.append('exam_level', document.getElementById('tLvl').value);
+  fd.append('subject', document.getElementById('tSub').value);
+  fd.append('topic', document.getElementById('tTopic').value.trim());
+  fd.append('title', tTitle);
+  fd.append('description', document.getElementById('tDesc').value.trim());
+  fd.append('video_url', document.getElementById('tUrl').value.trim());
+  fd.append('tg_file_id', document.getElementById('tFileId').value.trim());
+  fd.append('generate_ai_summary', document.getElementById('tAiSum').checked ? 'true' : 'false');
+  if (document.getElementById('tFile').files[0]) fd.append('video', document.getElementById('tFile').files[0]);
+  try{
+    const r = await fetch(apiUrl('/api/teacher/lessons/upload'), { method:'POST', headers:{'x-teacher-secret': sec}, body: fd });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Upload failed');
+    out.textContent = `✅ පාඩම #${d.lesson_id} සාර්ථකව Publish වුණා! සිසුන්ට දැන් '🎬 පාඩම්' tab එකෙන් නරඹන්න පුළුවන්.` + (d.ai_summary ? '
+
+🤖 AI Summary:
+' + d.ai_summary : '');
+    document.getElementById('tTitle').value = '';
+    document.getElementById('tFile').value = '';
+    loadTeacherLessons();
+  }catch(e){ out.textContent = '❌ ' + e.message; }
+}
+
+async function loadTeacherLessons(){
+  const box = document.getElementById('tLessonsList');
+  const sec = document.getElementById('tSecret').value.trim();
+  try{
+    const r = await fetch(apiUrl('/api/lessons'));
+    const d = await r.json();
+    const rows = d.lessons || [];
+    box.innerHTML = rows.length ? rows.map(l => `<div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); gap:10px;">
+      <div><strong>${l.title}</strong><div style="font-size:12px; color:var(--muted);">${l.exam_level} ${l.subject} • 👨‍🏫 ${l.teacher_name} • 👁️ ${l.views}</div></div>
+      <button class="btn-ghost" onclick="deleteTeacherLesson(${l.id}, '${sec.replace(/'/g,'')}')" style="color:var(--red);">🗑️ Delete</button>
+    </div>`).join('') : 'තවම පාඩම් upload කර නැත.';
+  }catch(e){ box.textContent = '❌ ' + e.message; }
+}
+
+async function deleteTeacherLesson(id, sec){
+  const s = sec || document.getElementById('tSecret').value.trim();
+  if (!s){ alert('Teacher Passcode ඇතුළත් කරන්න.'); return; }
+  const r = await fetch(apiUrl('/api/teacher/lessons/' + id), { method:'DELETE', headers:{'x-teacher-secret': s} });
+  if (r.ok) loadTeacherLessons(); else alert('Delete failed');
 }
 
 async function boot(){
