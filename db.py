@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 from typing import Any, Dict, List, Optional
@@ -39,7 +40,16 @@ def init_db() -> None:
                         streak INTEGER NOT NULL DEFAULT 0,
                         created_at TIMESTAMPTZ DEFAULT NOW()
                     );
-                """)
+                    CREATE TABLE IF NOT EXISTS generated_bank (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                exam_level TEXT NOT NULL DEFAULT 'AL',
+                subject TEXT NOT NULL,
+                topic TEXT NOT NULL,
+                branch TEXT NOT NULL DEFAULT '',
+                question_json TEXT NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS quiz_attempts (
                         id SERIAL PRIMARY KEY,
@@ -106,6 +116,17 @@ def init_db() -> None:
                 cur.execute("ALTER TABLE lessons ADD COLUMN IF NOT EXISTS price_label TEXT DEFAULT '';" )
                 cur.execute("ALTER TABLE bot_feed ADD COLUMN IF NOT EXISTS tg_user_id TEXT DEFAULT '';")
                 cur.execute("ALTER TABLE bot_feed ADD COLUMN IF NOT EXISTS sync_code TEXT DEFAULT '';")
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS generated_bank (
+                        id SERIAL PRIMARY KEY,
+                        exam_level TEXT NOT NULL DEFAULT 'AL',
+                        subject TEXT NOT NULL,
+                        topic TEXT NOT NULL,
+                        branch TEXT NOT NULL DEFAULT '',
+                        question_json TEXT NOT NULL,
+                        created_at TIMESTAMPTZ DEFAULT NOW()
+                    );
+                """)
     else:
         conn = _sqlite_conn()
         conn.executescript("""
@@ -182,6 +203,17 @@ def init_db() -> None:
         if "teacher_id" not in lesson_cols: conn.execute("ALTER TABLE lessons ADD COLUMN teacher_id INTEGER REFERENCES teachers(id)")
         if "is_free" not in lesson_cols: conn.execute("ALTER TABLE lessons ADD COLUMN is_free INTEGER NOT NULL DEFAULT 1")
         if "price_label" not in lesson_cols: conn.execute("ALTER TABLE lessons ADD COLUMN price_label TEXT DEFAULT ''")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS generated_bank (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                exam_level TEXT NOT NULL DEFAULT 'AL',
+                subject TEXT NOT NULL,
+                topic TEXT NOT NULL,
+                branch TEXT NOT NULL DEFAULT '',
+                question_json TEXT NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
         conn.commit()
         conn.close()
 
@@ -622,3 +654,62 @@ def delete_teacher_lesson(lesson_id: int, teacher_id: int):
             with conn.cursor() as cur:
                 cur.execute("DELETE FROM lessons WHERE id=%s AND teacher_id=%s RETURNING id",(lesson_id,teacher_id)); return cur.fetchone() is not None
     conn=_sqlite_conn(); cur=conn.execute("DELETE FROM lessons WHERE id=? AND teacher_id=?",(lesson_id,teacher_id)); conn.commit(); ok=cur.rowcount>0; conn.close(); return ok
+
+
+def save_harvested_mcqs(exam_level: str, subject: str, topic: str, branch: str, questions: List[Dict[str, Any]]) -> int:
+    saved = 0
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                for q in questions:
+                    cur.execute(
+                        "INSERT INTO generated_bank (exam_level, subject, topic, branch, question_json) VALUES (%s, %s, %s, %s, %s);",
+                        (exam_level[:10], subject[:60], topic[:140], branch[:140], json.dumps(q, ensure_ascii=False)),
+                    )
+                    saved += 1
+    else:
+        conn = _sqlite_conn()
+        for q in questions:
+            conn.execute(
+                "INSERT INTO generated_bank (exam_level, subject, topic, branch, question_json) VALUES (?, ?, ?, ?, ?);",
+                (exam_level[:10], subject[:60], topic[:140], branch[:140], json.dumps(q, ensure_ascii=False)),
+            )
+            saved += 1
+        conn.commit()
+        conn.close()
+    return saved
+
+
+def list_harvested_mcqs(exam_level: str = "", subject: str = "", limit: int = 300) -> List[Dict[str, Any]]:
+    clauses, params = [], []
+    ph = "%s" if is_postgres() else "?"
+    if exam_level.strip():
+        clauses.append(f"UPPER(exam_level) = UPPER({ph})")
+        params.append(exam_level.strip())
+    if subject.strip():
+        clauses.append(f"LOWER(subject) = LOWER({ph})")
+        params.append(subject.strip())
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(f"SELECT id, exam_level, subject, topic, branch, question_json FROM generated_bank {where} ORDER BY id DESC LIMIT %s;", tuple(params + [limit]))
+                return [dict(r) for r in cur.fetchall()]
+    else:
+        conn = _sqlite_conn()
+        rows = [dict(r) for r in conn.execute(f"SELECT id, exam_level, subject, topic, branch, question_json FROM generated_bank {where} ORDER BY id DESC LIMIT ?;", tuple(params + [limit])).fetchall()]
+        conn.close()
+        return rows
+
+
+def count_harvested_mcqs() -> int:
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT COUNT(*) AS cnt FROM generated_bank;")
+                return int(cur.fetchone()["cnt"] or 0)
+    else:
+        conn = _sqlite_conn()
+        cnt = conn.execute("SELECT COUNT(*) FROM generated_bank;").fetchone()[0]
+        conn.close()
+        return int(cnt or 0)

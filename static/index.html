@@ -434,6 +434,7 @@ const API_BASE = new URLSearchParams(location.search).get('api') || localStorage
 const STUDENT_KEY = localStorage.getItem('senara_stu_key') || (() => { const k = 'stu_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('senara_stu_key', k); return k; })();
 
 let BANK = [];
+let LIVE_BANK = [];
 let LANG = localStorage.getItem('senara_lang') || 'si';
 let ACTIVE_QS = [], Q_IDX = 0, SCORE = 0;
 let FC_LIST = [], FC_IDX = 0, FC_FLIPPED = false;
@@ -565,7 +566,8 @@ function startDailySlip(){
 function startInstantBankQuiz(){
   const { sub, top } = getSelectedSubTopic();
   if (!sub) return;
-  let pool = (top && top.questions ? top.questions : []).map(q => ({ question: q.prompt, options: q.options, correct_index: q.answer, explanation: q.why, subId: sub.id }));
+  const extra = LIVE_BANK.filter(x => x.subject.toLowerCase() === sub.name.toLowerCase() && (!top || (x.topic || '').toLowerCase().includes(top.name.toLowerCase()) || (top.nameSi || '').toLowerCase().includes((x.topic || '').toLowerCase()))).map(x => ({ question: (x.branch ? `[${x.branch}] ` : '') + x.prompt, options: x.options, correct_index: x.answer, explanation: x.why, subId: sub.id }));
+  let pool = [...extra, ...(top && top.questions ? top.questions : []).map(q => ({ question: q.prompt, options: q.options, correct_index: q.answer, explanation: q.why, subId: sub.id }))];
   if (pool.length < 5){
     const more = sub.topics.flatMap(t => (t.questions||[]).map(q => ({ question: q.prompt, options: q.options, correct_index: q.answer, explanation: q.why, subId: sub.id })));
     pool = [...pool, ...more.filter(m => !pool.some(p => p.question === m.question))];
@@ -983,6 +985,11 @@ async function boot(){
     const r = await fetch('./bank.json');
     const d = await r.json();
     BANK = d.subjects || [];
+  }catch(_){}
+  try{
+    const lr = await fetch(apiUrl('/api/bank/live?limit=250'));
+    const ld = await lr.json();
+    LIVE_BANK = ld.items || [];
   }catch(_){}
   onLevelChange();
   setLang(LANG);

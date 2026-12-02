@@ -12,7 +12,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse, StreamingResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -185,7 +185,7 @@ class TutorReq(BaseModel):
 def health():
     return {
         "ok": True,
-        "version": "3.6.0",
+        "version": "3.9.0",
         "postgres": db.is_postgres(),
         "gemini_configured": bool(GEMINI_API_KEY),
         "telegram_storage_ready": bool(TG_BOT_TOKEN and TG_STORAGE_CHANNEL),
@@ -648,6 +648,88 @@ def student_profile(sync_code: str = "", student_key: str = ""):
 def student_link(req: LinkReq):
     db.link_student_code(req.student_key, req.display_name, req.sync_code)
     return {"ok": True, "profile": db.get_student_profile_by_code(req.sync_code)}
+
+
+
+
+# ---------------- AUTO-HARVESTED BRANCH MCQ BANK ----------------
+
+class HarvestReq(BaseModel):
+    exam_level: str = "AL"
+    subject: str
+    topic: str
+    branch: str = ""
+    questions: List[Dict[str, Any]]
+
+
+@app.post("/api/bank/harvest")
+def bank_harvest(req: HarvestReq, x_admin_secret: str = Header("")):
+    if not ADMIN_SECRET or x_admin_secret.strip() != ADMIN_SECRET:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    saved = db.save_harvested_mcqs(req.exam_level, req.subject, req.topic, req.branch, req.questions)
+    return {"ok": True, "saved": saved, "total_harvested": db.count_harvested_mcqs()}
+
+
+@app.get("/api/bank/live")
+def bank_live(exam_level: str = "", subject: str = "", limit: int = 200):
+    rows = db.list_harvested_mcqs(exam_level=exam_level, subject=subject, limit=min(max(limit, 1), 500))
+    items = []
+    for r in rows:
+        try:
+            q = json.loads(r["question_json"])
+            items.append({
+                "exam_level": r["exam_level"],
+                "subject": r["subject"],
+                "topic": r["topic"],
+                "branch": r["branch"],
+                "prompt": q.get("question") or q.get("prompt", ""),
+                "options": q.get("options", []),
+                "answer": int(q.get("correct_index", q.get("answer", 0))),
+                "why": q.get("explanation") or q.get("why", ""),
+            })
+        except Exception:
+            pass
+    return {"ok": True, "total": db.count_harvested_mcqs(), "items": items}
+
+
+@app.get("/api/admin/export-bank")
+def export_offline_bank(secret: str = "", x_admin_secret: str = Header("")):
+    if not ADMIN_SECRET or (x_admin_secret or secret).strip() != ADMIN_SECRET:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    base_path = os.path.join("static", "bank.json")
+    with open(base_path, "r", encoding="utf-8") as f:
+        bank_data = json.load(f)
+    rows = db.list_harvested_mcqs(limit=5000)
+    added = 0
+    for r in rows:
+        try:
+            q = json.loads(r["question_json"])
+            prompt_txt = q.get("question") or q.get("prompt", "")
+            if not prompt_txt:
+                continue
+            q_fmt = {
+                "prompt": f"[{r['branch']}] {prompt_txt}" if r["branch"] else prompt_txt,
+                "options": q.get("options", []),
+                "answer": int(q.get("correct_index", q.get("answer", 0))),
+                "why": q.get("explanation") or q.get("why", ""),
+            }
+            sub_obj = next((s for s in bank_data.get("subjects", []) if s["level"].upper() == r["exam_level"].upper() and s["name"].lower() == r["subject"].lower()), None)
+            if not sub_obj:
+                continue
+            top_obj = next((t for t in sub_obj.get("topics", []) if r["topic"].lower() in (t["nameSi"] + " " + t["name"]).lower()), None)
+            if not top_obj and sub_obj.get("topics"):
+                top_obj = sub_obj["topics"][0]
+            if top_obj is not None:
+                qs = top_obj.setdefault("questions", [])
+                if not any(x.get("prompt") == q_fmt["prompt"] for x in qs):
+                    qs.append(q_fmt)
+                    added += 1
+        except Exception:
+            pass
+    return JSONResponse(
+        content=bank_data,
+        headers={"Content-Disposition": 'attachment; filename="bank.json"'},
+    )
 
 
 # ---------------- PRO SLIP SUBMISSION ----------------
