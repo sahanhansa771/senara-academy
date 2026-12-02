@@ -2,15 +2,11 @@ import base64
 import json
 import os
 import re
-import hashlib
-import hmac
-import secrets
-import time
 from typing import Any, Dict, List, Optional
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile, Depends
+from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -21,9 +17,8 @@ import db
 load_dotenv()
 
 GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or "").strip()
-ADMIN_SECRET = (os.getenv("ADMIN_SECRET") or "").strip()
-TEACHER_SECRET = (os.getenv("TEACHER_SECRET") or "").strip()
-TEACHER_TOKEN_SECRET = (os.getenv("TEACHER_TOKEN_SECRET") or os.getenv("ADMIN_SECRET") or secrets.token_hex(32)).encode()
+ADMIN_SECRET = (os.getenv("ADMIN_SECRET") or "senara_admin_2026").strip()
+TEACHER_SECRET = (os.getenv("TEACHER_SECRET") or "senara_teacher_2026").strip()
 TG_BOT_TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
 TG_ADMIN_ID = (os.getenv("ADMIN_CHAT_ID") or "").strip()
 TG_STORAGE_CHANNEL = (os.getenv("TELEGRAM_STORAGE_CHANNEL_ID") or TG_ADMIN_ID).strip()
@@ -143,7 +138,7 @@ def _extract_json(raw: str) -> Dict[str, Any]:
 
 
 def _check_teacher(secret: str) -> None:
-    if not secret.strip() or secret.strip() not in tuple(x for x in (TEACHER_SECRET, ADMIN_SECRET) if x):
+    if secret.strip() not in (TEACHER_SECRET, ADMIN_SECRET):
         raise HTTPException(status_code=403, detail="Invalid Teacher Passcode.")
 
 
@@ -185,7 +180,7 @@ class TutorReq(BaseModel):
 def health():
     return {
         "ok": True,
-        "version": "3.6.0",
+        "version": "3.5.0",
         "postgres": db.is_postgres(),
         "gemini_configured": bool(GEMINI_API_KEY),
         "telegram_storage_ready": bool(TG_BOT_TOKEN and TG_STORAGE_CHANNEL),
@@ -324,116 +319,6 @@ Keep it structured by Day 1 to Day 7 with specific 45-min focus blocks, Past Pap
 
 # ---------------- TEACHER PORTAL & RECORDED LESSONS (TELEGRAM PRIVATE CHANNEL) ----------------
 
-def _password_hash(password: str, salt: Optional[bytes] = None) -> str:
-    salt = salt or secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 240000)
-    return salt.hex() + ":" + digest.hex()
-
-
-def _password_ok(password: str, stored: str) -> bool:
-    try:
-        salt_hex, digest_hex = stored.split(":", 1)
-        return hmac.compare_digest(hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), 240000).hex(), digest_hex)
-    except Exception:
-        return False
-
-
-def _teacher_token(teacher_id: int) -> str:
-    payload = f"{teacher_id}:{int(time.time()) + 60*60*24*30}"
-    sig = hmac.new(TEACHER_TOKEN_SECRET, payload.encode(), hashlib.sha256).hexdigest()
-    return payload + ":" + sig
-
-
-def _current_teacher(authorization: str = Header("")):
-    try:
-        scheme, token = authorization.split(" ", 1)
-        tid, exp, sig = token.split(":", 2)
-        payload = f"{tid}:{exp}"
-        expected = hmac.new(TEACHER_TOKEN_SECRET, payload.encode(), hashlib.sha256).hexdigest()
-        if scheme.lower() != "bearer" or not hmac.compare_digest(sig, expected) or int(exp) < int(time.time()):
-            raise ValueError()
-        teacher = db.get_teacher(int(tid))
-        if not teacher: raise ValueError()
-        return teacher
-    except Exception:
-        raise HTTPException(status_code=401, detail="Please sign in to your teacher account.")
-
-
-class TeacherSignup(BaseModel):
-    name: str
-    email: str
-    password: str
-
-
-class TeacherLogin(BaseModel):
-    email: str
-    password: str
-
-
-class TeacherWorkspaceUpdate(BaseModel):
-    name: str
-    workspace_name: str = "My Workspace"
-    subjects: List[str] = []
-
-
-class LessonAccessUpdate(BaseModel):
-    is_free: bool = True
-    price_label: str = ""
-
-
-@app.post("/api/teacher/signup")
-def teacher_signup(req: TeacherSignup):
-    name, email, password = req.name.strip(), req.email.strip().lower(), req.password
-    if len(name) < 2 or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
-        raise HTTPException(status_code=400, detail="Enter a valid name and email address.")
-    if len(password) < 10:
-        raise HTTPException(status_code=400, detail="Password must contain at least 10 characters.")
-    if db.get_teacher_by_email(email):
-        raise HTTPException(status_code=409, detail="An account with this email already exists.")
-    try: teacher = db.create_teacher(name, email, _password_hash(password))
-    except Exception: raise HTTPException(status_code=409, detail="Could not create account. This email may already be registered.")
-    return {"ok": True, "teacher": teacher, "token": _teacher_token(teacher["id"])}
-
-
-@app.post("/api/teacher/login")
-def teacher_login(req: TeacherLogin):
-    teacher = db.get_teacher_by_email(req.email.strip().lower())
-    if not teacher or not _password_ok(req.password, teacher["password_hash"]):
-        raise HTTPException(status_code=401, detail="Email or password is incorrect.")
-    safe = {k: teacher[k] for k in ("id", "name", "email", "workspace_name", "subjects")}
-    return {"ok": True, "teacher": safe, "token": _teacher_token(teacher["id"])}
-
-
-@app.get("/api/teacher/me")
-def teacher_me(teacher=Depends(_current_teacher)):
-    return {"ok": True, "teacher": teacher}
-
-
-@app.put("/api/teacher/workspace")
-def teacher_workspace(req: TeacherWorkspaceUpdate, teacher=Depends(_current_teacher)):
-    updated = db.update_teacher(teacher["id"], req.name.strip(), req.workspace_name.strip() or "My Workspace", json.dumps(req.subjects[:20]))
-    return {"ok": True, "teacher": updated}
-
-
-@app.get("/api/teacher/lessons")
-def teacher_lessons(teacher=Depends(_current_teacher)):
-    return {"ok": True, "lessons": db.list_teacher_lessons(teacher["id"])}
-
-
-@app.patch("/api/teacher/lessons/{lesson_id}/access")
-def teacher_lesson_access(lesson_id: int, req: LessonAccessUpdate, teacher=Depends(_current_teacher)):
-    if not db.update_lesson_access(lesson_id, teacher["id"], req.is_free, req.price_label):
-        raise HTTPException(status_code=404, detail="Lesson not found in your workspace.")
-    return {"ok": True}
-
-
-@app.delete("/api/teacher/account/lessons/{lesson_id}")
-def teacher_delete_lesson(lesson_id: int, teacher=Depends(_current_teacher)):
-    if not db.delete_teacher_lesson(lesson_id, teacher["id"]):
-        raise HTTPException(status_code=404, detail="Lesson not found in your workspace.")
-    return {"ok": True}
-
-
 @app.post("/api/teacher/verify")
 def verify_teacher(x_teacher_secret: str = Header("")):
     _check_teacher(x_teacher_secret)
@@ -443,8 +328,6 @@ def verify_teacher(x_teacher_secret: str = Header("")):
 @app.get("/api/lessons")
 def get_lessons(exam_level: str = "", subject: str = ""):
     rows = db.list_lessons(exam_level=exam_level, subject=subject, limit=60)
-    for row in rows:
-        if not row.get("is_free", True): row["video_url"] = ""
     return {"ok": True, "lessons": rows}
 
 
@@ -459,13 +342,10 @@ async def upload_lesson(
     tg_file_id: str = Form(""),
     video_url: str = Form(""),
     generate_ai_summary: str = Form("true"),
-    is_free: str = Form("true"),
-    price_label: str = Form(""),
     video: Optional[UploadFile] = File(None),
-    authorization: str = Header(""),
+    x_teacher_secret: str = Header(""),
 ):
-    teacher = _current_teacher(authorization)
-    teacher_name = teacher["name"]
+    _check_teacher(x_teacher_secret)
 
     saved_file_id = tg_file_id.strip()
     saved_msg_id = ""
@@ -530,9 +410,6 @@ Keep it concise (3 short bullets with key exam points/formulas).""",
         tg_message_id=saved_msg_id,
         video_url=saved_url,
         ai_summary=ai_summary,
-        teacher_id=teacher["id"],
-        is_free=is_free.lower() == "true",
-        price_label=price_label,
     )
     return {"ok": True, "lesson_id": lesson_id, "source_type": source_type, "ai_summary": ai_summary}
 
@@ -542,8 +419,6 @@ async def stream_lesson(lesson_id: int, request: Request):
     lesson = db.get_lesson(lesson_id)
     if not lesson:
         raise HTTPException(status_code=404, detail="Lesson not found")
-    if not lesson.get("is_free", True):
-        raise HTTPException(status_code=402, detail="This lesson is locked. Contact the teacher for paid access.")
     db.increment_lesson_view(lesson_id)
 
     if lesson.get("source_type") == "url" and lesson.get("video_url"):
@@ -625,7 +500,7 @@ class LinkReq(BaseModel):
 
 @app.post("/api/bot/log")
 def bot_log(req: BotLogReq, x_admin_secret: str = Header("")):
-    if not ADMIN_SECRET or not x_admin_secret.strip() or not hmac.compare_digest(x_admin_secret.strip(), ADMIN_SECRET):
+    if x_admin_secret.strip() != ADMIN_SECRET:
         raise HTTPException(status_code=403, detail="Forbidden")
     rid = db.log_bot_item(
         req.student_name, req.exam_level, req.subject, req.topic, req.q_type, req.question, req.answer,
@@ -682,7 +557,7 @@ async def submit_pro_slip(
 
 @app.post("/api/admin/approve-pro/{req_id}")
 def approve_pro(req_id: int, x_admin_secret: str = Header("")):
-    if not ADMIN_SECRET or not x_admin_secret or not hmac.compare_digest(x_admin_secret, ADMIN_SECRET):
+    if x_admin_secret != ADMIN_SECRET:
         raise HTTPException(status_code=403, detail="Forbidden")
     s_key = db.approve_pro_request(req_id)
     if not s_key:
