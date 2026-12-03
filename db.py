@@ -1,6 +1,8 @@
 import json
+import secrets
 import os
 import sqlite3
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 DATABASE_URL = (os.getenv("DATABASE_URL") or "").strip()
@@ -207,73 +209,7 @@ def init_db() -> None:
         """)
         conn.commit()
         conn.close()
-
-
-def record_quiz_score(student_key: str, display_name: str, exam_level: str, subject: str, topic: str, score: int, total: int) -> Dict[str, Any]:
-    s_key = (student_key or "guest").strip()[:64]
-    d_name = (display_name or "Student").strip()[:40]
-    if is_postgres():
-        with _pg_conn() as conn:
-            with conn.cursor() as cur:
-                cur.execute("""
-                    INSERT INTO users (student_key, display_name, exam_level, total_correct, total_attempted, streak)
-                    VALUES (%s, %s, %s, %s, %s, 1)
-                    ON CONFLICT (student_key) DO UPDATE SET
-                        display_name = EXCLUDED.display_name,
-                        total_correct = users.total_correct + EXCLUDED.total_correct,
-                        total_attempted = users.total_attempted + EXCLUDED.total_attempted,
-                        streak = users.streak + 1
-                    RETURNING student_key, display_name, total_correct, total_attempted, streak, is_pro;
-                """, (s_key, d_name, exam_level, score, total))
-                u = dict(cur.fetchone())
-                cur.execute("""
-                    INSERT INTO quiz_attempts (student_key, exam_level, subject, topic, score, total)
-                    VALUES (%s, %s, %s, %s, %s, %s);
-                """, (s_key, exam_level, subject, topic, score, total))
-                return u
-    else:
-        conn = _sqlite_conn()
-        cur = conn.cursor()
-        cur.execute("""
-            INSERT INTO users (student_key, display_name, exam_level, total_correct, total_attempted, streak)
-            VALUES (?, ?, ?, ?, ?, 1)
-            ON CONFLICT(student_key) DO UPDATE SET
-                display_name = excluded.display_name,
-                total_correct = total_correct + excluded.total_correct,
-                total_attempted = total_attempted + excluded.total_attempted,
-                streak = streak + 1;
-        """, (s_key, d_name, exam_level, score, total))
-        cur.execute("""
-            INSERT INTO quiz_attempts (student_key, exam_level, subject, topic, score, total)
-            VALUES (?, ?, ?, ?, ?, ?);
-        """, (s_key, exam_level, subject, topic, score, total))
-        conn.commit()
-        row = dict(cur.execute("SELECT student_key, display_name, total_correct, total_attempted, streak, is_pro FROM users WHERE student_key = ?", (s_key,)).fetchone())
-        conn.close()
-        return row
-
-
-def get_leaderboard(limit: int = 20) -> List[Dict[str, Any]]:
-    if is_postgres():
-        with _pg_conn() as conn:
-            with conn.cursor() as cur:
-                cur.execute("""
-                    SELECT display_name, exam_level, total_correct, total_attempted, streak, is_pro
-                    FROM users
-                    WHERE total_attempted > 0
-                    ORDER BY total_correct DESC, total_attempted ASC
-                    LIMIT %s;
-                """, (limit,))
-                return [dict(r) for r in cur.fetchall()]
-    else:
-        conn = _sqlite_conn()
-        rows = [dict(r) for r in conn.execute("""
-            SELECT display_name, exam_level, total_correct, total_attempted, streak, is_pro
-            FROM users WHERE total_attempted > 0
-            ORDER BY total_correct DESC, total_attempted ASC LIMIT ?;
-        """, (limit,)).fetchall()]
-        conn.close()
-        return rows
+    _migrate_v4()
 
 
 def create_pro_request(student_key: str, display_name: str, phone: str, note: str, slip_b64: str) -> int:
@@ -296,32 +232,6 @@ def create_pro_request(student_key: str, display_name: str, phone: str, note: st
         rid = int(cur.lastrowid)
         conn.close()
         return rid
-
-
-def approve_pro_request(req_id: int) -> Optional[str]:
-    if is_postgres():
-        with _pg_conn() as conn:
-            with conn.cursor() as cur:
-                cur.execute("UPDATE pro_requests SET status = 'approved' WHERE id = %s RETURNING student_key;", (req_id,))
-                row = cur.fetchone()
-                if not row:
-                    return None
-                s_key = row["student_key"]
-                cur.execute("UPDATE users SET is_pro = TRUE WHERE student_key = %s;", (s_key,))
-                return s_key
-    else:
-        conn = _sqlite_conn()
-        cur = conn.cursor()
-        row = cur.execute("SELECT student_key FROM pro_requests WHERE id = ?", (req_id,)).fetchone()
-        if not row:
-            conn.close()
-            return None
-        s_key = row["student_key"]
-        cur.execute("UPDATE pro_requests SET status = 'approved' WHERE id = ?", (req_id,))
-        cur.execute("UPDATE users SET is_pro = 1 WHERE student_key = ?", (s_key,))
-        conn.commit()
-        conn.close()
-        return s_key
 
 
 def create_lesson(
@@ -359,42 +269,6 @@ def create_lesson(
         lid = int(cur.lastrowid)
         conn.close()
         return lid
-
-
-def list_lessons(exam_level: str = "", subject: str = "", limit: int = 50) -> List[Dict[str, Any]]:
-    clauses, params = [], []
-    if exam_level.strip():
-        clauses.append("exam_level = %s" if is_postgres() else "exam_level = ?")
-        params.append(exam_level.strip())
-    if subject.strip():
-        clauses.append("subject = %s" if is_postgres() else "subject = ?")
-        params.append(subject.strip())
-    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-    if is_postgres():
-        with _pg_conn() as conn:
-            with conn.cursor() as cur:
-                cur.execute(f"""
-                    SELECT id, teacher_name, exam_level, subject, topic, title, description,
-                           source_type, video_url, ai_summary, views, created_at, is_free, price_label, teacher_id
-                    FROM lessons {where}
-                    ORDER BY id DESC LIMIT %s;
-                """, tuple(params + [limit]))
-                rows = []
-                for r in cur.fetchall():
-                    d = dict(r)
-                    d["created_at"] = str(d["created_at"])[:16]
-                    rows.append(d)
-                return rows
-    else:
-        conn = _sqlite_conn()
-        rows = [dict(r) for r in conn.execute(f"""
-            SELECT id, teacher_name, exam_level, subject, topic, title, description,
-                   source_type, video_url, ai_summary, views, created_at, is_free, price_label, teacher_id
-            FROM lessons {where}
-            ORDER BY id DESC LIMIT ?;
-        """, tuple(params + [limit])).fetchall()]
-        conn.close()
-        return rows
 
 
 def get_lesson(lesson_id: int) -> Optional[Dict[str, Any]]:
@@ -587,48 +461,12 @@ def link_student_code(student_key: str, display_name: str, sync_code: str) -> No
         conn.close()
 
 
-def create_teacher(name: str, email: str, password_hash: str):
-    if is_postgres():
-        with _pg_conn() as conn:
-            with conn.cursor() as cur:
-                cur.execute("INSERT INTO teachers(name,email,password_hash) VALUES(%s,%s,%s) RETURNING id,name,email,workspace_name,subjects", (name[:80],email.lower()[:180],password_hash))
-                return dict(cur.fetchone())
-    conn=_sqlite_conn(); cur=conn.cursor()
-    cur.execute("INSERT INTO teachers(name,email,password_hash) VALUES(?,?,?)", (name[:80],email.lower()[:180],password_hash))
-    tid=cur.lastrowid; conn.commit(); row=dict(conn.execute("SELECT id,name,email,workspace_name,subjects FROM teachers WHERE id=?",(tid,)).fetchone()); conn.close(); return row
-
-
 def get_teacher_by_email(email: str):
     if is_postgres():
         with _pg_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT * FROM teachers WHERE email=%s",(email.lower(),)); r=cur.fetchone(); return dict(r) if r else None
     conn=_sqlite_conn(); r=conn.execute("SELECT * FROM teachers WHERE email=?",(email.lower(),)).fetchone(); conn.close(); return dict(r) if r else None
-
-
-def get_teacher(teacher_id: int):
-    if is_postgres():
-        with _pg_conn() as conn:
-            with conn.cursor() as cur:
-                cur.execute("SELECT id,name,email,workspace_name,subjects FROM teachers WHERE id=%s",(teacher_id,)); r=cur.fetchone(); return dict(r) if r else None
-    conn=_sqlite_conn(); r=conn.execute("SELECT id,name,email,workspace_name,subjects FROM teachers WHERE id=?",(teacher_id,)).fetchone(); conn.close(); return dict(r) if r else None
-
-
-def update_teacher(teacher_id: int, name: str, workspace_name: str, subjects: str):
-    if is_postgres():
-        with _pg_conn() as conn:
-            with conn.cursor() as cur:
-                cur.execute("UPDATE teachers SET name=%s,workspace_name=%s,subjects=%s WHERE id=%s RETURNING id,name,email,workspace_name,subjects",(name[:80],workspace_name[:100],subjects[:1000],teacher_id)); r=cur.fetchone(); return dict(r) if r else None
-    conn=_sqlite_conn(); conn.execute("UPDATE teachers SET name=?,workspace_name=?,subjects=? WHERE id=?",(name[:80],workspace_name[:100],subjects[:1000],teacher_id)); conn.commit(); r=conn.execute("SELECT id,name,email,workspace_name,subjects FROM teachers WHERE id=?",(teacher_id,)).fetchone(); conn.close(); return dict(r) if r else None
-
-
-def list_teacher_lessons(teacher_id: int):
-    if is_postgres():
-        with _pg_conn() as conn:
-            with conn.cursor() as cur:
-                cur.execute("SELECT id,teacher_name,exam_level,subject,topic,title,description,source_type,video_url,ai_summary,views,created_at,is_free,price_label FROM lessons WHERE teacher_id=%s ORDER BY id DESC",(teacher_id,))
-                return [dict(r) for r in cur.fetchall()]
-    conn=_sqlite_conn(); rows=[dict(r) for r in conn.execute("SELECT id,teacher_name,exam_level,subject,topic,title,description,source_type,video_url,ai_summary,views,created_at,is_free,price_label FROM lessons WHERE teacher_id=? ORDER BY id DESC",(teacher_id,)).fetchall()]; conn.close(); return rows
 
 
 def update_lesson_access(lesson_id: int, teacher_id: int, is_free: bool, price_label: str):
@@ -716,3 +554,328 @@ def count_harvested_mcqs() -> int:
         cnt = conn.execute("SELECT COUNT(*) FROM generated_bank;").fetchone()[0]
         conn.close()
         return int(cnt or 0)
+
+# ======================================================================
+# v4 additions. These use one backend-neutral helper so each query is
+# written once. SQL uses ? placeholders; they are converted for Postgres.
+# ======================================================================
+
+PRO_DAYS = 30
+
+
+def _exec(sql, params=(), fetch=None):
+    """fetch: None -> rowcount, "one" -> dict|None, "all" -> list[dict]."""
+    params = tuple(params)
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql.replace("?", "%s"), params)
+                if fetch == "one":
+                    row = cur.fetchone()
+                    return dict(row) if row else None
+                if fetch == "all":
+                    return [dict(r) for r in cur.fetchall()]
+                return cur.rowcount
+    conn = _sqlite_conn()
+    try:
+        cur = conn.execute(sql, params)
+        if fetch == "one":
+            row = cur.fetchone()
+            out = dict(row) if row else None
+        elif fetch == "all":
+            out = [dict(r) for r in cur.fetchall()]
+        else:
+            out = cur.rowcount
+        conn.commit()
+        return out
+    finally:
+        conn.close()
+
+
+def _today() -> str:
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+def _ts(value) -> str:
+    return str(value)[:16] if value is not None else ""
+
+
+def new_access_code() -> str:
+    return secrets.token_hex(3).upper()
+
+
+def pro_active(is_pro, pro_until) -> bool:
+    """Flagged Pro and not past its end date. A flag with no end date is a
+    legacy lifetime grant."""
+    if not is_pro:
+        return False
+    if not pro_until:
+        return True
+    return str(pro_until) >= _today()
+
+
+def _migrate_v4() -> None:
+    pg = is_postgres()
+    ts = "TIMESTAMPTZ DEFAULT NOW()" if pg else "DATETIME DEFAULT CURRENT_TIMESTAMP"
+    _exec(f"""CREATE TABLE IF NOT EXISTS student_unlocks (
+        student_key TEXT NOT NULL,
+        teacher_id INTEGER NOT NULL,
+        created_at {ts},
+        PRIMARY KEY (student_key, teacher_id)
+    )""")
+    for table, col, decl in [("teachers", "access_code", "TEXT DEFAULT ''"),
+                             ("users", "last_day", "TEXT DEFAULT ''")]:
+        if pg:
+            _exec(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col} {decl}")
+        else:
+            cols = [r["name"] for r in _exec(f"PRAGMA table_info({table})", (), "all")]
+            if col not in cols:
+                _exec(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+    for t in _exec("SELECT id FROM teachers WHERE access_code IS NULL OR access_code = ''", (), "all"):
+        _exec("UPDATE teachers SET access_code = ? WHERE id = ?", (new_access_code(), t["id"]))
+    _exec("CREATE INDEX IF NOT EXISTS idx_lessons_teacher ON lessons (teacher_id)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_pro_requests_student ON pro_requests (student_key)")
+    # Older builds bumped "streak" on every quiz, so it was really a quiz counter.
+    # Real day-streaks always carry a last_day, so reset only the legacy ones.
+    _exec("UPDATE users SET streak = 0 WHERE (last_day IS NULL OR last_day = '') AND streak > 0")
+
+
+def record_quiz_score(student_key: str, display_name: str, exam_level: str, subject: str,
+                      topic: str, score: int, total: int) -> Dict[str, Any]:
+    s_key = (student_key or "guest").strip()[:64]
+    d_name = ((display_name or "Student").strip()[:40]) or "Student"
+    today = _today()
+    yesterday = (date.fromisoformat(today) - timedelta(days=1)).isoformat()
+    prev = _exec("SELECT streak, last_day FROM users WHERE student_key = ?", (s_key,), "one")
+    streak = 1
+    if prev:
+        cur_streak = int(prev.get("streak") or 0)
+        last = prev.get("last_day") or ""
+        if last == today:
+            streak = max(cur_streak, 1)
+        elif last == yesterday:
+            streak = cur_streak + 1
+    row = _exec(
+        """INSERT INTO users (student_key, display_name, exam_level, total_correct, total_attempted, streak, last_day)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (student_key) DO UPDATE SET
+               display_name = EXCLUDED.display_name,
+               total_correct = users.total_correct + EXCLUDED.total_correct,
+               total_attempted = users.total_attempted + EXCLUDED.total_attempted,
+               streak = EXCLUDED.streak,
+               last_day = EXCLUDED.last_day
+           RETURNING student_key, display_name, total_correct, total_attempted, streak, is_pro, pro_until""",
+        (s_key, d_name, exam_level[:10], score, total, streak, today), "one",
+    )
+    _exec(
+        "INSERT INTO quiz_attempts (student_key, exam_level, subject, topic, score, total) VALUES (?, ?, ?, ?, ?, ?)",
+        (s_key, exam_level[:10], subject[:60], topic[:140], score, total),
+    )
+    row["is_pro"] = pro_active(row.get("is_pro"), row.get("pro_until"))
+    row.pop("pro_until", None)
+    return row
+
+
+def get_leaderboard(limit: int = 20) -> List[Dict[str, Any]]:
+    rows = _exec(
+        """SELECT display_name, exam_level, total_correct, total_attempted, streak, is_pro, pro_until
+           FROM users WHERE total_attempted > 0
+           ORDER BY total_correct DESC, total_attempted ASC LIMIT ?""",
+        (limit,), "all",
+    )
+    for r in rows:
+        r["is_pro"] = pro_active(r.pop("is_pro"), r.pop("pro_until"))
+    return rows
+
+
+def get_student_status(student_key: str) -> Dict[str, Any]:
+    s_key = (student_key or "").strip()[:64]
+    if not s_key:
+        return {"is_pro": False, "pro_until": "", "latest_request": None}
+    user = _exec("SELECT is_pro, pro_until FROM users WHERE student_key = ?", (s_key,), "one")
+    req = _exec("SELECT id, status, created_at FROM pro_requests WHERE student_key = ? ORDER BY id DESC LIMIT 1",
+                (s_key,), "one")
+    active = bool(user) and pro_active(user["is_pro"], user["pro_until"])
+    return {
+        "is_pro": active,
+        "pro_until": (user["pro_until"] or "") if active and user else "",
+        "latest_request": {"id": req["id"], "status": req["status"], "created_at": _ts(req["created_at"])} if req else None,
+    }
+
+
+def approve_pro_request(req_id: int, days: int = PRO_DAYS) -> Optional[Dict[str, Any]]:
+    """Approve a slip and grant/extend Pro. The user row is created when the
+    student never took a quiz (older builds silently skipped that case)."""
+    req = _exec("SELECT student_key, display_name FROM pro_requests WHERE id = ?", (req_id,), "one")
+    if not req:
+        return None
+    s_key = req["student_key"]
+    user = _exec("SELECT pro_until FROM users WHERE student_key = ?", (s_key,), "one")
+    base = date.fromisoformat(_today())
+    if user and user["pro_until"] and str(user["pro_until"]) > base.isoformat():
+        base = date.fromisoformat(str(user["pro_until"]))  # renewing early keeps the remaining days
+    until = (base + timedelta(days=days)).isoformat()
+    _exec(
+        """INSERT INTO users (student_key, display_name, is_pro, pro_until) VALUES (?, ?, ?, ?)
+           ON CONFLICT (student_key) DO UPDATE SET is_pro = EXCLUDED.is_pro, pro_until = EXCLUDED.pro_until""",
+        (s_key, (req["display_name"] or "Student")[:40], True, until),
+    )
+    _exec("UPDATE pro_requests SET status = 'approved' WHERE id = ?", (req_id,))
+    return {"student_key": s_key, "pro_until": until}
+
+
+# ---------------------------------------------------------------- teachers
+
+def _teacher_public(row: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        subjects = json.loads(row.get("subjects") or "[]")
+    except Exception:
+        subjects = []
+    return {
+        "id": row["id"], "name": row["name"], "email": row["email"],
+        "workspace_name": row.get("workspace_name") or "My Workspace",
+        "subjects": subjects if isinstance(subjects, list) else [],
+        "access_code": row.get("access_code") or "",
+    }
+
+
+def create_teacher(name: str, email: str, password_hash: str) -> Dict[str, Any]:
+    row = _exec(
+        "INSERT INTO teachers (name, email, password_hash, access_code) VALUES (?, ?, ?, ?) RETURNING *",
+        (name[:80], email.lower()[:180], password_hash, new_access_code()), "one",
+    )
+    return _teacher_public(row)
+
+
+def get_teacher(teacher_id: int) -> Optional[Dict[str, Any]]:
+    row = _exec("SELECT * FROM teachers WHERE id = ?", (teacher_id,), "one")
+    return _teacher_public(row) if row else None
+
+
+def get_teacher_by_code(code: str) -> Optional[Dict[str, Any]]:
+    code = (code or "").strip().upper()
+    if not code:
+        return None
+    row = _exec("SELECT * FROM teachers WHERE access_code = ?", (code,), "one")
+    return _teacher_public(row) if row else None
+
+
+def update_teacher(teacher_id: int, name: str, workspace_name: str, subjects: str) -> Optional[Dict[str, Any]]:
+    _exec("UPDATE teachers SET name = ?, workspace_name = ?, subjects = ? WHERE id = ?",
+          (name[:80], workspace_name[:100], subjects[:1000], teacher_id))
+    return get_teacher(teacher_id)
+
+
+def set_teacher_password(teacher_id: int, password_hash: str) -> None:
+    _exec("UPDATE teachers SET password_hash = ? WHERE id = ?", (password_hash, teacher_id))
+
+
+def regenerate_access_code(teacher_id: int) -> str:
+    code = new_access_code()
+    _exec("UPDATE teachers SET access_code = ? WHERE id = ?", (code, teacher_id))
+    # old code is dead, so students who used it lose access until they enter the new one
+    _exec("DELETE FROM student_unlocks WHERE teacher_id = ?", (teacher_id,))
+    return code
+
+
+def add_unlock(student_key: str, teacher_id: int) -> None:
+    _exec(
+        "INSERT INTO student_unlocks (student_key, teacher_id) VALUES (?, ?) ON CONFLICT (student_key, teacher_id) DO NOTHING",
+        ((student_key or "")[:64], teacher_id),
+    )
+
+
+def unlocked_teacher_ids(student_key: str) -> set:
+    s_key = (student_key or "").strip()[:64]
+    if not s_key:
+        return set()
+    return {int(r["teacher_id"]) for r in _exec(
+        "SELECT teacher_id FROM student_unlocks WHERE student_key = ?", (s_key,), "all")}
+
+
+def teacher_stats(teacher_id: int) -> Dict[str, int]:
+    r = _exec(
+        """SELECT COUNT(*) AS lessons,
+                  COALESCE(SUM(views), 0) AS views,
+                  COALESCE(SUM(CASE WHEN is_free THEN 0 ELSE 1 END), 0) AS paid
+           FROM lessons WHERE teacher_id = ?""" if is_postgres() else
+        """SELECT COUNT(*) AS lessons,
+                  COALESCE(SUM(views), 0) AS views,
+                  COALESCE(SUM(CASE WHEN is_free = 1 THEN 0 ELSE 1 END), 0) AS paid
+           FROM lessons WHERE teacher_id = ?""",
+        (teacher_id,), "one",
+    )
+    lessons, paid = int(r["lessons"]), int(r["paid"])
+    unlocked = _exec("SELECT COUNT(*) AS n FROM student_unlocks WHERE teacher_id = ?", (teacher_id,), "one")
+    return {"lessons": lessons, "paid": paid, "free": lessons - paid, "views": int(r["views"]),
+            "unlocked_students": int(unlocked["n"])}
+
+
+# ---------------------------------------------------------------- lessons
+
+_LESSON_SELECT = """SELECT l.id, l.teacher_id,
+        COALESCE(NULLIF(t.name, ''), l.teacher_name) AS teacher_name,
+        t.workspace_name AS workspace_name,
+        l.exam_level, l.subject, l.topic, l.title, l.description, l.source_type, l.video_url,
+        l.ai_summary, l.views, l.created_at, l.is_free, l.price_label
+    FROM lessons l LEFT JOIN teachers t ON t.id = l.teacher_id"""
+
+
+def _norm_lesson(r: Dict[str, Any]) -> Dict[str, Any]:
+    r["is_free"] = bool(r["is_free"])
+    r["created_at"] = _ts(r["created_at"])
+    r["price_label"] = r.get("price_label") or ""
+    return r
+
+
+def list_lessons(exam_level: str = "", subject: str = "", limit: int = 60) -> List[Dict[str, Any]]:
+    clauses, params = [], []
+    if exam_level.strip():
+        clauses.append("l.exam_level = ?")
+        params.append(exam_level.strip())
+    if subject.strip():
+        clauses.append("l.subject = ?")
+        params.append(subject.strip())
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    rows = _exec(f"{_LESSON_SELECT} {where} ORDER BY l.id DESC LIMIT ?", params + [limit], "all")
+    return [_norm_lesson(r) for r in rows]
+
+
+def list_teacher_lessons(teacher_id: int) -> List[Dict[str, Any]]:
+    rows = _exec(f"{_LESSON_SELECT} WHERE l.teacher_id = ? ORDER BY l.id DESC", (teacher_id,), "all")
+    return [_norm_lesson(r) for r in rows]
+
+
+_EDITABLE = {"title": 140, "description": 600, "topic": 120, "subject": 60, "exam_level": 10,
+             "video_url": 400, "price_label": 60}
+
+
+def update_lesson_fields(lesson_id: int, teacher_id: int, fields: Dict[str, Any]) -> bool:
+    sets, params = [], []
+    for key, limit in _EDITABLE.items():  # whitelist: column names never come from the client
+        if fields.get(key) is not None:
+            sets.append(f"{key} = ?")
+            params.append(str(fields[key])[:limit])
+    if fields.get("is_free") is not None:
+        sets.append("is_free = ?")
+        params.append(bool(fields["is_free"]) if is_postgres() else int(bool(fields["is_free"])))
+    if not sets:
+        return False
+    return _exec(f"UPDATE lessons SET {', '.join(sets)} WHERE id = ? AND teacher_id = ?",
+                 params + [lesson_id, teacher_id]) > 0
+
+
+def bulk_update_access(teacher_id: int, is_free: bool, ids: Optional[List[int]] = None,
+                       subject: str = "", exam_level: str = "") -> int:
+    clauses, params = ["teacher_id = ?"], [teacher_id]
+    if ids:
+        clauses.append(f"id IN ({', '.join('?' for _ in ids)})")
+        params.extend(ids)
+    if subject:
+        clauses.append("subject = ?")
+        params.append(subject)
+    if exam_level:
+        clauses.append("exam_level = ?")
+        params.append(exam_level)
+    val = bool(is_free) if is_postgres() else int(bool(is_free))
+    return _exec(f"UPDATE lessons SET is_free = ? WHERE {' AND '.join(clauses)}", [val] + params)

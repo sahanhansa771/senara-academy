@@ -1,34 +1,17 @@
-# SENARA Academy – Teacher Workspace update
+# SENARA Academy v4 — Teacher Workspace
 
-## What's included
-- Teacher account signup and login (email + password).
-- Passwords stored as salted PBKDF2-HMAC-SHA256 hashes; passwords are never stored in browser local storage.
-- Signed 30-day teacher sessions using bearer tokens.
-- Private teacher workspace with editable teacher name, workspace name and subject list.
-- Teacher-only lesson listing, lesson deletion and Free/Paid access controls.
-- Paid lessons are shown as locked to students; the API refuses video streaming for locked lessons and hides their source URL from the public lesson listing.
-- Responsive teacher dashboard and improved mobile form/focus styles.
-- Existing student study features and existing lessons are retained. Existing lessons default to Free during migration.
+## Teacher flow
+1. **Secret entry**: tap the SENARA logo 5 times (or open `…/#teacher`). A "ගුරු" tab appears; after sign-out it hides again.
+2. **Create account**: name, email, password (10+ chars) and the **teacher invite code** (`TEACHER_SECRET`). If `TEACHER_SECRET` is not set, sign-up is open.
+3. **Dashboard** — *My lessons*: switch each lesson **Free / 🔒 Paid**, select several and bulk-change, preview, edit, delete. *Upload*: choose Free or Paid per lesson. *Workspace*: teacher name, workspace name, subjects, password, **unlock code**.
 
-## Required production environment variables
-Set these in the API host (for example, Render):
+## How "Paid" works (no payment gateway)
+Paid lessons are hidden from students (no video link, no summary). The student pays the teacher directly, the teacher shares their **unlock code**, the student enters it in *Lessons → Unlock Code*. Regenerating the code locks everyone out again. Pro (Rs. 490) is separate and does not unlock teachers' paid lessons.
 
-- `TEACHER_TOKEN_SECRET`: a long random secret (at least 32 random bytes, preferably 64 hex characters). Keep it stable across deployments or teacher sessions will be invalidated after a restart/deploy.
-- `ADMIN_SECRET`: a separate long random secret for the existing admin/bot endpoints. The old hard-coded default has been removed; admin actions are disabled until this is configured.
-- `TEACHER_SECRET`: optional legacy teacher passcode for the old verification/delete endpoints. New teacher uploads and dashboard actions use teacher accounts instead.
-- Existing `DATABASE_URL`, `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_STORAGE_CHANNEL_ID` settings remain as before.
+## Environment variables (Render)
+`ADMIN_SECRET`, `TEACHER_TOKEN_SECRET`, `TEACHER_SECRET` (invite code), `PAY_INSTRUCTIONS`, `PRO_PRICE_LKR`, plus the existing `DATABASE_URL`, `GEMINI_API_KEY`, `TELEGRAM_*`. The old hard-coded default secrets are gone: without `ADMIN_SECRET` admin/bot endpoints are disabled.
 
-## Paid access note
-The Paid/Locked option currently implements access restriction inside SENARA Academy. It does **not** collect payments, verify bank transfers, or integrate a payment gateway yet. A teacher must arrange payment/access separately. Also, an external unlisted video URL can be shared by someone who already knows it; for stronger paid-content protection, store videos privately and deliver them only through authenticated streaming after payment verification.
-
-## Deployment
-1. Deploy the updated API and static frontend together.
-2. Configure the environment variables above.
-3. The database migration runs automatically on API startup. Existing lesson records are preserved and marked Free.
-4. Open the Teacher tab, create an account, sign in, personalize the workspace, and publish a test Free lesson before enabling Paid lessons.
-
-## Validation performed
-- Python syntax compilation for `app.py` and `db.py`.
-- Frontend JavaScript syntax check with Node.js.
-- Local SQLite migration and teacher signup/login smoke tests.
-- Lesson ownership, Free/Paid update and teacher-scoped deletion smoke tests.
+## Notes
+- Direct video upload is limited to **20 MB** (Telegram only lets the site stream back ≤ 20 MB). Use YouTube *Unlisted* links for long classes. A shared unlisted link can be passed on by a student who already unlocked it.
+- Migration runs automatically; existing data is kept. Old quiz "streaks" (which were quiz counters) are reset once.
+- `static/index.html` is the only frontend (the stale root `index.html` was removed).

@@ -28,12 +28,20 @@ TG_BOT_TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
 TG_ADMIN_ID = (os.getenv("ADMIN_CHAT_ID") or "").strip()
 TG_STORAGE_CHANNEL = (os.getenv("TELEGRAM_STORAGE_CHANNEL_ID") or TG_ADMIN_ID).strip()
 
-app = FastAPI(title="SENARA Academy API", version="3.5.0")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+STATIC_DIR = os.path.join(BASE_DIR, "static")
+# Optional invite code: when set, teacher sign-up needs it (share it only with teachers you trust).
+TEACHER_SIGNUP_CODE = TEACHER_SECRET
+PRO_PRICE = (os.getenv("PRO_PRICE_LKR") or "490").strip()
+PAY_INSTRUCTIONS = (os.getenv("PAY_INSTRUCTIONS") or "").strip()
+MAX_WEB_VIDEO_MB = 20  # Telegram Bot API can only stream files up to 20 MB back
+
+app = FastAPI(title="SENARA Academy API", version="4.0.0")
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,  # auth uses Authorization headers, not cookies
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -142,9 +150,28 @@ def _extract_json(raw: str) -> Dict[str, Any]:
     return json.loads(raw)
 
 
-def _check_teacher(secret: str) -> None:
-    if not secret.strip() or secret.strip() not in tuple(x for x in (TEACHER_SECRET, ADMIN_SECRET) if x):
-        raise HTTPException(status_code=403, detail="Invalid Teacher Passcode.")
+def _check_admin(secret: str) -> None:
+    if not ADMIN_SECRET or not secret or not hmac.compare_digest(secret.strip(), ADMIN_SECRET):
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+
+_HITS: Dict[str, List[float]] = {}
+
+
+def _throttle(request: Request, bucket: str, limit: int, window: int = 600) -> None:
+    """Tiny in-memory rate limit (per client IP) for sign-in, sign-up, unlock codes and slips."""
+    fwd = request.headers.get("x-forwarded-for", "")
+    ip = (fwd.split(",")[0].strip() if fwd else "") or (request.client.host if request.client else "?")
+    key, now = f"{bucket}:{ip}", time.time()
+    hits = [t for t in _HITS.get(key, []) if now - t < window]
+    if len(hits) >= limit:
+        _HITS[key] = hits
+        raise HTTPException(status_code=429, detail="Too many attempts. Please wait a few minutes and try again.")
+    hits.append(now)
+    _HITS[key] = hits
+    if len(_HITS) > 5000:  # keep memory bounded
+        for k in [k for k, v in _HITS.items() if not v or now - v[-1] > window]:
+            _HITS.pop(k, None)
 
 
 class QuizReq(BaseModel):
@@ -185,8 +212,10 @@ class TutorReq(BaseModel):
 def health():
     return {
         "ok": True,
-        "version": "3.9.2",
+        "version": "4.0.0",
         "postgres": db.is_postgres(),
+        "teacher_code_required": bool(TEACHER_SIGNUP_CODE),
+        "admin_configured": bool(ADMIN_SECRET),
         "gemini_configured": bool(GEMINI_API_KEY),
         "telegram_storage_ready": bool(TG_BOT_TOKEN and TG_STORAGE_CHANNEL),
     }
@@ -234,6 +263,8 @@ Return ONLY valid JSON:
 
 @app.post("/api/quiz/submit")
 def submit_quiz(req: SubmitReq):
+    if not (0 <= req.score <= req.total <= 20):
+        raise HTTPException(status_code=400, detail="Invalid score.")
     user = db.record_quiz_score(req.student_key, req.display_name, req.exam_level, req.subject, req.topic, req.score, req.total)
     return {"ok": True, "user": user}
 
@@ -367,6 +398,7 @@ class TeacherSignup(BaseModel):
     name: str
     email: str
     password: str
+    invite_code: str = ""
 
 
 class TeacherLogin(BaseModel):
@@ -386,7 +418,10 @@ class LessonAccessUpdate(BaseModel):
 
 
 @app.post("/api/teacher/signup")
-def teacher_signup(req: TeacherSignup):
+def teacher_signup(req: TeacherSignup, request: Request):
+    _throttle(request, "signup", 8)
+    if TEACHER_SIGNUP_CODE and not hmac.compare_digest(req.invite_code.strip(), TEACHER_SIGNUP_CODE):
+        raise HTTPException(status_code=403, detail="Teacher invite code is incorrect. Ask the SENARA admin for the code.")
     name, email, password = req.name.strip(), req.email.strip().lower(), req.password
     if len(name) < 2 or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
         raise HTTPException(status_code=400, detail="Enter a valid name and email address.")
@@ -400,17 +435,17 @@ def teacher_signup(req: TeacherSignup):
 
 
 @app.post("/api/teacher/login")
-def teacher_login(req: TeacherLogin):
-    teacher = db.get_teacher_by_email(req.email.strip().lower())
-    if not teacher or not _password_ok(req.password, teacher["password_hash"]):
+def teacher_login(req: TeacherLogin, request: Request):
+    _throttle(request, "login", 15)
+    row = db.get_teacher_by_email(req.email.strip().lower())
+    if not row or not _password_ok(req.password, row["password_hash"]):
         raise HTTPException(status_code=401, detail="Email or password is incorrect.")
-    safe = {k: teacher[k] for k in ("id", "name", "email", "workspace_name", "subjects")}
-    return {"ok": True, "teacher": safe, "token": _teacher_token(teacher["id"])}
+    return {"ok": True, "teacher": db.get_teacher(row["id"]), "token": _teacher_token(row["id"])}
 
 
 @app.get("/api/teacher/me")
 def teacher_me(teacher=Depends(_current_teacher)):
-    return {"ok": True, "teacher": teacher}
+    return {"ok": True, "teacher": teacher, "stats": db.teacher_stats(teacher["id"])}
 
 
 @app.put("/api/teacher/workspace")
@@ -431,6 +466,66 @@ def teacher_lesson_access(lesson_id: int, req: LessonAccessUpdate, teacher=Depen
     return {"ok": True}
 
 
+class LessonEdit(BaseModel):
+    title: Optional[str] = None
+    topic: Optional[str] = None
+    description: Optional[str] = None
+    subject: Optional[str] = None
+    exam_level: Optional[str] = None
+    video_url: Optional[str] = None
+    is_free: Optional[bool] = None
+    price_label: Optional[str] = None
+
+
+class BulkAccess(BaseModel):
+    is_free: bool
+    lesson_ids: List[int] = []
+    subject: str = ""
+    exam_level: str = ""
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str
+
+
+@app.put("/api/teacher/lessons/{lesson_id}")
+def teacher_edit_lesson(lesson_id: int, req: LessonEdit, teacher=Depends(_current_teacher)):
+    data = req.model_dump(exclude_none=True)
+    if "title" in data and len(data["title"].strip()) < 2:
+        raise HTTPException(status_code=400, detail="Lesson title is too short.")
+    if "video_url" in data and data["video_url"].strip() and not re.match(r"^https?://", data["video_url"].strip()):
+        raise HTTPException(status_code=400, detail="Video URL must start with http:// or https://")
+    if not db.update_lesson_fields(lesson_id, teacher["id"], data):
+        raise HTTPException(status_code=404, detail="Lesson not found in your workspace.")
+    return {"ok": True}
+
+
+@app.post("/api/teacher/lessons/bulk-access")
+def teacher_bulk_access(req: BulkAccess, teacher=Depends(_current_teacher)):
+    if not (req.lesson_ids or req.subject or req.exam_level):
+        raise HTTPException(status_code=400, detail="Choose lessons, or a subject, to update.")
+    n = db.bulk_update_access(teacher["id"], req.is_free, req.lesson_ids[:200], req.subject.strip(), req.exam_level.strip())
+    return {"ok": True, "updated": n}
+
+
+@app.post("/api/teacher/password")
+def teacher_change_password(req: PasswordChange, request: Request, teacher=Depends(_current_teacher)):
+    _throttle(request, "pwchange", 10)
+    row = db.get_teacher_by_email(teacher["email"])
+    if not row or not _password_ok(req.current_password, row["password_hash"]):
+        raise HTTPException(status_code=401, detail="Current password is incorrect.")
+    if len(req.new_password) < 10:
+        raise HTTPException(status_code=400, detail="Password must contain at least 10 characters.")
+    db.set_teacher_password(teacher["id"], _password_hash(req.new_password))
+    return {"ok": True}
+
+
+@app.post("/api/teacher/unlock-code/regenerate")
+def teacher_regen_code(teacher=Depends(_current_teacher)):
+    return {"ok": True, "access_code": db.regenerate_access_code(teacher["id"])}
+
+
 @app.delete("/api/teacher/account/lessons/{lesson_id}")
 def teacher_delete_lesson(lesson_id: int, teacher=Depends(_current_teacher)):
     if not db.delete_teacher_lesson(lesson_id, teacher["id"]):
@@ -438,23 +533,99 @@ def teacher_delete_lesson(lesson_id: int, teacher=Depends(_current_teacher)):
     return {"ok": True}
 
 
-@app.post("/api/teacher/verify")
-def verify_teacher(x_teacher_secret: str = Header("")):
-    _check_teacher(x_teacher_secret)
-    return {"ok": True, "telegram_storage_ready": bool(TG_BOT_TOKEN and TG_STORAGE_CHANNEL)}
+def _optional_teacher(authorization: str) -> Optional[Dict[str, Any]]:
+    if not authorization:
+        return None
+    try:
+        return _current_teacher(authorization)
+    except HTTPException:
+        return None
+
+
+def _lesson_locked(lesson: Dict[str, Any], unlocked: set, teacher: Optional[Dict[str, Any]] = None) -> bool:
+    if lesson.get("is_free", True):
+        return False
+    if teacher and lesson.get("teacher_id") == teacher["id"]:
+        return False  # teachers can always preview their own paid lessons
+    return lesson.get("teacher_id") not in unlocked
 
 
 @app.get("/api/lessons")
-def get_lessons(exam_level: str = "", subject: str = ""):
-    rows = db.list_lessons(exam_level=exam_level, subject=subject, limit=60)
-    for row in rows:
-        if not row.get("is_free", True): row["video_url"] = ""
-    return {"ok": True, "lessons": rows}
+def get_lessons(exam_level: str = "", subject: str = "", student_key: str = "", authorization: str = Header("")):
+    rows = db.list_lessons(exam_level=exam_level, subject=subject, limit=80)
+    unlocked = db.unlocked_teacher_ids(student_key)
+    teacher = _optional_teacher(authorization)
+    out = []
+    for r in rows:
+        locked = _lesson_locked(r, unlocked, teacher)
+        out.append({
+            "id": r["id"], "teacher_id": r["teacher_id"], "teacher_name": r["teacher_name"],
+            "workspace_name": r["workspace_name"] or "", "exam_level": r["exam_level"],
+            "subject": r["subject"], "topic": r["topic"], "title": r["title"],
+            "description": r["description"], "views": r["views"], "created_at": r["created_at"],
+            "is_free": r["is_free"], "price_label": r["price_label"], "locked": locked,
+            "ai_summary": "" if locked else r["ai_summary"],
+        })  # video_url / file ids are never in the listing; playback goes through /play
+    return {"ok": True, "lessons": out}
+
+
+def _play_ticket(lesson_id: int, hours: int = 6) -> str:
+    payload = f"{lesson_id}:{int(time.time()) + hours * 3600}"
+    return payload + ":" + hmac.new(TEACHER_TOKEN_SECRET, b"play:" + payload.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def _ticket_ok(ticket: str, lesson_id: int) -> bool:
+    try:
+        lid, exp, sig = ticket.split(":", 2)
+        good = hmac.new(TEACHER_TOKEN_SECRET, b"play:" + f"{lid}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+        return int(lid) == lesson_id and int(exp) > time.time() and hmac.compare_digest(sig, good)
+    except Exception:
+        return False
+
+
+@app.get("/api/lessons/{lesson_id}/play")
+def play_lesson(lesson_id: int, student_key: str = "", authorization: str = Header("")):
+    """One call per 'Watch' click: checks access, counts the view, and tells the page how to play it."""
+    lesson = db.get_lesson(lesson_id)
+    if not lesson:
+        raise HTTPException(status_code=404, detail="Lesson not found")
+    if _lesson_locked({**lesson, "is_free": bool(lesson.get("is_free", True))},
+                      db.unlocked_teacher_ids(student_key), _optional_teacher(authorization)):
+        raise HTTPException(status_code=403, detail="This lesson is locked. Enter your teacher's unlock code to watch it.")
+    db.increment_lesson_view(lesson_id)
+    if lesson.get("source_type") == "url" and lesson.get("video_url"):
+        return {"ok": True, "kind": "url", "url": lesson["video_url"]}
+    return {"ok": True, "kind": "stream", "url": f"/api/lessons/{lesson_id}/stream?t={_play_ticket(lesson_id)}"}
+
+
+class UnlockReq(BaseModel):
+    student_key: str
+    code: str
+
+
+@app.post("/api/lessons/unlock")
+def unlock_teacher(req: UnlockReq, request: Request):
+    _throttle(request, "unlock", 10)
+    teacher = db.get_teacher_by_code(req.code)
+    if not teacher or not req.student_key.strip():
+        raise HTTPException(status_code=404, detail="That unlock code is not valid. Check it with your teacher.")
+    db.add_unlock(req.student_key, teacher["id"])
+    return {"ok": True, "teacher_name": teacher["name"], "workspace_name": teacher["workspace_name"]}
+
+
+@app.get("/api/student/status")
+def student_status(student_key: str = ""):
+    return {"ok": True, **db.get_student_status(student_key)}
+
+
+@app.get("/api/pro/info")
+def pro_info():
+    return {"ok": True, "price": PRO_PRICE, "instructions": PAY_INSTRUCTIONS}
 
 
 @app.post("/api/teacher/lessons/upload")
 async def upload_lesson(
-    teacher_name: str = Form(...),
+    teacher_name: str = Form(""),
     exam_level: str = Form("AL"),
     subject: str = Form("Physics"),
     topic: str = Form(""),
@@ -470,6 +641,11 @@ async def upload_lesson(
 ):
     teacher = _current_teacher(authorization)
     teacher_name = teacher["name"]
+    title = title.strip()
+    if len(title) < 2:
+        raise HTTPException(status_code=400, detail="Please enter a lesson title.")
+    if video_url.strip() and not re.match(r"^https?://", video_url.strip()):
+        raise HTTPException(status_code=400, detail="Video URL must start with http:// or https://")
 
     saved_file_id = tg_file_id.strip()
     saved_msg_id = ""
@@ -483,10 +659,11 @@ async def upload_lesson(
                 detail="TELEGRAM_BOT_TOKEN or TELEGRAM_STORAGE_CHANNEL_ID is not configured on Render.",
             )
         raw = await video.read()
-        if len(raw) > 48 * 1024 * 1024:
+        if len(raw) > MAX_WEB_VIDEO_MB * 1024 * 1024:
             raise HTTPException(
                 status_code=413,
-                detail="Web upload limit is 48 MB. For larger recordings (up to 2 GB), upload directly to your Telegram Private Channel and paste the File ID or link.",
+                detail=f"Direct upload is limited to {MAX_WEB_VIDEO_MB} MB (the most Telegram lets the site stream back). "
+                       "For longer classes, upload to YouTube as Unlisted and paste the link.",
             )
         caption = f"🎬 {title}\n👨‍🏫 {teacher_name} | {exam_level} {subject}\n📚 {topic}"[:1000]
         async with httpx.AsyncClient(timeout=120.0) as client:
@@ -542,13 +719,12 @@ Keep it concise (3 short bullets with key exam points/formulas).""",
 
 
 @app.get("/api/lessons/{lesson_id}/stream")
-async def stream_lesson(lesson_id: int, request: Request):
+async def stream_lesson(lesson_id: int, request: Request, t: str = ""):
     lesson = db.get_lesson(lesson_id)
     if not lesson:
         raise HTTPException(status_code=404, detail="Lesson not found")
-    if not lesson.get("is_free", True):
-        raise HTTPException(status_code=402, detail="This lesson is locked. Contact the teacher for paid access.")
-    db.increment_lesson_view(lesson_id)
+    if not lesson.get("is_free", True) and not _ticket_ok(t, lesson_id):
+        raise HTTPException(status_code=402, detail="This lesson is locked. Enter your teacher's unlock code to watch it.")
 
     if lesson.get("source_type") == "url" and lesson.get("video_url"):
         return RedirectResponse(lesson["video_url"])
@@ -598,8 +774,8 @@ async def stream_lesson(lesson_id: int, request: Request):
 
 
 @app.delete("/api/teacher/lessons/{lesson_id}")
-def remove_lesson(lesson_id: int, x_teacher_secret: str = Header("")):
-    _check_teacher(x_teacher_secret)
+def remove_lesson(lesson_id: int, x_teacher_secret: str = Header(""), x_admin_secret: str = Header("")):
+    _check_admin(x_admin_secret or x_teacher_secret)
     if not db.delete_lesson(lesson_id):
         raise HTTPException(status_code=404, detail="Lesson not found")
     return {"ok": True}
@@ -700,7 +876,7 @@ def bank_live(exam_level: str = "", subject: str = "", limit: int = 200):
 def export_offline_bank(secret: str = "", x_admin_secret: str = Header("")):
     if not ADMIN_SECRET or (x_admin_secret or secret).strip() != ADMIN_SECRET:
         raise HTTPException(status_code=403, detail="Forbidden")
-    base_path = os.path.join("static", "bank.json")
+    base_path = os.path.join(STATIC_DIR, "bank.json")
     with open(base_path, "r", encoding="utf-8") as f:
         bank_data = json.load(f)
     rows = db.list_harvested_mcqs(limit=5000)
@@ -740,26 +916,31 @@ def export_offline_bank(secret: str = "", x_admin_secret: str = Header("")):
 
 @app.post("/api/pro/submit-slip")
 async def submit_pro_slip(
+    request: Request,
     student_key: str = Form(...),
     display_name: str = Form(...),
     phone: str = Form(""),
     note: str = Form(""),
     slip: UploadFile = File(...),
 ):
+    _throttle(request, "slip", 6)
     raw = await slip.read()
     if len(raw) > 4 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Slip image too large (max 4 MB).")
+    if not (raw[:3] == b"\xff\xd8\xff" or raw[:8] == b"\x89PNG\r\n\x1a\n" or raw[:4] == b"RIFF"):
+        raise HTTPException(status_code=400, detail="Please upload the slip as a JPG, PNG or WebP photo.")
     b64 = base64.b64encode(raw).decode("ascii")
     req_id = db.create_pro_request(student_key, display_name, phone, note, b64)
     if TG_BOT_TOKEN and TG_ADMIN_ID:
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 await client.post(
-                    f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage",
-                    json={
+                    f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendPhoto",
+                    data={
                         "chat_id": TG_ADMIN_ID,
-                        "text": f"💳 New SENARA Academy Pro Slip #{req_id}\nName: {display_name}\nPhone: {phone}\nKey: {student_key}\nNote: {note}",
+                        "caption": f"💳 Pro Slip #{req_id}\nName: {display_name}\nPhone: {phone}\nKey: {student_key}\nNote: {note}\n\nApprove: POST /api/admin/approve-pro/{req_id}"[:1000],
                     },
+                    files={"photo": ("slip.jpg", raw, "image/jpeg")},
                 )
         except Exception:
             pass
@@ -770,11 +951,11 @@ async def submit_pro_slip(
 def approve_pro(req_id: int, x_admin_secret: str = Header("")):
     if not ADMIN_SECRET or not x_admin_secret or not hmac.compare_digest(x_admin_secret, ADMIN_SECRET):
         raise HTTPException(status_code=403, detail="Forbidden")
-    s_key = db.approve_pro_request(req_id)
-    if not s_key:
+    result = db.approve_pro_request(req_id)
+    if not result:
         raise HTTPException(status_code=404, detail="Request not found")
-    return {"ok": True, "approved_student_key": s_key}
+    return {"ok": True, "approved_student_key": result["student_key"], "pro_until": result["pro_until"]}
 
 
-if os.path.isdir("static"):
-    app.mount("/", StaticFiles(directory="static", html=True), name="static")
+if os.path.isdir(STATIC_DIR):
+    app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")

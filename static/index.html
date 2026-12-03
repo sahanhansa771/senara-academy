@@ -94,14 +94,6 @@
   th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; font-size: 14px; }
   th { color: var(--accent); }
 
-  @media (max-width: 820px) {
-    body { flex-direction: column; }
-    aside { width: 100%; height: auto; position: static; flex-direction: row; flex-wrap: wrap; padding: 12px; border-right: 0; border-bottom: 1px solid var(--line); }
-    .brand { padding: 4px 8px; }
-    .nav-btn { width: auto; padding: 8px 11px; font-size: 13px; }
-    .side-bottom { flex-direction: row; width: 100%; margin-top: 6px; padding-top: 8px; }
-    .hero-grid { grid-template-columns: 1fr; }
-  }
   .lesson-card { background: var(--surface2); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-top: 14px; }
   .lesson-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); margin: 6px 0 10px; }
   .badge { background: rgba(229, 122, 46, 0.16); color: var(--accent); padding: 3px 9px; border-radius: 999px; font-weight: 700; font-size: 11.5px; }
@@ -110,48 +102,134 @@
   button, input, select, textarea { min-height: 42px; }
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   @media (max-width: 560px) { main { padding: 18px 12px 60px; } .panel { padding: 16px; } .nav-btn { font-size: 12px; } .topbar { align-items: flex-start; } .xp-val { font-size: 23px; } .paper-card { padding: 18px; } .paper-title { font-size: 23px; } }
+  /* ---- v4: shared UI ---- */
+  :root { --warn: #f5c542; }
+  .muted { color: var(--muted); } .small { font-size: 12.5px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .mobile-only { display: none; }
+  [hidden] { display: none !important; }
+  .secret-logo { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .greet-name[role=button] { cursor: pointer; }
+  .greet-name[role=button]:hover { text-decoration: underline dotted; text-underline-offset: 6px; }
+  .nav-btn .ico { width: 22px; text-align: center; flex-shrink: 0; }
+  .days-ring { cursor: pointer; background: none; font-family: inherit; }
+  .field { margin-top: 12px; } .hint { font-size: 12px; color: var(--muted); margin-top: 5px; line-height: 1.5; }
+  .form-msg { margin-top: 12px; font-size: 13.5px; line-height: 1.6; min-height: 0; }
+  .form-msg.err { color: #ff8f8f; } .form-msg.ok { color: var(--green); }
+  .seg { display: inline-flex; background: var(--surface2); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+  .seg button { border: 0; background: transparent; color: var(--muted); border-radius: 999px; padding: 7px 14px; font: 600 13px inherit; font-family: inherit; cursor: pointer; min-height: 36px; }
+  .seg button.active { background: var(--accent); color: #16110c; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; background: var(--surface2); border: 1px solid var(--line); border-radius: 999px; padding: 7px 13px; font-size: 13.5px; cursor: pointer; min-height: 38px; }
+  .chip input { width: auto; min-height: 0; margin: 0; accent-color: var(--accent); }
+  .chip:has(input:checked) { border-color: var(--accent); background: rgba(229,122,46,.14); }
+  .badge.free { background: rgba(34,197,94,.16); color: var(--green); }
+  .badge.paid { background: rgba(245,197,66,.16); color: var(--warn); }
+  .lock-box { background: rgba(245,197,66,.08); border: 1px solid rgba(245,197,66,.35); border-radius: 12px; padding: 14px 16px; margin-top: 10px; font-size: 13.5px; line-height: 1.65; }
+  .unlock-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--surface2); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 14px; }
+  .unlock-bar input { max-width: 230px; text-transform: uppercase; letter-spacing: .08em; }
+  .tabs { display: flex; gap: 6px; margin: 16px 0 12px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .tabs button { background: transparent; border: 0; border-bottom: 3px solid transparent; color: var(--muted); padding: 10px 14px; font: 700 14px inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
+  .tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 14px; }
+  .stat { background: var(--surface2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .stat b { display: block; font-family: 'Fraunces', serif; font-size: 24px; line-height: 1.1; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .trow { display: grid; grid-template-columns: auto 1fr auto; gap: 10px 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .trow .tinfo { min-width: 0; } .trow .tinfo strong { overflow-wrap: anywhere; }
+  .trow .tactions { grid-column: 2 / 4; display: flex; gap: 8px; flex-wrap: wrap; }
+  .trow .tplayer { grid-column: 1 / 4; }
+  .sw { display: inline-flex; background: var(--surface2); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .sw button { border: 0; background: transparent; color: var(--muted); padding: 8px 12px; font: 700 12.5px inherit; font-family: inherit; cursor: pointer; min-height: 38px; }
+  .sw button.on-free { background: rgba(34,197,94,.22); color: var(--green); }
+  .sw button.on-paid { background: rgba(245,197,66,.22); color: var(--warn); }
+  .btn-sm { padding: 7px 12px; font-size: 12.5px; min-height: 38px; }
+  .btn-danger { color: #ff8f8f; }
+  .btn-accent:disabled, .btn-ghost:disabled { opacity: .55; cursor: wait; }
+  .access-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+  .access-cards label { margin: 0; display: block; cursor: pointer; }
+  .access-cards input { position: absolute; opacity: 0; width: 1px; min-height: 0; }
+  .access-cards .ac { display: block; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--surface2); color: var(--text); font-size: 13.5px; line-height: 1.5; }
+  .access-cards input:checked + .ac { border-color: var(--accent); background: rgba(229,122,46,.12); }
+  .access-cards input:focus-visible + .ac { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .access-cards .ac b { display: block; font-size: 14.5px; margin-bottom: 2px; }
+  .code-box { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--surface2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+  .code-box code { font: 700 26px 'Fraunces', serif; letter-spacing: .16em; color: var(--accent); }
+  .skeleton { height: 64px; border-radius: 12px; margin-top: 10px; background: linear-gradient(90deg, var(--surface2), #22302a, var(--surface2)); background-size: 200% 100%; animation: sk 1.4s linear infinite; }
+  @keyframes sk { to { background-position: -200% 0; } }
+  .empty { text-align: center; padding: 28px 12px; color: var(--muted); font-size: 14px; line-height: 1.7; }
+  .empty b { display: block; color: var(--text); font-size: 15.5px; margin-bottom: 4px; }
+  .quiz-progress { height: 5px; background: rgba(255,255,255,.08); border-radius: 99px; overflow: hidden; margin-bottom: 12px; }
+  .quiz-progress i { display: block; height: 100%; background: var(--accent); transition: width .25s; }
+  #toasts { position: fixed; z-index: 100; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); pointer-events: none; }
+  .toast { background: #1d2a24; border: 1px solid var(--line); border-left: 4px solid var(--accent); color: var(--text); padding: 11px 14px; border-radius: 10px; font-size: 13.5px; line-height: 1.5; box-shadow: 0 8px 24px rgba(0,0,0,.4); pointer-events: auto; animation: tin .18s ease-out; }
+  .toast.ok { border-left-color: var(--green); } .toast.err { border-left-color: var(--red); }
+  @keyframes tin { from { transform: translateY(8px); opacity: 0; } }
+  dialog.modal { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 18px; padding: 22px; width: min(540px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
+  dialog.modal::backdrop { background: rgba(0,0,0,.6); }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  @media (max-width: 820px) {
+    body { flex-direction: column; padding-bottom: 76px; }
+    aside { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; top: auto; width: 100%; height: auto; flex-direction: row; flex-wrap: nowrap; gap: 2px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--line); overflow-x: auto; scroll-snap-type: x proximity; }
+    aside .brand, aside .side-bottom { display: none; }
+    .nav-btn { flex-direction: column; justify-content: center; gap: 2px; width: auto; min-width: 64px; min-height: 54px; padding: 6px 8px; font-size: 11px; text-align: center; scroll-snap-align: start; white-space: nowrap; }
+    .nav-btn .ico { font-size: 19px; }
+    .hero-grid { grid-template-columns: 1fr; }
+    .mobile-only { display: flex; }
+    #toasts { bottom: 84px; right: 12px; }
+  }
+  @media (max-width: 560px) { .trow { grid-template-columns: auto 1fr; } .trow .sw { grid-column: 2; } .trow .tactions { grid-column: 1 / 3; } .unlock-bar input { max-width: none; flex: 1 1 100%; } }
+  .brand-mark.mobile-only { align-items: center; justify-content: center; }
 </style>
 </head>
 <body>
-<aside>
-  <div class="brand">
+<aside aria-label="Main navigation">
+  <div class="brand secret-logo" id="logoSide">
     <div class="brand-mark">S</div>
     <div><div class="brand-name">SENARA</div><div class="brand-sub">Academy</div></div>
   </div>
-  <button class="nav-btn active" onclick="go('home', this)">☀️ <span data-i18n="nav_home">අද</span></button>
-  <button class="nav-btn" onclick="go('quiz', this)">⚡ <span data-i18n="nav_quiz">ප්‍රශ්න</span></button>
-  <button class="nav-btn" onclick="go('cards', this)">🃏 <span data-i18n="nav_cards">කාඩ්</span></button>
-  <button class="nav-btn" onclick="go('desk', this)">📖 <span data-i18n="nav_desk">මේසය</span></button>
-  <button class="nav-btn" onclick="go('plan', this)">📅 <span data-i18n="nav_plan">සැලැස්ම</span></button>
-  <button class="nav-btn" onclick="go('grader', this)">📸 <span data-i18n="nav_grader">ලකුණු</span></button>
-  <button class="nav-btn" onclick="go('top', this)">📊 <span data-i18n="nav_top">ප්‍රගතිය</span></button>
-  <button class="nav-btn" onclick="go('pro', this)">⭐ <span>Pro</span></button>
-  <button class="nav-btn" onclick="go('lessons', this)">🎬 <span data-i18n="nav_lessons">පාඩම්</span></button>
-  <button class="nav-btn" onclick="go('teacher', this)">👨‍🏫 <span data-i18n="nav_teacher">ගුරු</span></button>
+  <button class="nav-btn active" data-view="home" onclick="go('home')"><span class="ico">☀️</span><span data-i18n="nav_home">අද</span></button>
+  <button class="nav-btn" data-view="quiz" onclick="go('quiz')"><span class="ico">⚡</span><span data-i18n="nav_quiz">ප්‍රශ්න</span></button>
+  <button class="nav-btn" data-view="cards" onclick="go('cards')"><span class="ico">🃏</span><span data-i18n="nav_cards">කාඩ්</span></button>
+  <button class="nav-btn" data-view="lessons" onclick="go('lessons')"><span class="ico">🎬</span><span data-i18n="nav_lessons">පාඩම්</span></button>
+  <button class="nav-btn" data-view="desk" onclick="go('desk')"><span class="ico">📖</span><span data-i18n="nav_desk">මේසය</span></button>
+  <button class="nav-btn" data-view="plan" onclick="go('plan')"><span class="ico">📅</span><span data-i18n="nav_plan">සැලැස්ම</span></button>
+  <button class="nav-btn" data-view="grader" onclick="go('grader')"><span class="ico">📸</span><span data-i18n="nav_grader">ලකුණු</span></button>
+  <button class="nav-btn" data-view="top" onclick="go('top')"><span class="ico">📊</span><span data-i18n="nav_top">ප්‍රගතිය</span></button>
+  <button class="nav-btn" data-view="pro" onclick="go('pro')"><span class="ico">⭐</span><span>Pro</span></button>
+  <button class="nav-btn" data-view="teacher" id="navTeacher" onclick="go('teacher')" hidden><span class="ico">👨‍🏫</span><span data-i18n="nav_teacher">ගුරු</span></button>
 
   <div class="side-bottom">
     <div class="lang-toggle">
-      <button class="lang-pill active" id="btnSi" onclick="setLang('si')">සිං</button>
-      <button class="lang-pill" id="btnEn" onclick="setLang('en')">EN</button>
+      <button class="lang-pill active" data-lang="si" onclick="setLang('si')">සිං</button>
+      <button class="lang-pill" data-lang="en" onclick="setLang('en')">EN</button>
     </div>
-    <a class="ext-link" href="https://senara-cloud-app.pages.dev/" target="_blank">🤖 3D AI Avatar</a>
-    <a class="ext-link" href="https://t.me/SenaraALOLStudyBot" target="_blank">📱 Telegram Bot</a>
+    <a class="ext-link" href="https://senara-cloud-app.pages.dev/" target="_blank" rel="noopener">🤖 3D AI Avatar</a>
+    <a class="ext-link" href="https://t.me/SenaraALOLStudyBot" target="_blank" rel="noopener">📱 Telegram Bot</a>
   </div>
 </aside>
 
 <main>
   <div class="topbar">
-    <div>
-      <div class="greet-small" id="greetSmall">සුභ දවසක්</div>
-      <div class="greet-name" id="greetName">Student</div>
-      <div id="syncBadge" style="font-size:12px; color:var(--accent); margin-top:3px;"></div>
+    <div style="display:flex; gap:12px; align-items:center;">
+      <div class="brand-mark secret-logo mobile-only" id="logoMobile" aria-hidden="true">S</div>
+      <div>
+        <div class="greet-small" id="greetSmall">සුභ දවසක්</div>
+        <div class="greet-name" id="greetName" role="button" tabindex="0" title="නම / විභාගය වෙනස් කරන්න" onclick="openWelcome()" onkeydown="if(event.key==='Enter')openWelcome()">Student</div>
+        <div id="syncBadge" style="font-size:12px; color:var(--accent); margin-top:3px;"></div>
+      </div>
     </div>
-    <div style="display:flex; gap:14px; align-items:center;">
-      <select id="lvlSel" onchange="onLevelChange()" style="width:auto; padding:7px 12px;">
+    <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+      <div class="lang-toggle mobile-only" style="padding:2px;">
+        <button class="lang-pill active" data-lang="si" onclick="setLang('si')">සිං</button>
+        <button class="lang-pill" data-lang="en" onclick="setLang('en')">EN</button>
+      </div>
+      <select id="lvlSel" onchange="onLevelChange()" style="width:auto; padding:7px 12px;" aria-label="Exam level">
         <option value="AL">A/L (උසස් පෙළ)</option>
         <option value="OL">O/L (සාමාන්‍ය පෙළ)</option>
       </select>
-      <div class="xp-box"><div class="xp-val" id="xpVal">0</div><div class="xp-lbl">XP</div></div>
+      <div class="xp-box"><div class="xp-val" id="xpVal">0</div><div class="xp-lbl">XP <span id="proBadge" hidden>• ⭐ Pro</span></div></div>
     </div>
   </div>
 
@@ -168,7 +246,7 @@
             <span style="font-size:12.5px; color:var(--paper-mute);">මිනිත්තු 5ක් පමණ</span>
           </div>
         </div>
-        <div class="days-ring"><div class="days-num" id="daysRing">250</div><div class="days-lbl">දින</div></div>
+        <div class="days-ring" onclick="go('plan')" title="විභාග දිනය තෝරන්න"><div class="days-num" id="daysRing">250</div><div class="days-lbl">දින</div></div>
       </div>
 
       <div class="pomo-card">
@@ -291,7 +369,7 @@
   <section id="view-plan" class="view">
     <div class="panel">
       <div class="grid2">
-        <div><label>විභාග දිනය</label><input id="pDate" type="date" value="2026-08-10" onchange="updateCountdown()"></div>
+        <div><label>විභාග දිනය</label><input id="pDate" type="date" onchange="updateCountdown()"></div>
         <div><label>විෂයන්</label><input id="pSubs" value="Biology, Physics, Chemistry"></div>
         <div><label>අමාරු පාඩම්</label><input id="pWeak" placeholder="Organic Chemistry, Electronics..."></div>
       </div>
@@ -329,105 +407,193 @@
   <!-- PRO VIEW -->
   <section id="view-pro" class="view">
     <div class="panel">
-      <h3 style="margin:0 0 8px;">⭐ SENARA Academy Pro (Rs. 490 / මාසයකට)</h3>
-      <p style="color:var(--muted); font-size:14px;">Unlimited AI Photo Marking, Past-Paper Packs සහ 3D AI Avatar සඳහා Bank Slip / eZ Cash Receipt එක upload කරන්න.</p>
-      <div class="grid2">
-        <div><label>ඔබේ නම</label><input id="proName" placeholder="Sahan Hansa"></div>
-        <div><label>WhatsApp / Phone</label><input id="proPhone" placeholder="07X XXX XXXX"></div>
+      <h3 style="margin:0 0 8px;">⭐ SENARA Academy Pro (Rs. <span id="proPrice">490</span> / මාසයකට)</h3>
+      <div id="proStatus"></div>
+      <p style="color:var(--muted); font-size:14px; line-height:1.7;">Unlimited AI Photo Marking, Past-Paper Packs සහ 3D AI Avatar සඳහා. පියවර 3යි: <strong>1)</strong> පහත ගිණුමට මුදල් ගෙවන්න <strong>2)</strong> Slip එකේ photo එක upload කරන්න <strong>3)</strong> Admin පරීක්ෂා කළ පසු දින 30ක් Pro unlock වේ.</p>
+      <div id="payInfo" class="pre-box" style="margin-top:0;" hidden></div>
+      <div class="grid2" style="margin-top:14px;">
+        <div><label for="proName">ඔබේ නම</label><input id="proName" placeholder="ඔබේ නම" autocomplete="name"></div>
+        <div><label for="proPhone">WhatsApp / Phone</label><input id="proPhone" placeholder="07X XXX XXXX" inputmode="tel" autocomplete="tel"></div>
       </div>
-      <div style="margin-top:12px;"><label>Bank Slip Photo</label><input id="proFile" type="file" accept="image/*"></div>
-      <div style="margin-top:12px;"><label>සටහන (Optional)</label><input id="proNote" placeholder="Bank / Reference"></div>
-      <button class="btn-accent" style="margin-top:14px;" onclick="submitPro()">💳 Slip Upload කරන්න</button>
-      <div id="proOut" class="pre-box" style="display:none;"></div>
+      <div style="margin-top:12px;"><label for="proFile">Bank Slip Photo (JPG / PNG)</label><input id="proFile" type="file" accept="image/*"></div>
+      <div style="margin-top:12px;"><label for="proNote">සටහන (Optional)</label><input id="proNote" placeholder="Bank / Reference"></div>
+      <button class="btn-accent" id="proBtn" style="margin-top:14px;" onclick="submitPro()">💳 Slip Upload කරන්න</button>
+      <div id="proOut" class="form-msg" role="status"></div>
     </div>
   </section>
 
   <!-- RECORDED LESSONS VIEW (STUDENTS) -->
   <section id="view-lessons" class="view">
     <div class="panel">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div class="row-between">
         <div>
           <h3 style="margin:0;">🎬 ගුරු පටිගත කළ පාඩම් (Recorded Lessons)</h3>
-          <div style="font-size:13px; color:var(--muted);">Telegram Private Cloud හරහා සුරක්ෂිතව stream වේ</div>
+          <div class="muted small">Free පාඩම් සෑම කෙනෙකුටම. 🔒 Paid පාඩම් ගුරුතුමා දෙන Unlock Code එකෙන් විවෘත වේ.</div>
         </div>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <select id="lesSubFilter" onchange="loadLessons()" style="width:auto; padding:8px 12px;">
-            <option value="">සියලුම විෂයන්</option>
-            <option value="Biology">Biology</option>
-            <option value="Physics">Physics</option>
-            <option value="Chemistry">Chemistry</option>
-            <option value="Combined Maths">Combined Maths</option>
-            <option value="Science">Science (O/L)</option>
-            <option value="Mathematics">Mathematics (O/L)</option>
-          </select>
-          <button class="btn-ghost" onclick="loadLessons()">🔄 Refresh</button>
-        </div>
+        <button class="btn-ghost btn-sm" onclick="loadLessons()">🔄 Refresh</button>
       </div>
+
+      <div class="unlock-bar">
+        <label for="unlockCode" style="margin:0; font-size:13px; color:var(--text);">🔑 Unlock Code</label>
+        <input id="unlockCode" placeholder="e.g. 7F3A9C" maxlength="12" autocomplete="off" onkeydown="if(event.key==='Enter')unlockWithCode()">
+        <button class="btn-accent btn-sm" onclick="unlockWithCode()">Unlock</button>
+        <span id="unlockOut" class="small" role="status"></span>
+      </div>
+
       <div id="lessonSubjectGrid" class="sub-grid" style="margin-top:14px;"></div>
-      <div id="lessonsList" style="margin-top:16px;"></div>
+
+      <div class="row" style="margin-top:14px;">
+        <div class="seg" id="lesAccessSeg" role="group" aria-label="Filter by access">
+          <button class="active" data-acc="all" onclick="setLessonAccess('all')">සියල්ල</button>
+          <button data-acc="free" onclick="setLessonAccess('free')">🟢 Free</button>
+          <button data-acc="paid" onclick="setLessonAccess('paid')">🔒 Paid</button>
+        </div>
+        <select id="lesSubFilter" onchange="ACTIVE_LESSON_SUB=this.value; loadLessons()" style="width:auto;" aria-label="Subject"></select>
+        <select id="lesTeacher" onchange="renderLessons()" style="width:auto;" aria-label="Teacher"><option value="">සියලුම ගුරුවරු</option></select>
+      </div>
+      <div id="lessonsList" style="margin-top:6px;"></div>
     </div>
   </section>
 
   <!-- TEACHER PORTAL VIEW -->
   <section id="view-teacher" class="view">
-    <div class="panel" id="teacherAuthPanel">
+    <!-- signed out -->
+    <div class="panel" id="tAuth" style="max-width:520px;">
       <h3 style="margin:0 0 6px;">👨‍🏫 Teacher Workspace</h3>
-      <p style="color:var(--muted);font-size:13.5px;">ගුරුවරයෙකු ලෙස account එකක් සාදා ඔබේම lessons සහ workspace එක කළමනාකරණය කරන්න.</p>
-      <div class="grid2">
-        <div><label>Full name</label><input id="teacherSignupName" placeholder="Teacher name"></div>
-        <div><label>Email</label><input id="teacherEmail" type="email" autocomplete="username" placeholder="name@example.com"></div>
-        <div><label>Password (at least 10 characters)</label><input id="teacherPassword" type="password" autocomplete="new-password" placeholder="Create a password"></div>
+      <p class="muted" style="font-size:13.5px; margin:0 0 14px; line-height:1.6;">ඔබේම පාඩම් upload කරන්න, ඒවා <strong>Free</strong> ද <strong>Paid 🔒</strong> ද කියා තීරණය කරන්න.</p>
+      <div class="seg" id="tAuthSeg" role="group" aria-label="Sign in or create account">
+        <button class="active" data-mode="login" type="button" onclick="setAuthMode('login')">Sign in</button>
+        <button data-mode="signup" type="button" onclick="setAuthMode('signup')">Create account</button>
       </div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
-        <button class="btn-accent" onclick="teacherSignup()">Create teacher account</button>
-        <button class="btn-ghost" onclick="teacherLogin()">Sign in</button>
-      </div>
-      <div id="teacherAuthOut" class="pre-box" style="display:none;"></div>
+      <form id="tForm" onsubmit="return teacherSubmit(event)" novalidate>
+        <div class="field" id="fName" hidden><label for="teacherSignupName">Full name</label><input id="teacherSignupName" autocomplete="name" placeholder="උදා: Kasun Perera"></div>
+        <div class="field"><label for="teacherEmail">Email</label><input id="teacherEmail" type="email" autocomplete="username" placeholder="name@example.com"></div>
+        <div class="field"><label for="teacherPassword">Password</label><input id="teacherPassword" type="password" autocomplete="current-password" placeholder="••••••••••"><div class="hint" id="pwHint" hidden>අවම වශයෙන් අකුරු 10ක්.</div></div>
+        <div class="field" id="fInvite" hidden><label for="teacherInvite">Teacher invite code</label><input id="teacherInvite" autocomplete="off" placeholder="Admin ගෙන් ලබාගත් code එක"><div class="hint">Teacher account එකක් හදන්න invite code එක අවශ්‍යයි.</div></div>
+        <button class="btn-accent" id="tSubmitBtn" style="margin-top:16px; width:100%;">Sign in</button>
+      </form>
+      <div id="teacherAuthOut" class="form-msg" role="alert"></div>
     </div>
 
-    <div id="teacherDashboard" style="display:none;">
-      <div class="panel" style="margin-bottom:16px;">
-        <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;">
-          <div><h3 id="teacherWorkspaceTitle" style="margin:0;">My Workspace</h3><div id="teacherWelcome" style="color:var(--muted);font-size:13px;"></div></div>
-          <button class="btn-ghost" onclick="teacherLogout()">Sign out</button>
+    <!-- signed in -->
+    <div id="tDash" hidden>
+      <div class="panel">
+        <div class="row-between">
+          <div><h3 id="teacherWorkspaceTitle" style="margin:0;">My Workspace</h3><div id="teacherWelcome" class="muted small"></div></div>
+          <button class="btn-ghost btn-sm" onclick="teacherLogout()">Sign out</button>
         </div>
-        <h4>Personalize workspace</h4>
-        <div class="grid2">
-          <div><label>Teacher name</label><input id="workspaceTeacherName"></div>
-          <div><label>Workspace name</label><input id="workspaceName"></div>
-          <div><label>Subjects (comma separated)</label><input id="workspaceSubjects" placeholder="Biology, Chemistry"></div>
-        </div>
-        <button class="btn-accent" style="margin-top:12px;" onclick="saveTeacherWorkspace()">Save workspace</button>
+        <div class="stats" id="tStats"></div>
       </div>
 
-      <div class="panel" style="margin-bottom:16px;">
-        <h3 style="margin:0 0 6px;">Upload a lesson</h3>
-        <p style="color:var(--muted);font-size:13px;">Video file, Telegram File ID හෝ video URL එකක් භාවිතා කරන්න.</p>
-        <div class="grid2">
-          <div><label>Exam</label><select id="tLvl"><option value="AL">A/L</option><option value="OL">O/L</option></select></div>
-          <div><label>Subject</label><select id="tSub"><option>Physics</option><option>Biology</option><option>Chemistry</option><option>Combined Maths</option><option>Science</option><option>Mathematics</option></select></div>
-          <div><label>Lesson title</label><input id="tTitle" placeholder="Lesson title"></div>
-          <div><label>Topic</label><input id="tTopic" placeholder="Unit / topic"></div>
-        </div>
-        <div style="margin-top:12px;"><label>Description / notes</label><textarea id="tDesc" rows="2"></textarea></div>
-        <div class="grid2" style="margin-top:12px;">
-          <div><label>Video file (max 48 MB upload)</label><input id="tFile" type="file" accept="video/*"></div>
-          <div><label>Video URL</label><input id="tUrl" placeholder="YouTube or direct video URL"></div>
-          <div><label>Telegram File ID</label><input id="tFileId" placeholder="Optional Telegram file_id"></div>
-          <div><label>Paid lesson price label (optional)</label><input id="tPrice" placeholder="e.g. LKR 500 / Contact teacher"></div>
-        </div>
-        <div class="grid2" style="margin-top:12px;">
-          <div><label>Student access</label><select id="tAccess"><option value="true">Free for students</option><option value="false">Paid / Locked</option></select></div>
-          <label style="display:flex;align-items:center;gap:8px;margin-top:20px;color:var(--text);"><input id="tAiSum" type="checkbox" checked style="width:auto;"> Generate AI summary</label>
-        </div>
-        <button class="btn-accent" style="margin-top:14px;" onclick="uploadTeacherLesson()">🚀 Publish lesson</button>
-        <div id="tOut" class="pre-box" style="display:none;"></div>
+      <div class="tabs" id="tTabs" role="tablist">
+        <button class="active" data-tab="lessons" role="tab" onclick="setTeacherTab('lessons')">📚 My lessons</button>
+        <button data-tab="upload" role="tab" onclick="setTeacherTab('upload')">⬆️ Upload</button>
+        <button data-tab="workspace" role="tab" onclick="setTeacherTab('workspace')">⚙️ Workspace</button>
       </div>
-      <div class="panel"><h3 style="margin:0 0 10px;">My published lessons</h3><div id="tLessonsList">Loading...</div></div>
+
+      <!-- lessons -->
+      <div class="panel" id="tab-lessons">
+        <div class="row-between" id="tBulk" hidden style="margin-bottom:6px;">
+          <label class="chip" style="margin:0;"><input type="checkbox" id="tSelAll" onchange="toggleSelectAll(this.checked)"> Select all</label>
+          <div class="row">
+            <span class="muted small" id="tSelCount">0 selected</span>
+            <button class="btn-ghost btn-sm" onclick="bulkSelected(true)">Make Free</button>
+            <button class="btn-ghost btn-sm" onclick="bulkSelected(false)">🔒 Make Paid</button>
+          </div>
+        </div>
+        <div id="tLessonsList"><div class="skeleton"></div><div class="skeleton"></div></div>
+      </div>
+
+      <!-- upload -->
+      <div class="panel" id="tab-upload" hidden>
+        <h3 style="margin:0 0 4px;">Upload a lesson</h3>
+        <p class="muted small" style="margin:0 0 12px;">පැය 1–2 ක දිගු පන්ති සඳහා YouTube එකට <strong>Unlisted</strong> ලෙස upload කර link එක දාන්න. කෙටි පාඩම් (≤ 20 MB) කෙලින්ම upload කළ හැක.</p>
+        <div class="grid2">
+          <div><label for="tLvl">Exam</label><select id="tLvl"><option value="AL">A/L</option><option value="OL">O/L</option></select></div>
+          <div><label for="tSub">Subject</label><select id="tSub"></select></div>
+          <div><label for="tTitle">Lesson title</label><input id="tTitle" placeholder="උදා: නිව්ටන් නියම — පාඩම 1"></div>
+          <div><label for="tTopic">Unit / topic (optional)</label><input id="tTopic" placeholder="ඒකකය 02 — යාන්ත්‍ර විද්‍යාව"></div>
+        </div>
+        <div class="field"><label for="tDesc">Description / notes (optional)</label><textarea id="tDesc" rows="2"></textarea></div>
+        <div class="grid2" style="margin-top:12px;">
+          <div><label for="tUrl">Video link (YouTube Unlisted / direct MP4)</label><input id="tUrl" placeholder="https://youtu.be/..."></div>
+          <div><label for="tFile">…or video file (max 20 MB)</label><input id="tFile" type="file" accept="video/*"></div>
+        </div>
+        <details style="margin-top:10px;"><summary class="muted small" style="cursor:pointer;">Advanced: Telegram File ID</summary><div class="field"><input id="tFileId" placeholder="Optional Telegram file_id (≤ 20 MB files stream on the site)"></div></details>
+        <div class="field">
+          <label>Who can watch it?</label>
+          <div class="access-cards">
+            <label><input type="radio" name="tAccessRadio" value="true" checked><span class="ac"><b>🟢 Free for all students</b>Anyone can watch.</span></label>
+            <label><input type="radio" name="tAccessRadio" value="false"><span class="ac"><b>🔒 Paid (locked)</b>Only students you give your unlock code to.</span></label>
+          </div>
+        </div>
+        <div class="field"><label for="tPrice">Price note for locked lessons (optional)</label><input id="tPrice" placeholder="e.g. LKR 500 per month — WhatsApp 07X XXX XXXX"></div>
+        <label class="chip" style="margin-top:14px;"><input id="tAiSum" type="checkbox" checked> 🤖 AI කෙටි සටහන (summary) හදන්න</label>
+        <div style="margin-top:16px;"><button class="btn-accent" id="tUploadBtn" onclick="uploadTeacherLesson()">🚀 Publish lesson</button></div>
+        <div id="tOut" class="form-msg" role="status"></div>
+      </div>
+
+      <!-- workspace -->
+      <div class="panel" id="tab-workspace" hidden>
+        <h3 style="margin:0 0 10px;">Your workspace</h3>
+        <div class="grid2">
+          <div><label for="workspaceTeacherName">Teacher name (students see this)</label><input id="workspaceTeacherName"></div>
+          <div><label for="workspaceName">Workspace name</label><input id="workspaceName" placeholder="e.g. Kasun Bio Class"></div>
+        </div>
+        <div class="field"><label>Subjects you teach</label><div class="chips" id="workspaceSubjects"></div></div>
+        <button class="btn-accent" style="margin-top:14px;" onclick="saveTeacherWorkspace()">Save workspace</button>
+        <div id="wsOut" class="form-msg" role="status"></div>
+
+        <h3 style="margin:26px 0 6px;">🔑 Your unlock code</h3>
+        <p class="muted small" style="margin:0 0 10px; line-height:1.6;">Locked lessons stay hidden until a student enters this code (Lessons → Unlock Code). Students pay you directly, then you share the code. A new code locks everyone out again.</p>
+        <div class="code-box"><code id="tCode">——</code><button class="btn-ghost btn-sm" onclick="copyCode()">Copy</button><button class="btn-ghost btn-sm" onclick="regenCode()">Generate new code</button></div>
+
+        <h3 style="margin:26px 0 6px;">Change password</h3>
+        <div class="grid2">
+          <div><label for="pwCur">Current password</label><input id="pwCur" type="password" autocomplete="current-password"></div>
+          <div><label for="pwNew">New password (10+ characters)</label><input id="pwNew" type="password" autocomplete="new-password"></div>
+        </div>
+        <button class="btn-ghost" style="margin-top:12px;" onclick="changePassword()">Update password</button>
+        <div id="pwOut" class="form-msg" role="status"></div>
+      </div>
     </div>
   </section>
 
 </main>
+
+<div id="toasts" aria-live="polite"></div>
+
+<dialog class="modal" id="welcomeDlg" aria-labelledby="wTitle">
+  <h3 id="wTitle" style="margin:0 0 6px;">ආයුබෝවන්! 👋</h3>
+  <p class="muted small" style="margin:0 0 12px; line-height:1.6;">ඔබේ නම සහ විභාගය තෝරන්න. Score Card සහ Leaderboard එකේ මෙම නම පෙන්වයි.</p>
+  <label for="wName">ඔබේ නම</label>
+  <input id="wName" maxlength="30" autocomplete="nickname" placeholder="උදා: Nimal" onkeydown="if(event.key==='Enter')finishWelcome()">
+  <label style="margin-top:12px;">විභාගය</label>
+  <div class="seg" id="wLvl" role="group"><button type="button" data-lvl="AL" class="active" onclick="pickWelcomeLevel('AL')">A/L</button><button type="button" data-lvl="OL" onclick="pickWelcomeLevel('OL')">O/L</button></div>
+  <div class="row" style="margin-top:18px;"><button class="btn-accent" onclick="finishWelcome()">ආරම්භ කරමු</button><button class="btn-ghost" onclick="skipWelcome()">පසුව</button></div>
+</dialog>
+
+<dialog class="modal" id="editDlg" aria-labelledby="eTitle">
+  <h3 id="eTitle" style="margin:0 0 10px;">Edit lesson</h3>
+  <input type="hidden" id="eId">
+  <div class="grid2">
+    <div><label for="eLvl">Exam</label><select id="eLvl"><option value="AL">A/L</option><option value="OL">O/L</option></select></div>
+    <div><label for="eSub">Subject</label><select id="eSub"></select></div>
+  </div>
+  <div class="field"><label for="eTitleIn">Title</label><input id="eTitleIn"></div>
+  <div class="field"><label for="eTopic">Unit / topic</label><input id="eTopic"></div>
+  <div class="field"><label for="eDesc">Description</label><textarea id="eDesc" rows="2"></textarea></div>
+  <div class="field"><label for="eUrl">Video link (leave as is for uploaded videos)</label><input id="eUrl"></div>
+  <div class="field"><label for="ePrice">Price note</label><input id="ePrice"></div>
+  <div class="field"><label>Access</label>
+    <div class="access-cards">
+      <label><input type="radio" name="eAccess" value="true"><span class="ac"><b>🟢 Free</b></span></label>
+      <label><input type="radio" name="eAccess" value="false"><span class="ac"><b>🔒 Paid</b></span></label>
+    </div>
+  </div>
+  <div id="eOut" class="form-msg" role="alert"></div>
+  <div class="row" style="margin-top:14px;"><button class="btn-accent" id="eSave" onclick="saveLessonEdit()">Save changes</button><button class="btn-ghost" onclick="document.getElementById('editDlg').close()">Cancel</button></div>
+</dialog>
 
 <script>
 const IS_LOCAL = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname.endsWith('.onrender.com');
@@ -457,8 +623,7 @@ function saveName(v){
 
 function setLang(l){
   LANG = l; localStorage.setItem('senara_lang', l);
-  document.getElementById('btnSi').classList.toggle('active', l==='si');
-  document.getElementById('btnEn').classList.toggle('active', l==='en');
+  document.querySelectorAll('.lang-pill[data-lang]').forEach(b => b.classList.toggle('active', b.dataset.lang === l));
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const k = el.getAttribute('data-i18n');
     if (I18N[l][k]) el.textContent = I18N[l][k];
@@ -467,16 +632,21 @@ function setLang(l){
   renderFacts();
 }
 
-function go(name, btn){
+function go(name){
+  const view = document.getElementById('view-' + name);
+  if (!view) return;
+  if (name === 'teacher' && $('navTeacher').hidden) revealTeacher();
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('view-' + name).classList.add('active');
-  if (btn) btn.classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  view.classList.add('active');
+  try{ history.replaceState(null, '', name === 'home' ? location.pathname + location.search : '#' + name); }catch(_){}
+  window.scrollTo({ top: 0 });
   if (name === 'top') loadTop();
   if (name === 'cards' && !FC_LIST.length) loadOfflineCards();
   if (FEED_TIMER){ clearInterval(FEED_TIMER); FEED_TIMER = null; }
   if (name === 'desk') { renderFacts(); loadBotFeed(); FEED_TIMER = setInterval(() => loadBotFeed(true), 8000); }
   if (name === 'lessons') loadLessons();
+  if (name === 'pro') loadProView();
   if (name === 'teacher') restoreTeacherSession();
 }
 
@@ -493,8 +663,11 @@ function addXp(xp, done=0){
 }
 
 function updateCountdown(){
-  const d = Math.max(0, Math.ceil((new Date(document.getElementById('pDate').value) - new Date()) / 86400000));
-  document.getElementById('daysRing').textContent = d;
+  const el = document.getElementById('pDate'), ring = document.getElementById('daysRing');
+  if (el.value) localStorage.setItem('senara_exam_date', el.value);
+  if (!el.value){ ring.textContent = '—'; ring.title = 'විභාග දිනය තෝරන්න'; return; }
+  const d = Math.ceil((new Date(el.value) - new Date()) / 86400000);
+  ring.textContent = d >= 0 ? d : '✓';
 }
 
 function togglePomo(){
@@ -505,7 +678,7 @@ function togglePomo(){
     pomoSec = Math.max(0, pomoSec - 1);
     const m = String(Math.floor(pomoSec/60)).padStart(2,'0'), s = String(pomoSec%60).padStart(2,'0');
     document.getElementById('pomoTime').textContent = `${m}:${s}`;
-    if (pomoSec === 0){ clearInterval(pomoTimer); pomoTimer = null; addXp(50, 1); alert('🎉 25 min focus complete! +50 XP'); }
+    if (pomoSec === 0){ clearInterval(pomoTimer); pomoTimer = null; addXp(50, 1); toast('🎉 25 min focus complete! +50 XP', 'ok'); }
   }, 1000);
 }
 function resetPomo(){ if (pomoTimer){ clearInterval(pomoTimer); pomoTimer = null; } pomoSec = 1500; document.getElementById('pomoTime').textContent = '25:00'; document.getElementById('pomoBtn').textContent = LANG==='si'?'අරඹන්න':'Start'; }
@@ -534,6 +707,7 @@ function openSubject(subId){
 }
 
 function onLevelChange(){
+  localStorage.setItem('senara_level', document.getElementById('lvlSel').value);
   const subs = levelSubjects();
   document.getElementById('qSub').innerHTML = subs.map(s => `<option value="${s.id}">${LANG==='si'?s.nameSi:s.name} (${s.name})</option>`).join('');
   fillTopics();
@@ -626,7 +800,7 @@ function renderQ(){
   const area = document.getElementById('quizArea');
   if (Q_IDX >= ACTIVE_QS.length){ finishQuiz(); return; }
   const q = ACTIVE_QS[Q_IDX];
-  area.innerHTML = `<div class="q-card"><div style="display:flex;justify-content:space-between;color:var(--accent);font-size:13px;font-weight:700;"><span>ප්‍රශ්නය ${Q_IDX+1} / ${ACTIVE_QS.length}</span><span>ලකුණු: ${SCORE}</span></div><div style="margin:10px 0;font-size:16px;font-weight:600;line-height:1.6;">${q.question}</div>${q.options.map((o,i)=>`<button class="opt" onclick="pickOpt(${i}, this)">${i+1}. ${o}</button>`).join('')}<div id="qExp"></div></div>`;
+  area.innerHTML = `<div class="q-card"><div class="quiz-progress"><i style="width:${Math.round(Q_IDX / ACTIVE_QS.length * 100)}%"></i></div><div style="display:flex;justify-content:space-between;color:var(--accent);font-size:13px;font-weight:700;"><span>ප්‍රශ්නය ${Q_IDX+1} / ${ACTIVE_QS.length}</span><span>ලකුණු: ${SCORE}</span></div><div style="margin:10px 0;font-size:16px;font-weight:600;line-height:1.6;">${q.question}</div>${q.options.map((o,i)=>`<button class="opt" onclick="pickOpt(${i}, this)">${i+1}. ${o}</button>`).join('')}<div id="qExp"></div></div>`;
 }
 
 function pickOpt(i, btn){
@@ -757,125 +931,541 @@ async function makePlan(){
   }catch(e){ out.textContent = '❌ ' + e.message; }
 }
 
+/* =====================================================================
+   v4: helpers, students' lessons, Pro, teacher workspace
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TEACHER_TOKEN_KEY = 'senara_teacher_token';
+const ALL_SUBJECTS = ['Biology', 'Physics', 'Chemistry', 'Combined Maths', 'Science', 'Mathematics'];
+let HEALTH = {}, PRO_ACTIVE = false;
+
+function toast(msg, kind = '', ms = 4200){
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind; el.textContent = msg;
+  $('toasts').appendChild(el);
+  setTimeout(() => el.remove(), ms);
+}
+
+function fmtDetail(d){
+  if (!d) return '';
+  if (typeof d === 'string') return d;
+  if (Array.isArray(d)) return d.map(x => ((x.loc && x.loc.length) ? x.loc[x.loc.length - 1] + ': ' : '') + (x.msg || '')).join('; ');
+  return JSON.stringify(d);
+}
+
+/* One fetch wrapper: JSON in/out, readable errors, optional teacher auth. */
+async function apiJson(path, opts = {}){
+  const headers = Object.assign({}, opts.headers || {});
+  let body = opts.body;
+  if (opts.json !== undefined){ headers['Content-Type'] = 'application/json'; body = JSON.stringify(opts.json); }
+  if (opts.teacher){ const t = localStorage.getItem(TEACHER_TOKEN_KEY); if (t) headers['Authorization'] = 'Bearer ' + t; }
+  let r;
+  try { r = await fetch(apiUrl(path), { method: opts.method || 'GET', headers, body }); }
+  catch(_) { throw new Error('Network error — internet connection එක බලා නැවත උත්සාහ කරන්න.'); }
+  let d = {}; try { d = await r.json(); } catch(_) {}
+  if (!r.ok){
+    if (r.status === 401 && opts.teacher && opts.expire !== false) teacherSessionExpired();
+    const e = new Error(fmtDetail(d.detail) || ('Request failed (' + r.status + ')')); e.status = r.status; throw e;
+  }
+  return d;
+}
+
+function setMsg(id, text, kind){ const el = $(id); if (!el) return; el.textContent = text || ''; el.className = 'form-msg' + (kind ? ' ' + kind : ''); }
+function busy(btn, on, label){
+  if (!btn) return;
+  if (on){ btn.dataset.l = btn.textContent; btn.disabled = true; if (label) btn.textContent = label; }
+  else { btn.disabled = false; if (btn.dataset.l) btn.textContent = btn.dataset.l; }
+}
+const skeletons = n => Array.from({length: n}, () => '<div class="skeleton"></div>').join('');
+
 async function loadTop(){
-  const tb = document.getElementById('topBody');
+  const tb = $('topBody');
   try{
-    const r = await fetch(apiUrl('/api/leaderboard'));
-    const d = await r.json();
-    tb.innerHTML = (d.rows || []).map((u, i) => `<tr><td>${i+1}</td><td>${u.display_name}${u.is_pro?' ⭐':''}</td><td>${u.exam_level}</td><td>✓ ${u.total_correct}/${u.total_attempted}</td><td>🔥 ${u.streak}</td></tr>`).join('') || '<tr><td colspan="5">තවම සිසුන් නැත.</td></tr>';
-  }catch(_){ tb.innerHTML = '<tr><td colspan="5">Leaderboard loading…</td></tr>'; }
+    const d = await apiJson('/api/leaderboard');
+    tb.innerHTML = (d.rows || []).map((u, i) => `<tr><td>${i+1}</td><td>${esc(u.display_name)}${u.is_pro ? ' ⭐' : ''}</td><td>${esc(u.exam_level)}</td><td>✓ ${u.total_correct}/${u.total_attempted}</td><td>🔥 ${u.streak}</td></tr>`).join('') || '<tr><td colspan="5">තවම සිසුන් නැත. ප්‍රශ්න කරලා පළමුවැන්නා වන්න! 🏆</td></tr>';
+  }catch(e){ tb.innerHTML = `<tr><td colspan="5">Leaderboard load වුණේ නැහැ — <a href="#" onclick="loadTop();return false;" style="color:var(--accent);">නැවත උත්සාහ කරන්න</a></td></tr>`; }
+}
+
+/* ------------------------------------------------ Pro */
+async function refreshProStatus(){
+  try{
+    const d = await apiJson('/api/student/status?student_key=' + encodeURIComponent(STUDENT_KEY));
+    PRO_ACTIVE = !!d.is_pro; $('proBadge').hidden = !PRO_ACTIVE; return d;
+  }catch(_){ return null; }
+}
+
+async function loadProView(){
+  if (!$('proName').value) $('proName').value = ($('qName').value && $('qName').value !== 'Student') ? $('qName').value : '';
+  const [info, st] = await Promise.all([apiJson('/api/pro/info').catch(() => null), refreshProStatus()]);
+  if (info){
+    $('proPrice').textContent = info.price || '490';
+    const pi = $('payInfo');
+    pi.hidden = !info.instructions; pi.textContent = info.instructions || '';
+  }
+  const box = $('proStatus');
+  if (!st){ box.innerHTML = ''; return; }
+  const lr = st.latest_request;
+  if (st.is_pro) box.innerHTML = `<div class="lock-box" style="border-color:rgba(34,197,94,.45); background:rgba(34,197,94,.08);">✅ ඔබ දැනට <strong>Pro</strong> සාමාජිකයෙක්${st.pro_until ? ' — ' + esc(st.pro_until) + ' දක්වා' : ''}.</div>`;
+  else if (lr && lr.status === 'pending') box.innerHTML = `<div class="lock-box">⏳ Slip #${lr.id} පරීක්ෂා කරමින් පවතී. Admin approve කළ පසු මෙහි ⭐ Pro පෙනේවි.</div>`;
+  else if (lr && lr.status === 'rejected') box.innerHTML = `<div class="lock-box">❌ Slip #${lr.id} approve වුණේ නැහැ. පැහැදිලි photo එකක් නැවත upload කරන්න.</div>`;
+  else if (lr && lr.status === 'approved') box.innerHTML = `<div class="lock-box">Pro කාලය අවසන්. නැවත ගෙවා slip එක upload කරන්න.</div>`;
+  else box.innerHTML = '';
 }
 
 async function submitPro(){
-  const out = document.getElementById('proOut'); out.style.display = 'block';
-  if (!proFile.files[0]){ out.textContent = '⚠️ Bank Slip photo එක තෝරන්න.'; return; }
-  out.textContent = '⏳ Upload වෙමින්...';
+  const file = $('proFile').files[0];
+  if (!file){ setMsg('proOut', '⚠️ Bank Slip photo එක තෝරන්න.', 'err'); return; }
+  const name = ($('proName').value || $('qName').value || '').trim();
+  if (!name){ setMsg('proOut', '⚠️ ඔබේ නම ඇතුළත් කරන්න.', 'err'); $('proName').focus(); return; }
+  const btn = $('proBtn'); busy(btn, true, '⏳ Upload වෙමින්...'); setMsg('proOut', '');
   const fd = new FormData();
-  fd.append('student_key', STUDENT_KEY); fd.append('display_name', proName.value || qName.value);
-  fd.append('phone', proPhone.value); fd.append('note', proNote.value); fd.append('slip', proFile.files[0]);
+  fd.append('student_key', STUDENT_KEY); fd.append('display_name', name);
+  fd.append('phone', $('proPhone').value); fd.append('note', $('proNote').value); fd.append('slip', file);
   try{
-    const r = await fetch(apiUrl('/api/pro/submit-slip'), { method:'POST', body: fd });
-    const d = await r.json();
-    out.textContent = r.ok ? `✅ Request #${d.request_id} යවන ලදී! Admin පරීක්ෂා කළ වහාම Pro unlock වේ.` : ('❌ ' + (d.detail || 'Error'));
-  }catch(e){ out.textContent = '❌ ' + e.message; }
+    const d = await apiJson('/api/pro/submit-slip', { method: 'POST', body: fd });
+    setMsg('proOut', `✅ Request #${d.request_id} යවන ලදී! Admin පරීක්ෂා කළ පසු Pro unlock වේ.`, 'ok');
+    $('proFile').value = '';
+    loadProView();
+  }catch(e){ setMsg('proOut', '❌ ' + e.message, 'err'); }
+  finally{ busy(btn, false); }
 }
 
-
+/* ------------------------------------------------ Lessons (students) */
 function ytEmbedUrl(u){
   const m = (u || '').match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
   return m ? 'https://www.youtube-nocookie.com/embed/' + m[1] + '?rel=0' : '';
 }
 
-function practiceFromLesson(lvl, subName, topicName){
-  document.getElementById('lvlSel').value = lvl;
-  onLevelChange();
-  const sub = BANK.find(s => s.level === lvl && s.name.toLowerCase() === subName.toLowerCase()) || levelSubjects()[0];
-  if (sub){
-    document.getElementById('qSub').value = sub.id;
-    fillTopics();
+function playerHtml(info){
+  if (info.kind === 'url'){
+    const yt = ytEmbedUrl(info.url);
+    if (yt) return `<div class="video-wrap"><iframe height="320" src="${esc(yt)}" title="Lesson video" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
+    if (/^https?:\/\//i.test(info.url)) return `<div class="video-wrap"><video controls controlsList="nodownload" playsinline oncontextmenu="return false;" src="${esc(info.url)}"></video></div>`;
+    return '<div class="lock-box">This video link is not valid. Please tell the teacher.</div>';
   }
-  go('quiz', document.querySelectorAll('.nav-btn')[1]);
+  return `<div class="video-wrap"><video controls controlsList="nodownload" playsinline oncontextmenu="return false;" src="${esc(apiUrl(info.url))}"></video></div>`;
+}
+
+let ACTIVE_LESSON_SUB = '', LES_ACCESS = 'all', LES_CACHE = [];
+
+function practiceFromLesson(lvl, subName){
+  $('lvlSel').value = lvl;
+  onLevelChange();
+  const sub = BANK.find(s => s.level === lvl && s.name.toLowerCase() === String(subName).toLowerCase()) || levelSubjects()[0];
+  if (sub){ $('qSub').value = sub.id; fillTopics(); }
+  go('quiz');
   startAiQuiz();
 }
 
-let ACTIVE_LESSON_SUB = '';
-
-function pickLessonSubject(subName){
-  ACTIVE_LESSON_SUB = (ACTIVE_LESSON_SUB === subName) ? '' : subName;
-  const sel = document.getElementById('lesSubFilter');
-  if (sel) sel.value = ACTIVE_LESSON_SUB;
-  loadLessons();
+function pickLessonSubject(subName){ ACTIVE_LESSON_SUB = (ACTIVE_LESSON_SUB === subName) ? '' : subName; loadLessons(); }
+function setLessonAccess(a){
+  LES_ACCESS = a;
+  document.querySelectorAll('#lesAccessSeg button').forEach(b => b.classList.toggle('active', b.dataset.acc === a));
+  renderLessons();
 }
 
 async function loadLessons(){
-  const box = document.getElementById('lessonsList');
-  const grid = document.getElementById('lessonSubjectGrid');
-  const sel = document.getElementById('lesSubFilter');
-  const lvl = document.getElementById('lvlSel').value;
+  const box = $('lessonsList');
+  box.innerHTML = skeletons(2);
   const subs = levelSubjects();
-  if (sel){
-    const cur = ACTIVE_LESSON_SUB || sel.value || '';
-    sel.innerHTML = '<option value="">සියලුම විෂයන්</option>' + subs.map(s => `<option value="${s.name}">${LANG==='si'?s.nameSi:s.name} (${s.name})</option>`).join('');
-    sel.value = cur;
-    ACTIVE_LESSON_SUB = sel.value;
-  }
-  box.innerHTML = '<div style="color:var(--muted);">⏳ පාඩම් load වෙමින් පවතී...</div>';
+  if (!subs.some(s => s.name === ACTIVE_LESSON_SUB)) ACTIVE_LESSON_SUB = '';
+  const sel = $('lesSubFilter');
+  sel.innerHTML = '<option value="">සියලුම විෂයන්</option>' + subs.map(s => `<option value="${esc(s.name)}">${esc(LANG === 'si' ? s.nameSi : s.name)}</option>`).join('');
+  sel.value = ACTIVE_LESSON_SUB;
   try{
-    const r = await fetch(apiUrl('/api/lessons?exam_level=' + encodeURIComponent(lvl)));
-    const d = await r.json();
-    const allRows = d.lessons || [];
-    if (grid){
-      grid.innerHTML = subs.map(s => {
-        const cnt = allRows.filter(x => (x.subject || '').toLowerCase() === s.name.toLowerCase()).length;
-        const active = ACTIVE_LESSON_SUB.toLowerCase() === s.name.toLowerCase();
-        const title = LANG === 'si' ? s.nameSi : s.name;
-        return `<div class="sub-card" onclick="pickLessonSubject('${s.name}')" style="${active ? 'border-color:var(--accent); background:var(--surface2);' : ''}"><div class="sub-head"><div class="sub-ico">${ICONS[s.id]||'🎬'}</div><div><div style="font-weight:700;font-size:15px;">${title}</div><div style="font-size:12px;color:var(--muted);">${cnt} Recordings</div></div></div></div>`;
-      }).join('');
+    const d = await apiJson('/api/lessons?exam_level=' + encodeURIComponent($('lvlSel').value) + '&student_key=' + encodeURIComponent(STUDENT_KEY), { teacher: true, expire: false });
+    LES_CACHE = d.lessons || [];
+    const ts = $('lesTeacher'), keep = ts.value;
+    const seen = new Map(LES_CACHE.map(l => [String(l.teacher_id || 0), l.teacher_name]));
+    ts.innerHTML = '<option value="">සියලුම ගුරුවරු</option>' + [...seen].map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('');
+    ts.value = seen.has(keep) ? keep : '';
+    renderLessons();
+  }catch(e){
+    box.innerHTML = `<div class="empty"><b>පාඩම් load වුණේ නැහැ</b>${esc(e.message)}<br><button class="btn-ghost btn-sm" style="margin-top:10px;" onclick="loadLessons()">🔄 නැවත උත්සාහ කරන්න</button></div>`;
+  }
+}
+
+function renderLessons(){
+  const box = $('lessonsList'), grid = $('lessonSubjectGrid');
+  const subs = levelSubjects();
+  grid.innerHTML = subs.map(s => {
+    const cnt = LES_CACHE.filter(x => (x.subject || '').toLowerCase() === s.name.toLowerCase()).length;
+    const active = ACTIVE_LESSON_SUB.toLowerCase() === s.name.toLowerCase();
+    return `<div class="sub-card" role="button" tabindex="0" onclick="pickLessonSubject('${esc(s.name)}')" onkeydown="if(event.key==='Enter')pickLessonSubject('${esc(s.name)}')" style="${active ? 'border-color:var(--accent); background:var(--surface2);' : ''}"><div class="sub-head" style="margin:0;"><div class="sub-ico">${ICONS[s.id] || '🎬'}</div><div><div style="font-weight:700;font-size:15px;">${esc(LANG === 'si' ? s.nameSi : s.name)}</div><div class="muted small">${cnt} Recordings</div></div></div></div>`;
+  }).join('');
+  const tf = $('lesTeacher').value;
+  let rows = LES_CACHE.filter(l =>
+    (!ACTIVE_LESSON_SUB || (l.subject || '').toLowerCase() === ACTIVE_LESSON_SUB.toLowerCase()) &&
+    (!tf || String(l.teacher_id || 0) === tf) &&
+    (LES_ACCESS === 'all' || (LES_ACCESS === 'free' ? l.is_free : !l.is_free)));
+  if (!rows.length){
+    box.innerHTML = LES_CACHE.length
+      ? '<div class="empty"><b>මෙම filter එකට පාඩම් නැහැ</b>වෙනත් විෂයක් හෝ "සියල්ල" තෝරන්න.</div>'
+      : '<div class="empty"><b>තවම පාඩම් upload කර නැහැ</b>ගුරුවරු පාඩම් publish කළ විට මෙතන පෙනේවි.</div>';
+    return;
+  }
+  const lockedN = rows.filter(l => l.locked).length;
+  const banner = lockedN ? `<div class="muted small" style="margin:10px 0 0;">🔒 ${lockedN} Paid පාඩම් Lock වී ඇත — ගුරුතුමාගේ Unlock Code එක ඉහත දාන්න.</div>` : '';
+  box.innerHTML = banner + rows.map(l => {
+    const badge = l.is_free ? '<span class="badge free">🟢 FREE</span>' : (l.locked ? '<span class="badge paid">🔒 PAID</span>' : '<span class="badge paid">🔓 PAID • Unlocked</span>');
+    const body = l.locked
+      ? `<div class="lock-box">🔒 <strong>Paid පාඩමක්</strong>${l.price_label ? ' — ' + esc(l.price_label) : ''}<br>${esc(l.teacher_name)} ගෙන් Unlock Code එක ලබාගෙන ඉහත <strong>Unlock Code</strong> කොටුවේ දාන්න.<div style="margin-top:8px;"><button class="btn-ghost btn-sm" data-act="focus-unlock">🔑 Code එක දාන්න</button></div></div>`
+      : `<div style="margin-top:10px;"><button class="btn-accent btn-sm" data-act="play">▶ නරඹන්න</button></div><div class="player-slot"></div>`;
+    const sum = (!l.locked && l.ai_summary) ? `<details style="margin-top:10px;"><summary style="cursor:pointer; font-weight:600;">🤖 AI කෙටි සටහන</summary><div class="exp" style="white-space:pre-wrap;">${esc(l.ai_summary)}</div></details>` : '';
+    const quiz = l.locked ? '' : `<div style="margin-top:10px;"><button class="btn-ghost btn-sm" data-act="quiz" data-lvl="${esc(l.exam_level)}" data-sub="${esc(l.subject)}">⚡ ${esc(l.subject)} AI Quiz එකක් කරන්න</button></div>`;
+    return `<div class="lesson-card" data-id="${l.id}">
+      <div class="row-between" style="align-items:flex-start;"><div style="font-size:17px; font-weight:700; overflow-wrap:anywhere;">${esc(l.title)}</div>${badge}</div>
+      <div class="lesson-meta"><span class="badge">${esc(l.exam_level)} • ${esc(l.subject)}</span><span>👨‍🏫 ${esc(l.teacher_name)}${l.workspace_name ? ' • ' + esc(l.workspace_name) : ''}</span>${l.topic ? `<span>📚 ${esc(l.topic)}</span>` : ''}<span>👁️ ${l.views || 0}</span></div>
+      ${l.description ? `<div class="muted" style="font-size:13.5px;">${esc(l.description)}</div>` : ''}
+      ${body}${sum}${quiz}</div>`;
+  }).join('');
+}
+
+$('lessonsList').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const card = b.closest('.lesson-card');
+  if (b.dataset.act === 'play') playLesson(Number(card.dataset.id), card);
+  else if (b.dataset.act === 'focus-unlock'){ const i = $('unlockCode'); i.scrollIntoView({behavior: 'smooth', block: 'center'}); i.focus(); }
+  else if (b.dataset.act === 'quiz') practiceFromLesson(b.dataset.lvl, b.dataset.sub);
+});
+
+async function playLesson(id, card){
+  const btn = card.querySelector('[data-act=play]');
+  busy(btn, true, '⏳ ...');
+  try{
+    const info = await apiJson(`/api/lessons/${id}/play?student_key=${encodeURIComponent(STUDENT_KEY)}`, { teacher: true, expire: false });
+    card.querySelector('.player-slot').innerHTML = playerHtml(info);
+    btn.hidden = true;
+  }catch(e){ toast(e.message, 'err'); if (e.status === 403) loadLessons(); }
+  finally{ busy(btn, false); }
+}
+
+async function unlockWithCode(){
+  const inp = $('unlockCode'), out = $('unlockOut'), code = inp.value.trim();
+  out.style.color = 'var(--muted)';
+  if (!code){ out.textContent = 'Code එක ඇතුළත් කරන්න.'; out.style.color = '#ff8f8f'; inp.focus(); return; }
+  try{
+    const d = await apiJson('/api/lessons/unlock', { method: 'POST', json: { student_key: STUDENT_KEY, code } });
+    inp.value = '';
+    out.textContent = `✅ ${d.teacher_name} ගේ Paid පාඩම් unlock වුණා!`; out.style.color = 'var(--green)';
+    toast(`${d.teacher_name} ගේ Paid පාඩම් unlock වුණා 🎉`, 'ok');
+    loadLessons();
+  }catch(e){ out.textContent = e.message; out.style.color = '#ff8f8f'; }
+}
+
+/* ------------------------------------------------ Teacher workspace */
+let CURRENT_TEACHER = null, T_LESSONS = [], T_STATS = null, T_MODE = 'login', T_SEL = new Set();
+
+function teacherAuthHeaders(){ return { 'Authorization': 'Bearer ' + (localStorage.getItem(TEACHER_TOKEN_KEY) || '') }; }
+
+function revealTeacher(){ $('navTeacher').hidden = false; localStorage.setItem('senara_teacher_unlocked', '1'); }
+
+/* The "secret button": tap the SENARA logo 5 times (or open the site with #teacher). */
+(function secretTap(){
+  let n = 0, last = 0;
+  document.querySelectorAll('.secret-logo').forEach(el => el.addEventListener('click', () => {
+    const now = Date.now(); n = (now - last < 1500) ? n + 1 : 1; last = now;
+    if (n >= 5){ n = 0; revealTeacher(); toast('Teacher access unlocked 👨‍🏫', 'ok'); go('teacher'); }
+  }));
+})();
+
+function setAuthMode(m){
+  T_MODE = m;
+  document.querySelectorAll('#tAuthSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+  $('fName').hidden = m !== 'signup';
+  $('pwHint').hidden = m !== 'signup';
+  $('fInvite').hidden = !(m === 'signup' && HEALTH.teacher_code_required);
+  $('tSubmitBtn').textContent = m === 'signup' ? 'Create account' : 'Sign in';
+  $('teacherPassword').autocomplete = m === 'signup' ? 'new-password' : 'current-password';
+  setMsg('teacherAuthOut', '');
+}
+
+function showTeacherAuth(){ $('tAuth').hidden = false; $('tDash').hidden = true; setAuthMode(T_MODE); }
+
+function teacherSessionExpired(){
+  if (!localStorage.getItem(TEACHER_TOKEN_KEY)) return;
+  localStorage.removeItem(TEACHER_TOKEN_KEY); CURRENT_TEACHER = null;
+  showTeacherAuth(); toast('Session expired — නැවත sign in වන්න.', 'err');
+}
+
+async function teacherSubmit(e){
+  e.preventDefault();
+  const email = $('teacherEmail').value.trim(), password = $('teacherPassword').value;
+  if (!email || !password){ setMsg('teacherAuthOut', 'Email සහ password ඇතුළත් කරන්න.', 'err'); return false; }
+  const btn = $('tSubmitBtn'); busy(btn, true, 'Please wait…'); setMsg('teacherAuthOut', '');
+  try{
+    let d;
+    if (T_MODE === 'signup'){
+      const name = $('teacherSignupName').value.trim();
+      if (name.length < 2) throw new Error('ඔබේ නම ඇතුළත් කරන්න.');
+      if (password.length < 10) throw new Error('Password එකේ අකුරු 10ක්වත් තිබිය යුතුයි.');
+      d = await apiJson('/api/teacher/signup', { method: 'POST', json: { name, email, password, invite_code: $('teacherInvite').value.trim() } });
+    } else {
+      d = await apiJson('/api/teacher/login', { method: 'POST', json: { email, password } });
     }
-    const rows = ACTIVE_LESSON_SUB ? allRows.filter(x => (x.subject || '').toLowerCase() === ACTIVE_LESSON_SUB.toLowerCase()) : allRows;
-    if (!rows.length){
-      box.innerHTML = `<div style="color:var(--muted); padding:14px 0;">${ACTIVE_LESSON_SUB ? ACTIVE_LESSON_SUB + ' සඳහා ' : ''}තවම පටිගත කළ පාඩම් upload කර නැත.</div>`;
-      return;
-    }
-    box.innerHTML = rows.map(l => {
-      const yt = (!l.locked && l.source_type === 'url') ? ytEmbedUrl(l.video_url) : '';
-      const player = l.locked
-        ? `<div style="background:rgba(229,122,46,0.10); border:1px solid rgba(229,122,46,0.35); border-radius:10px; padding:12px; margin-top:8px; color:var(--accent); font-size:13.5px;">🔒 මෙම පාඩම Paid Class එකකි${l.price_label ? ' (' + l.price_label + ')' : ''}. Unlock කිරීමට ගුරුතුමා සම්බන්ධ කරගන්න.</div>`
-        : (yt
-          ? `<div class="video-wrap"><iframe height="320" src="${yt}" allowfullscreen></iframe></div>`
-          : `<div class="video-wrap"><video controls controlsList="nodownload" oncontextmenu="return false;" preload="metadata" src="${l.source_type === 'url' ? l.video_url : apiUrl('/api/lessons/' + l.id + '/stream')}"></video></div>`);
-      return `<div class="lesson-card">
-        <div style="font-size:17px; font-weight:700;">${l.title}</div>
-        <div class="lesson-meta">
-          <span class="badge">${l.exam_level} • ${l.subject}</span>
-          <span>👨‍🏫 ${l.teacher_name}</span>
-          ${l.topic ? `<span>📚 ${l.topic}</span>` : ''}
-          <span>👁️ ${l.views || 0}</span>
-        </div>
-        ${l.description ? `<div style="font-size:13.5px; color:var(--muted); margin-bottom:8px;">${l.description}</div>` : ''}
-        ${player}
-        ${l.ai_summary ? `<div class="exp" style="margin-top:12px;"><strong>🤖 AI කෙටි සටහන:</strong><div style="white-space:pre-wrap; margin-top:4px;">${l.ai_summary}</div></div>` : ''}
-        <div style="margin-top:12px;"><button class="btn-accent" onclick="practiceFromLesson('${l.exam_level}','${l.subject}','${(l.topic||l.title).replace(/'/g,'')}')">⚡ මේ පාඩමෙන් AI Quiz එකක් කරන්න</button></div>
-      </div>`;
-    }).join('');
-  }catch(e){ box.innerHTML = '<div style="color:var(--red);">❌ ' + e.message + '</div>'; }
+    localStorage.setItem(TEACHER_TOKEN_KEY, d.token);
+    $('teacherPassword').value = ''; revealTeacher();
+    toast(T_MODE === 'signup' ? 'Account created — welcome! 🎉' : 'Signed in', 'ok');
+    await restoreTeacherSession();
+  }catch(err){ setMsg('teacherAuthOut', err.message, 'err'); }
+  finally{ busy(btn, false); }
+  return false;
+}
+
+async function restoreTeacherSession(){
+  if (!localStorage.getItem(TEACHER_TOKEN_KEY)){ showTeacherAuth(); return; }
+  try{
+    const d = await apiJson('/api/teacher/me', { teacher: true });
+    CURRENT_TEACHER = d.teacher; T_STATS = d.stats;
+    renderTeacherDash();
+    await loadTeacherLessons();
+  }catch(e){
+    if (e.status !== 401){ showTeacherAuth(); setMsg('teacherAuthOut', e.message, 'err'); }
+  }
+}
+
+function teacherLogout(){
+  localStorage.removeItem(TEACHER_TOKEN_KEY); localStorage.removeItem('senara_teacher_unlocked');
+  CURRENT_TEACHER = null; T_LESSONS = []; T_SEL.clear();
+  $('navTeacher').hidden = true; showTeacherAuth(); go('home'); toast('Signed out');
+}
+
+function setTeacherTab(tab){
+  document.querySelectorAll('#tTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  ['lessons', 'upload', 'workspace'].forEach(t => { $('tab-' + t).hidden = t !== tab; });
+}
+
+function subjectOrder(){
+  const mine = (CURRENT_TEACHER && CURRENT_TEACHER.subjects) || [];
+  return [...mine.filter(s => ALL_SUBJECTS.includes(s)), ...ALL_SUBJECTS.filter(s => !mine.includes(s))];
+}
+function fillSubjectSelect(sel, current){
+  const list = subjectOrder();
+  if (current && !list.includes(current)) list.push(current);
+  sel.innerHTML = list.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+  if (current) sel.value = current;
+}
+
+function renderSubjectChips(){
+  const have = new Set((CURRENT_TEACHER.subjects) || []);
+  const all = [...ALL_SUBJECTS, ...[...have].filter(s => !ALL_SUBJECTS.includes(s))];
+  $('workspaceSubjects').innerHTML = all.map(s => `<label class="chip"><input type="checkbox" value="${esc(s)}" ${have.has(s) ? 'checked' : ''}> ${esc(s)}</label>`).join('');
+}
+
+function renderTeacherStats(){
+  const total = T_LESSONS.length, paid = T_LESSONS.filter(l => !l.is_free).length;
+  const views = T_LESSONS.reduce((a, l) => a + (l.views || 0), 0);
+  const unlocked = T_STATS ? T_STATS.unlocked_students : 0;
+  $('tStats').innerHTML = [['Lessons', total], ['🟢 Free', total - paid], ['🔒 Paid', paid], ['Views', views], ['Students unlocked', unlocked]]
+    .map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('');
+}
+
+function renderTeacherDash(){
+  const t = CURRENT_TEACHER;
+  $('tAuth').hidden = true; $('tDash').hidden = false;
+  $('teacherWorkspaceTitle').textContent = t.workspace_name || 'My Workspace';
+  $('teacherWelcome').textContent = `${t.name} • ${t.email}`;
+  $('workspaceTeacherName').value = t.name; $('workspaceName').value = t.workspace_name || '';
+  renderSubjectChips();
+  $('tCode').textContent = t.access_code || '——';
+  fillSubjectSelect($('tSub'));
+  renderTeacherStats();
+}
+
+async function loadTeacherLessons(){
+  const box = $('tLessonsList');
+  if (!T_LESSONS.length) box.innerHTML = skeletons(2);
+  try{
+    const d = await apiJson('/api/teacher/lessons', { teacher: true });
+    T_LESSONS = d.lessons || [];
+    T_SEL = new Set([...T_SEL].filter(id => T_LESSONS.some(l => l.id === id)));
+    renderTeacherLessons(); renderTeacherStats();
+  }catch(e){ box.innerHTML = `<div class="empty"><b>Lessons load වුණේ නැහැ</b>${esc(e.message)}</div>`; }
+}
+
+function renderTeacherLessons(){
+  const box = $('tLessonsList');
+  $('tBulk').hidden = !T_LESSONS.length;
+  if (!T_LESSONS.length){
+    box.innerHTML = '<div class="empty"><b>තවම පාඩම් නැහැ</b>ඔබේ පළමු පාඩම upload කරන්න.<br><button class="btn-accent btn-sm" style="margin-top:12px;" onclick="setTeacherTab(\'upload\')">⬆️ Upload a lesson</button></div>';
+    return;
+  }
+  box.innerHTML = T_LESSONS.map(l => `<div class="trow" data-id="${l.id}">
+    <input type="checkbox" class="tsel" aria-label="Select ${esc(l.title)}" style="width:20px;height:20px;min-height:0;" ${T_SEL.has(l.id) ? 'checked' : ''}>
+    <div class="tinfo"><strong>${esc(l.title)}</strong>
+      <div class="lesson-meta" style="margin:4px 0 0;"><span>${esc(l.exam_level)}</span><span>${esc(l.subject)}</span>${l.topic ? `<span>📚 ${esc(l.topic)}</span>` : ''}<span>👁️ ${l.views || 0}</span>${(!l.is_free && l.price_label) ? `<span>💬 ${esc(l.price_label)}</span>` : ''}</div></div>
+    <div class="sw" role="group" aria-label="Who can watch"><button data-act="free" class="${l.is_free ? 'on-free' : ''}">🟢 Free</button><button data-act="paid" class="${!l.is_free ? 'on-paid' : ''}">🔒 Paid</button></div>
+    <div class="tactions"><button class="btn-ghost btn-sm" data-act="preview">▶ Preview</button><button class="btn-ghost btn-sm" data-act="edit">✏️ Edit</button><button class="btn-ghost btn-sm btn-danger" data-act="del">🗑️ Delete</button></div>
+    <div class="tplayer"></div></div>`).join('');
+  updateSelCount();
+}
+
+function updateSelCount(){
+  $('tSelCount').textContent = T_SEL.size + ' selected';
+  $('tSelAll').checked = T_LESSONS.length > 0 && T_SEL.size === T_LESSONS.length;
+}
+function toggleSelectAll(on){
+  T_SEL = on ? new Set(T_LESSONS.map(l => l.id)) : new Set();
+  document.querySelectorAll('#tLessonsList .tsel').forEach(c => c.checked = on);
+  updateSelCount();
+}
+
+$('tLessonsList').addEventListener('change', e => {
+  if (!e.target.classList.contains('tsel')) return;
+  const id = Number(e.target.closest('.trow').dataset.id);
+  if (e.target.checked) T_SEL.add(id); else T_SEL.delete(id);
+  updateSelCount();
+});
+$('tLessonsList').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const row = b.closest('.trow'), id = Number(row.dataset.id), act = b.dataset.act;
+  if (act === 'free' || act === 'paid') setLessonFree(id, act === 'free');
+  else if (act === 'edit') openEdit(id);
+  else if (act === 'del') deleteTeacherLesson(id);
+  else if (act === 'preview') previewLesson(id, row);
+});
+
+async function setLessonFree(id, isFree){
+  const l = T_LESSONS.find(x => x.id === id);
+  if (!l || l.is_free === isFree) return;
+  try{
+    await apiJson('/api/teacher/lessons/' + id, { method: 'PUT', teacher: true, json: { is_free: isFree } });
+    l.is_free = isFree; renderTeacherLessons(); renderTeacherStats();
+    toast(isFree ? `"${l.title}" is now Free for all students` : `"${l.title}" is now Paid 🔒`, 'ok');
+  }catch(e){ toast(e.message, 'err'); }
+}
+
+async function bulkSelected(isFree){
+  if (!T_SEL.size){ toast('පළමුව පාඩම් select කරන්න.'); return; }
+  try{
+    const d = await apiJson('/api/teacher/lessons/bulk-access', { method: 'POST', teacher: true, json: { is_free: isFree, lesson_ids: [...T_SEL] } });
+    toast(`${d.updated} lesson${d.updated === 1 ? '' : 's'} → ${isFree ? 'Free' : 'Paid 🔒'}`, 'ok');
+    T_SEL.clear(); await loadTeacherLessons();
+  }catch(e){ toast(e.message, 'err'); }
+}
+
+async function previewLesson(id, row){
+  const slot = row.querySelector('.tplayer');
+  if (slot.innerHTML){ slot.innerHTML = ''; return; }
+  try{
+    const info = await apiJson(`/api/lessons/${id}/play`, { teacher: true });
+    slot.innerHTML = playerHtml(info);
+  }catch(e){ toast(e.message, 'err'); }
+}
+
+function openEdit(id){
+  const l = T_LESSONS.find(x => x.id === id); if (!l) return;
+  $('eId').value = id; $('eLvl').value = l.exam_level; fillSubjectSelect($('eSub'), l.subject);
+  $('eTitleIn').value = l.title; $('eTopic').value = l.topic || ''; $('eDesc').value = l.description || '';
+  $('eUrl').value = ''; $('eUrl').placeholder = l.source_type === 'url' ? 'https://…' : 'Uploaded video — leave empty to keep it';
+  $('ePrice').value = l.price_label || '';
+  document.querySelector(`input[name=eAccess][value="${l.is_free}"]`).checked = true;
+  setMsg('eOut', ''); $('editDlg').showModal();
+}
+
+async function saveLessonEdit(){
+  const id = Number($('eId').value), btn = $('eSave');
+  const title = $('eTitleIn').value.trim();
+  if (title.length < 2){ setMsg('eOut', 'Title එක ඇතුළත් කරන්න.', 'err'); return; }
+  const json = { title, topic: $('eTopic').value.trim(), description: $('eDesc').value.trim(), subject: $('eSub').value, exam_level: $('eLvl').value,
+                 price_label: $('ePrice').value.trim(), is_free: document.querySelector('input[name=eAccess]:checked').value === 'true' };
+  if ($('eUrl').value.trim()) json.video_url = $('eUrl').value.trim();
+  busy(btn, true, 'Saving…');
+  try{
+    await apiJson('/api/teacher/lessons/' + id, { method: 'PUT', teacher: true, json });
+    $('editDlg').close(); toast('Lesson updated', 'ok'); await loadTeacherLessons();
+  }catch(e){ setMsg('eOut', e.message, 'err'); }
+  finally{ busy(btn, false); }
+}
+
+async function deleteTeacherLesson(id){
+  const l = T_LESSONS.find(x => x.id === id);
+  if (!confirm(`"${l ? l.title : 'This lesson'}" ස්ථිරවම delete කරන්නද?`)) return;
+  try{
+    await apiJson('/api/teacher/account/lessons/' + id, { method: 'DELETE', teacher: true });
+    toast('Lesson deleted', 'ok'); await loadTeacherLessons();
+  }catch(e){ toast(e.message, 'err'); }
 }
 
 async function uploadTeacherLesson(){
-  const out=document.getElementById('tOut');out.style.display='block';const title=document.getElementById('tTitle').value.trim();
-  if(!localStorage.getItem(TEACHER_TOKEN_KEY)){out.textContent='Please sign in first.';return;} if(!title){out.textContent='Please enter a lesson title.';return;}
-  out.textContent='Uploading and publishing...';const fd=new FormData();fd.append('teacher_name',CURRENT_TEACHER?.name||'Teacher');fd.append('exam_level',document.getElementById('tLvl').value);fd.append('subject',document.getElementById('tSub').value);fd.append('topic',document.getElementById('tTopic').value.trim());fd.append('title',title);fd.append('description',document.getElementById('tDesc').value.trim());fd.append('video_url',document.getElementById('tUrl').value.trim());fd.append('tg_file_id',document.getElementById('tFileId').value.trim());fd.append('is_free',document.getElementById('tAccess').value);fd.append('price_label',document.getElementById('tPrice').value.trim());fd.append('generate_ai_summary',document.getElementById('tAiSum').checked?'true':'false');if(document.getElementById('tFile').files[0])fd.append('video',document.getElementById('tFile').files[0]);
-  try{const r=await fetch(apiUrl('/api/teacher/lessons/upload'),{method:'POST',headers:teacherAuthHeaders(),body:fd});const d=await r.json();if(!r.ok)throw Error(d.detail||'Upload failed');out.textContent='✅ Lesson published. '+(d.ai_summary?'\n\nAI Summary:\n'+d.ai_summary:'');document.getElementById('tTitle').value='';document.getElementById('tFile').value='';loadTeacherLessons();}catch(e){out.textContent='❌ '+e.message;}
+  const title = $('tTitle').value.trim(), file = $('tFile').files[0], url = $('tUrl').value.trim(), fid = $('tFileId').value.trim();
+  if (title.length < 2){ setMsg('tOut', 'Lesson title එක ඇතුළත් කරන්න.', 'err'); $('tTitle').focus(); return; }
+  if (!file && !url && !fid){ setMsg('tOut', 'Video link එකක් දාන්න, නැත්නම් video file එකක් තෝරන්න.', 'err'); return; }
+  if (file && file.size > 20 * 1024 * 1024){ setMsg('tOut', 'Video file එක 20 MB ට වැඩියි. YouTube (Unlisted) එකට upload කර link එක දාන්න.', 'err'); return; }
+  const fd = new FormData();
+  fd.append('teacher_name', CURRENT_TEACHER ? CURRENT_TEACHER.name : '');
+  fd.append('exam_level', $('tLvl').value); fd.append('subject', $('tSub').value);
+  fd.append('topic', $('tTopic').value.trim()); fd.append('title', title);
+  fd.append('description', $('tDesc').value.trim()); fd.append('video_url', url); fd.append('tg_file_id', fid);
+  fd.append('is_free', document.querySelector('input[name=tAccessRadio]:checked').value);
+  fd.append('price_label', $('tPrice').value.trim());
+  fd.append('generate_ai_summary', $('tAiSum').checked ? 'true' : 'false');
+  if (file) fd.append('video', file);
+  const btn = $('tUploadBtn'); busy(btn, true, '⏳ Publishing…'); setMsg('tOut', file ? 'Uploading video — මිනිත්තුවක් විතර යයි…' : 'Publishing…');
+  try{
+    await apiJson('/api/teacher/lessons/upload', { method: 'POST', teacher: true, body: fd });
+    toast('Lesson published 🎉', 'ok');
+    ['tTitle', 'tTopic', 'tDesc', 'tUrl', 'tFileId', 'tPrice'].forEach(i => $(i).value = '');
+    $('tFile').value = ''; setMsg('tOut', '');
+    setTeacherTab('lessons'); await loadTeacherLessons();
+  }catch(e){ setMsg('tOut', '❌ ' + e.message, 'err'); }
+  finally{ busy(btn, false); }
 }
-async function loadTeacherLessons(){
-  const box=document.getElementById('tLessonsList');if(!box)return;box.textContent='Loading your lessons...';
-  try{const r=await fetch(apiUrl('/api/teacher/lessons'),{headers:teacherAuthHeaders()});const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not load lessons');const rows=d.lessons||[];
-    box.innerHTML=rows.length?rows.map(l=>`<div class="lesson-card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;"><div><strong>${escapeHtml(l.title)}</strong><div class="lesson-meta">${l.exam_level} • ${escapeHtml(l.subject)} • ${l.views||0} views</div></div><div><span class="badge">${l.is_free?'FREE':'PAID / LOCKED'}</span></div></div><div class="grid2" style="margin-top:10px;"><select id="access-${l.id}"><option value="true" ${l.is_free?'selected':''}>Free for students</option><option value="false" ${!l.is_free?'selected':''}>Paid / Locked</option></select><input id="price-${l.id}" value="${escapeHtml(l.price_label||'')}" placeholder="Price label / contact info"></div><div style="display:flex;gap:8px;margin-top:10px;"><button class="btn-ghost" onclick="saveLessonAccess(${l.id})">Save access</button><button class="btn-ghost" style="color:var(--red);" onclick="deleteTeacherLesson(${l.id})">Delete</button></div></div>`).join(''):'No lessons published yet.';
-  }catch(e){box.textContent='❌ '+e.message;}
+
+async function saveTeacherWorkspace(){
+  const name = $('workspaceTeacherName').value.trim();
+  if (name.length < 2){ setMsg('wsOut', 'Teacher name එක ඇතුළත් කරන්න.', 'err'); return; }
+  const subjects = [...document.querySelectorAll('#workspaceSubjects input:checked')].map(i => i.value);
+  try{
+    const d = await apiJson('/api/teacher/workspace', { method: 'PUT', teacher: true, json: { name, workspace_name: $('workspaceName').value.trim() || 'My Workspace', subjects } });
+    CURRENT_TEACHER = d.teacher; renderTeacherDash(); setMsg('wsOut', '✅ Workspace saved.', 'ok'); toast('Workspace saved', 'ok');
+  }catch(e){ setMsg('wsOut', e.message, 'err'); }
 }
-function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-async function saveLessonAccess(id){try{const r=await fetch(apiUrl('/api/teacher/lessons/'+id+'/access'),{method:'PATCH',headers:{...teacherAuthHeaders(),'Content-Type':'application/json'},body:JSON.stringify({is_free:document.getElementById('access-'+id).value==='true',price_label:document.getElementById('price-'+id).value})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Update failed');loadTeacherLessons();}catch(e){alert(e.message);}}
-async function deleteTeacherLesson(id){if(!confirm('Delete this lesson permanently?'))return;try{const r=await fetch(apiUrl('/api/teacher/account/lessons/'+id),{method:'DELETE',headers:teacherAuthHeaders()});const d=await r.json();if(!r.ok)throw Error(d.detail||'Delete failed');loadTeacherLessons();}catch(e){alert(e.message);}}
+
+async function copyCode(){
+  const code = $('tCode').textContent;
+  try{ await navigator.clipboard.writeText(code); toast('Code copied: ' + code, 'ok'); }
+  catch(_){ prompt('Copy this code:', code); }
+}
+
+async function regenCode(){
+  if (!confirm('අලුත් code එකක් හැදුවොත් දැනට unlock වී ඇති සියලු සිසුන් නැවත Lock වේ. දිගටම යනවාද?')) return;
+  try{
+    const d = await apiJson('/api/teacher/unlock-code/regenerate', { method: 'POST', teacher: true });
+    CURRENT_TEACHER.access_code = d.access_code; $('tCode').textContent = d.access_code;
+    T_STATS = Object.assign({}, T_STATS, { unlocked_students: 0 }); renderTeacherStats();
+    toast('New unlock code created', 'ok');
+  }catch(e){ toast(e.message, 'err'); }
+}
+
+async function changePassword(){
+  const cur = $('pwCur').value, nw = $('pwNew').value;
+  if (!cur || nw.length < 10){ setMsg('pwOut', 'Current password සහ අකුරු 10+ ක අලුත් password එකක් දාන්න.', 'err'); return; }
+  try{
+    await apiJson('/api/teacher/password', { method: 'POST', teacher: true, json: { current_password: cur, new_password: nw } });
+    $('pwCur').value = ''; $('pwNew').value = ''; setMsg('pwOut', '✅ Password updated.', 'ok');
+  }catch(e){ setMsg('pwOut', e.message, 'err'); }
+}
+
+/* ------------------------------------------------ welcome (first visit) */
+let W_LVL = 'AL';
+function pickWelcomeLevel(l){ W_LVL = l; document.querySelectorAll('#wLvl button').forEach(b => b.classList.toggle('active', b.dataset.lvl === l)); }
+function openWelcome(){
+  const n = localStorage.getItem('senara_stu_name') || '';
+  $('wName').value = n === 'Student' ? '' : n;
+  pickWelcomeLevel($('lvlSel').value);
+  $('welcomeDlg').showModal(); $('wName').focus();
+}
+function finishWelcome(){
+  const n = $('wName').value.trim();
+  if (!n){ $('wName').focus(); toast('නම ඇතුළත් කරන්න'); return; }
+  saveName(n); $('qName').value = n;
+  $('lvlSel').value = W_LVL; onLevelChange();
+  localStorage.setItem('senara_welcomed', '1'); $('welcomeDlg').close();
+  toast(`ආයුබෝවන්, ${n}! 🎓`, 'ok');
+}
+function skipWelcome(){ localStorage.setItem('senara_welcomed', '1'); $('welcomeDlg').close(); }
 
 
 const WEB_CODE = 'WEB-' + STUDENT_KEY.replace(/^stu_/i, '').toUpperCase();
@@ -936,7 +1526,7 @@ function setFeedScope(sc){
 
 async function connectSyncCode(codeOverride){
   const raw = (codeOverride || document.getElementById('syncCodeInput').value || '').trim().toUpperCase();
-  if (!raw){ alert('Bot එකෙන් /web ගහලා ගත්ත Sync Code එක ඇතුළත් කරන්න.'); return; }
+  if (!raw){ toast('Sync Code එක ඇතුළත් කරන්න.'); return; }
   if (raw === WEB_CODE){
     unlinkSyncCode();
     return;
@@ -987,7 +1577,7 @@ async function loadMyProfileHistory(){
     const d = await r.json();
     const qz = (d.profile && d.profile.recent_quizzes) || [];
     if (!qz.length){ hBox.innerHTML = ''; return; }
-    hBox.innerHTML = `<div style="background:var(--surface2); border:1px solid var(--line); border-radius:12px; padding:12px;"><div style="font-weight:700; font-size:13px; color:var(--accent); margin-bottom:6px;">📊 මගේ මෑත Quiz ප්‍රතිඵල</div>${qz.slice(0,4).map(x => `<div style="font-size:12.5px; color:var(--text); padding:3px 0;">• ${x.exam_level} ${x.subject} (${x.topic || 'Mix'}) — <strong>${x.score}/${x.total}</strong></div>`).join('')}</div>`;
+    hBox.innerHTML = `<div style="background:var(--surface2); border:1px solid var(--line); border-radius:12px; padding:12px;"><div style="font-weight:700; font-size:13px; color:var(--accent); margin-bottom:6px;">📊 මගේ මෑත Quiz ප්‍රතිඵල</div>${qz.slice(0,4).map(x => `<div style="font-size:12.5px; color:var(--text); padding:3px 0;">• ${esc(x.exam_level)} ${esc(x.subject)} (${esc(x.topic || 'Mix')}) — <strong>${x.score}/${x.total}</strong></div>`).join('')}</div>`;
   }catch(_){}
 }
 
@@ -1018,14 +1608,14 @@ async function loadBotFeed(silent=false){
     const badgeLbl = t => t==='mcq' ? '⚡ Quiz MCQ' : (t==='structured' ? '✍️ Structured' : (t==='essay' ? '📄 Essay' : (t==='web_qa' ? '🌐 Web Tutor' : '🤖 Bot Q&A')));
     box.innerHTML = items.map(it => `<div class="lesson-card" style="margin-top:10px;">
       <div class="lesson-meta" style="margin-top:0;">
-        <span class="badge">${badgeLbl(it.q_type)} • ${it.subject}</span>
-        <span>👤 ${it.student_name}</span>
-        ${it.topic ? `<span>📚 ${it.topic}</span>` : ''}
+        <span class="badge">${badgeLbl(it.q_type)} • ${esc(it.subject)}</span>
+        <span>👤 ${esc(it.student_name)}</span>
+        ${it.topic ? `<span>📚 ${esc(it.topic)}</span>` : ''}
       </div>
-      <div style="font-weight:700; margin-bottom:6px; white-space:pre-wrap;">❓ ${it.question}</div>
-      <div style="white-space:pre-wrap; font-size:13.5px; color:#dce4df; line-height:1.65;">${it.answer}</div>
+      <div style="font-weight:700; margin-bottom:6px; white-space:pre-wrap;">❓ ${esc(it.question)}</div>
+      <div style="white-space:pre-wrap; font-size:13.5px; color:#dce4df; line-height:1.65;">${esc(it.answer)}</div>
     </div>`).join('');
-  }catch(e){ if (!silent) box.innerHTML = '<div style="color:var(--red);">❌ ' + e.message + '</div>'; }
+  }catch(e){ if (!silent) box.innerHTML = '<div style="color:var(--red);">❌ ' + esc(e.message) + '</div>'; }
 }
 
 
@@ -1051,6 +1641,8 @@ async function boot(){
     history.replaceState({}, '', location.pathname);
   }
   updateSyncUI();
+  const savedLvl = localStorage.getItem('senara_level'); if (savedLvl) document.getElementById('lvlSel').value = savedLvl;
+  document.getElementById('pDate').value = localStorage.getItem('senara_exam_date') || '';
   const saved = localStorage.getItem('senara_stu_name') || 'Student';
   document.getElementById('qName').value = saved;
   document.getElementById('greetName').textContent = saved;
@@ -1065,8 +1657,13 @@ async function boot(){
   setInterval(refreshLiveBank, 30000);
   onLevelChange();
   setLang(LANG);
-  // Wake Render backend quietly
-  fetch(apiUrl('/api/health')).catch(()=>{});
+  apiJson('/api/health').then(h => { HEALTH = h; setAuthMode(T_MODE); }).catch(() => {});
+  refreshProStatus();
+  const h = location.hash.replace('#', '');
+  if (localStorage.getItem('senara_teacher_unlocked') === '1' || localStorage.getItem(TEACHER_TOKEN_KEY) || h === 'teacher') revealTeacher();
+  if (h && document.getElementById('view-' + h)) go(h);
+  else if (!localStorage.getItem('senara_welcomed') && !localStorage.getItem('senara_stu_name')) openWelcome();
+  window.addEventListener('hashchange', () => { const x = location.hash.replace('#', ''); if (x && document.getElementById('view-' + x)) go(x); });
 }
 
 boot();

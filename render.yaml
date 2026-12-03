@@ -6,3 +6,24 @@ services:
     plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_STORAGE_CHANNEL_ID
+        sync: false
+      - key: ADMIN_CHAT_ID
+        sync: false
+      - key: ADMIN_SECRET            # long random string; admin/bot endpoints stay off without it
+        sync: false
+      - key: TEACHER_TOKEN_SECRET    # long random string; keep stable or teachers are signed out on restart
+        sync: false
+      - key: TEACHER_SECRET          # teacher INVITE CODE for sign-up (share only with teachers you trust)
+        sync: false
+      - key: PRO_PRICE_LKR
+        value: "490"
+      - key: PAY_INSTRUCTIONS        # bank / eZ Cash details shown on the Pro page
+        sync: false
