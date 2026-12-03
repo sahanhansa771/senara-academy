@@ -367,10 +367,151 @@
     .anim-in { opacity: 1 !important; transform: none !important; transition: none !important; }
     #senaraCursor { display: none !important; }
   }
+
+  /* === SENARA v4.8 Modern Homepage Animations === */
+  #view-home { position: relative; }
+  .home-aurora {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .home-aurora span {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(88px);
+    opacity: 0.22;
+    will-change: transform;
+  }
+  .home-aurora .orb1 {
+    width: 360px; height: 360px;
+    top: -90px; right: 6%;
+    background: radial-gradient(circle, #e57a2e, transparent 70%);
+    animation: auroraDrift1 16s ease-in-out infinite alternate;
+  }
+  .home-aurora .orb2 {
+    width: 320px; height: 320px;
+    bottom: 8%; left: 18%;
+    background: radial-gradient(circle, #22c55e, transparent 70%);
+    opacity: 0.12;
+    animation: auroraDrift2 20s ease-in-out infinite alternate;
+  }
+  .home-aurora .orb3 {
+    width: 280px; height: 280px;
+    top: 38%; right: 26%;
+    background: radial-gradient(circle, #6366f1, transparent 70%);
+    opacity: 0.11;
+    animation: auroraDrift1 22s ease-in-out infinite alternate-reverse;
+  }
+  @keyframes auroraDrift1 {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    50% { transform: translate3d(-42px, 34px, 0) scale(1.12); }
+    100% { transform: translate3d(28px, -22px, 0) scale(0.94); }
+  }
+  @keyframes auroraDrift2 {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    50% { transform: translate3d(48px, -30px, 0) scale(1.14); }
+    100% { transform: translate3d(-24px, 26px, 0) scale(0.95); }
+  }
+  main, aside { position: relative; z-index: 1; }
+
+  /* 3D Tilt + Cursor Spotlight on Homepage Cards */
+  #view-home .paper-card,
+  #view-home .pomo-card,
+  #view-home .sub-card,
+  #view-home .teacher-card {
+    position: relative;
+    overflow: hidden;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  #view-home .pomo-card::before,
+  #view-home .sub-card::before,
+  #view-home .teacher-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+    opacity: 0;
+    transition: opacity 0.32s ease;
+    background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(229,122,46,0.18), transparent 68%);
+  }
+  #view-home .pomo-card:hover::before,
+  #view-home .sub-card:hover::before,
+  #view-home .teacher-card:hover::before {
+    opacity: 1;
+  }
+
+  /* Paper Card diagonal sheen sweep */
+  #view-home .paper-card::after {
+    content: "";
+    position: absolute;
+    top: -40%; left: -60%;
+    width: 42%; height: 180%;
+    background: linear-gradient(105deg, transparent 20%, rgba(255,255,255,0.42) 50%, transparent 80%);
+    transform: rotate(12deg);
+    pointer-events: none;
+    animation: paperSheen 7.5s ease-in-out infinite;
+  }
+  @keyframes paperSheen {
+    0%, 72% { left: -65%; opacity: 0; }
+    82% { opacity: 0.7; }
+    100% { left: 135%; opacity: 0; }
+  }
+
+  /* Countdown ring subtle pulse */
+  @keyframes ringPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(229,122,46,0.34); }
+    50% { box-shadow: 0 0 0 10px rgba(229,122,46,0); }
+  }
+  #view-home .days-ring {
+    animation: senaraFloat 4.2s ease-in-out infinite, ringPulse 3.4s ease-in-out infinite;
+  }
+
+  /* Subject card icon spring pop on hover */
+  #view-home .sub-card .sub-ico {
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  #view-home .sub-card:hover .sub-ico {
+    transform: scale(1.16) rotate(-6deg);
+  }
+
+  /* Live pulse dot for (+N Live) badges */
+  @keyframes liveDotPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.75); }
+  }
+  .live-dot {
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+    margin-right: 4px;
+    vertical-align: middle;
+    box-shadow: 0 0 8px rgba(34,197,94,0.85);
+    animation: liveDotPulse 1.8s ease-in-out infinite;
+  }
+
+  /* Kinetic greeting reveal */
+  @keyframes greetReveal {
+    0% { opacity: 0; transform: translateY(14px); letter-spacing: 0.04em; }
+    100% { opacity: 1; transform: translateY(0); letter-spacing: normal; }
+  }
+  #greetName {
+    display: inline-block;
+    animation: greetReveal 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .home-aurora span, #view-home .paper-card::after, .live-dot, #greetName { animation: none !important; }
+  }
 </style>
 </head>
 <body>
 <div id="senaraCursor" aria-hidden="true"></div>
+<div class="home-aurora" aria-hidden="true"><span class="orb1"></span><span class="orb2"></span><span class="orb3"></span></div>
 <aside aria-label="Main navigation">
   <div class="brand secret-logo" id="logoSide">
     <div class="brand-mark">S</div>
@@ -2705,6 +2846,27 @@ async function boot(){
       const btn = e.target && e.target.closest && e.target.closest('.btn-accent');
       if (btn) btn.style.transform = '';
     }, { passive: true });
+
+    // 3D Tilt + Cursor Spotlight on Homepage Cards
+    const tiltSel = '#view-home .paper-card, #view-home .pomo-card, #view-home .sub-card, #view-home .teacher-card';
+    document.addEventListener('mousemove', e => {
+      const card = e.target && e.target.closest && e.target.closest(tiltSel);
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      card.style.setProperty('--mx', x + 'px');
+      card.style.setProperty('--my', y + 'px');
+      const rx = ((y / r.height) - 0.5) * -5.5;
+      const ry = ((x / r.width) - 0.5) * 5.5;
+      card.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-3px)`;
+    }, { passive: true });
+    document.addEventListener('mouseout', e => {
+      const card = e.target && e.target.closest && e.target.closest(tiltSel);
+      if (card && (!e.relatedTarget || !card.contains(e.relatedTarget))){
+        card.style.transform = '';
+      }
+    }, { passive: true });
+
   }
 })();
 
