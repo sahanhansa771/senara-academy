@@ -99,6 +99,20 @@
   .badge { background: rgba(229, 122, 46, 0.16); color: var(--accent); padding: 3px 9px; border-radius: 999px; font-weight: 700; font-size: 11.5px; }
   .video-wrap { width: 100%; border-radius: 12px; overflow: hidden; background: #000; margin-top: 10px; border: 1px solid var(--line); }
   .video-wrap video, .video-wrap iframe { width: 100%; max-height: 420px; display: block; border: 0; }
+  .yt-protect { position: relative; width: 100%; background: #000; border-radius: 12px; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  .yt-stage { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; overflow: hidden; }
+  .yt-stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; border: 0; pointer-events: none; }
+  .yt-shield { position: absolute; inset: 0; z-index: 4; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .yt-bigplay { width: 58px; height: 58px; border-radius: 50%; background: rgba(229,122,46,0.92); color: #fff; font-size: 24px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 24px rgba(0,0,0,0.55); transition: opacity .2s, transform .2s; }
+  .yt-protect.playing .yt-bigplay { opacity: 0; transform: scale(0.85); pointer-events: none; }
+  .yt-wm { position: absolute; z-index: 5; pointer-events: none; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: rgba(255,255,255,0.28); text-shadow: 0 1px 3px rgba(0,0,0,0.75); padding: 3px 7px; border-radius: 6px; transition: top .6s ease, left .6s ease; }
+  .yt-bar { position: relative; z-index: 6; display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: #10141c; border-top: 1px solid rgba(255,255,255,0.08); flex-wrap: nowrap; }
+  .yt-bar button { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #eef2f7; border-radius: 7px; padding: 5px 8px; font-size: 12px; font-weight: 700; cursor: pointer; line-height: 1; white-space: nowrap; }
+  .yt-bar button:hover { background: rgba(229,122,46,0.28); border-color: rgba(229,122,46,0.55); }
+  .yt-seek { flex: 1; min-width: 70px; accent-color: #e57a2e; cursor: pointer; height: 5px; }
+  .yt-time { font-size: 11.5px; color: #b8c2d0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .yt-protect:fullscreen { display: flex; flex-direction: column; border-radius: 0; background: #000; }
+  .yt-protect:fullscreen .yt-stage { flex: 1; aspect-ratio: auto; }
   button, input, select, textarea { min-height: 42px; }
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   @media (max-width: 560px) { main { padding: 18px 12px 60px; } .panel { padding: 16px; } .nav-btn { font-size: 12px; } .topbar { align-items: flex-start; } .xp-val { font-size: 23px; } .paper-card { padding: 18px; } .paper-title { font-size: 23px; } }
@@ -1041,15 +1055,132 @@ async function submitPro(){
 }
 
 /* ------------------------------------------------ Lessons (students) */
-function ytEmbedUrl(u){
+function ytVideoId(u){
   const m = (u || '').match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
-  return m ? 'https://www.youtube-nocookie.com/embed/' + m[1] + '?rel=0' : '';
+  return m ? m[1] : '';
+}
+function ytEmbedUrl(u){
+  const id = ytVideoId(u);
+  return id ? 'https://www.youtube-nocookie.com/embed/' + id + '?rel=0' : '';
+}
+
+let _ytApiPromise = null;
+function loadYtApi(){
+  if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+  if (_ytApiPromise) return _ytApiPromise;
+  _ytApiPromise = new Promise(resolve => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { if (prev) prev(); resolve(window.YT); };
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(s);
+  });
+  return _ytApiPromise;
+}
+
+function fmtSec(sec){
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+}
+
+function mountProtectedYouTube(slot, videoId){
+  const uid = 'ytp_' + Math.random().toString(36).slice(2, 9);
+  const wmCode = (typeof activeCode === 'function' ? activeCode() : STUDENT_KEY) || 'SENARA';
+  slot.innerHTML = `<div class="video-wrap"><div class="yt-protect" id="${uid}_wrap" oncontextmenu="return false;">
+    <div class="yt-stage">
+      <div id="${uid}_host"></div>
+      <div class="yt-shield" id="${uid}_shield" oncontextmenu="return false;" title="Play / Pause"><div class="yt-bigplay">▶</div></div>
+      <div class="yt-wm" id="${uid}_wm" style="top:12%;left:8%;">${esc(wmCode)} · SENARA</div>
+    </div>
+    <div class="yt-bar" oncontextmenu="return false;">
+      <button type="button" id="${uid}_play" title="Play / Pause">▶</button>
+      <button type="button" id="${uid}_rw" title="-10s">-10s</button>
+      <button type="button" id="${uid}_fw" title="+10s">+10s</button>
+      <input type="range" class="yt-seek" id="${uid}_seek" min="0" max="1000" value="0">
+      <span class="yt-time" id="${uid}_time">0:00 / 0:00</span>
+      <button type="button" id="${uid}_spd" title="Playback Speed">1x</button>
+      <button type="button" id="${uid}_mute" title="Mute / Unmute">🔊</button>
+      <button type="button" id="${uid}_fs" title="Fullscreen">⛶</button>
+    </div>
+  </div></div>`;
+
+  const wrap = $(uid + '_wrap'), shield = $(uid + '_shield'), wm = $(uid + '_wm');
+  const bPlay = $(uid + '_play'), bRw = $(uid + '_rw'), bFw = $(uid + '_fw');
+  const seek = $(uid + '_seek'), tLbl = $(uid + '_time'), bSpd = $(uid + '_spd'), bMute = $(uid + '_mute'), bFs = $(uid + '_fs');
+  const speeds = [1, 1.25, 1.5, 2, 0.75];
+  let spdIdx = 0, player = null, dragging = false;
+
+  const moveWm = () => {
+    if (!document.body.contains(wm)) return;
+    wm.style.top = (10 + Math.floor(Math.random() * 68)) + '%';
+    wm.style.left = (6 + Math.floor(Math.random() * 58)) + '%';
+  };
+  const wmTimer = setInterval(() => { if (!document.body.contains(wrap)) { clearInterval(wmTimer); return; } moveWm(); }, 12000);
+
+  loadYtApi().then(YT => {
+    if (!document.body.contains(wrap)) return;
+    player = new YT.Player(uid + '_host', {
+      host: 'https://www.youtube-nocookie.com',
+      videoId,
+      playerVars: { controls: 0, modestbranding: 1, rel: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, origin: location.origin },
+      events: {
+        onReady: () => {
+          try {
+            const ifr = player.getIframe();
+            if (ifr) ifr.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+          } catch(_){}
+        },
+        onStateChange: e => {
+          const playing = (e.data === YT.PlayerState.PLAYING);
+          wrap.classList.toggle('playing', playing);
+          bPlay.textContent = playing ? '⏸' : '▶';
+        }
+      }
+    });
+    const tick = setInterval(() => {
+      if (!document.body.contains(wrap)) { clearInterval(tick); return; }
+      if (!player || typeof player.getDuration !== 'function') return;
+      const dur = player.getDuration() || 0;
+      const cur = player.getCurrentTime() || 0;
+      if (dur > 0 && !dragging) seek.value = String(Math.round((cur / dur) * 1000));
+      tLbl.textContent = `${fmtSec(cur)} / ${fmtSec(dur)}`;
+    }, 500);
+  });
+
+  const togglePlay = () => {
+    if (!player || typeof player.getPlayerState !== 'function') return;
+    if (player.getPlayerState() === 1) player.pauseVideo(); else player.playVideo();
+  };
+  shield.onclick = togglePlay;
+  bPlay.onclick = togglePlay;
+  bRw.onclick = () => { if (player && player.seekTo) player.seekTo(Math.max(0, (player.getCurrentTime() || 0) - 10), true); };
+  bFw.onclick = () => { if (player && player.seekTo) player.seekTo(Math.min(player.getDuration() || 0, (player.getCurrentTime() || 0) + 10), true); };
+  seek.oninput = () => { dragging = true; };
+  seek.onchange = () => {
+    dragging = false;
+    if (player && player.getDuration) player.seekTo((Number(seek.value) / 1000) * (player.getDuration() || 0), true);
+  };
+  bSpd.onclick = () => {
+    spdIdx = (spdIdx + 1) % speeds.length;
+    const sp = speeds[spdIdx];
+    bSpd.textContent = sp + 'x';
+    if (player && player.setPlaybackRate) player.setPlaybackRate(sp);
+  };
+  bMute.onclick = () => {
+    if (!player || !player.isMuted) return;
+    if (player.isMuted()){ player.unMute(); bMute.textContent = '🔊'; }
+    else { player.mute(); bMute.textContent = '🔇'; }
+  };
+  bFs.onclick = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+    else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(()=>{});
+    else if (wrap.webkitRequestFullscreen) wrap.webkitRequestFullscreen();
+  };
 }
 
 function playerHtml(info){
   if (info.kind === 'url'){
-    const yt = ytEmbedUrl(info.url);
-    if (yt) return `<div class="video-wrap"><iframe height="320" src="${esc(yt)}" title="Lesson video" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
     if (/^https?:\/\//i.test(info.url)) return `<div class="video-wrap"><video controls controlsList="nodownload" playsinline oncontextmenu="return false;" src="${esc(info.url)}"></video></div>`;
     return '<div class="lock-box">This video link is not valid. Please tell the teacher.</div>';
   }
@@ -1145,7 +1276,10 @@ async function playLesson(id, card){
   busy(btn, true, '⏳ ...');
   try{
     const info = await apiJson(`/api/lessons/${id}/play?student_key=${encodeURIComponent(STUDENT_KEY)}`, { teacher: true, expire: false });
-    card.querySelector('.player-slot').innerHTML = playerHtml(info);
+    const slot = card.querySelector('.player-slot');
+    const ytId = info.kind === 'url' ? ytVideoId(info.url) : '';
+    if (ytId) mountProtectedYouTube(slot, ytId);
+    else slot.innerHTML = playerHtml(info);
     btn.hidden = true;
   }catch(e){ toast(e.message, 'err'); if (e.status === 403) loadLessons(); }
   finally{ busy(btn, false); }
