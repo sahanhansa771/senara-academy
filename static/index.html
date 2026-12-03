@@ -113,6 +113,13 @@
   .yt-time { font-size: 11.5px; color: #b8c2d0; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .yt-protect:fullscreen { display: flex; flex-direction: column; border-radius: 0; background: #000; }
   .yt-protect:fullscreen .yt-stage { flex: 1; aspect-ratio: auto; }
+  .teacher-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+  .teacher-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; cursor: pointer; transition: transform .16s ease, border-color .16s ease, background .16s ease; display: flex; flex-direction: column; gap: 10px; }
+  .teacher-card:hover { transform: translateY(-2px); border-color: var(--accent); background: var(--surface2); }
+  .t-card-head { display: flex; align-items: center; gap: 12px; }
+  .t-avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(229,122,46,0.65); background: rgba(229,122,46,0.16); color: var(--accent); font-weight: 800; font-size: 20px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
+  .t-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .teacher-hero { background: linear-gradient(135deg, rgba(229,122,46,0.12), rgba(20,25,35,0.92)); border: 1px solid rgba(229,122,46,0.38); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
   button, input, select, textarea { min-height: 42px; }
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   @media (max-width: 560px) { main { padding: 18px 12px 60px; } .panel { padding: 16px; } .nav-btn { font-size: 12px; } .topbar { align-items: flex-start; } .xp-val { font-size: 23px; } .paper-card { padding: 18px; } .paper-title { font-size: 23px; } }
@@ -276,6 +283,14 @@
 
     <div style="font-size:14px; color:var(--muted); margin-bottom:10px;" data-i18n="pick_sub">විෂයක් තෝරා ක්ෂණිකව පුහුණු වන්න (Offline Bank + AI)</div>
     <div class="sub-grid" id="homeSubjects"></div>
+
+    <div id="homeTeachersSection" style="margin-top:26px;" hidden>
+      <div class="row-between" style="margin-bottom:10px;">
+        <div style="font-size:15px; font-weight:700;">👨‍🏫 අපේ ගුරුවරු (Teachers &amp; Classes)</div>
+        <button class="btn-ghost btn-sm" onclick="go('lessons')">සියලුම පාඩම් →</button>
+      </div>
+      <div class="teacher-grid" id="homeTeachers"></div>
+    </div>
   </section>
 
   <!-- QUIZ VIEW -->
@@ -447,6 +462,7 @@
         <button class="btn-ghost btn-sm" onclick="loadLessons()">🔄 Refresh</button>
       </div>
 
+      <div id="selectedTeacherBanner" hidden style="margin-top:14px;"></div>
       <div class="unlock-bar">
         <label for="unlockCode" style="margin:0; font-size:13px; color:var(--text);">🔑 Unlock Code</label>
         <input id="unlockCode" placeholder="e.g. 7F3A9C" maxlength="12" autocomplete="off" onkeydown="if(event.key==='Enter')unlockWithCode()">
@@ -597,6 +613,16 @@
       <!-- workspace -->
       <div class="panel" id="tab-workspace" hidden>
         <h3 style="margin:0 0 10px;">Your workspace</h3>
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;flex-wrap:wrap;">
+          <div class="t-avatar" id="wsPhotoPreview" style="width:68px;height:68px;font-size:24px;">👨‍🏫</div>
+          <div style="flex:1;min-width:200px;">
+            <label for="workspacePhotoFile" style="margin-bottom:4px;">📸 Profile Photo (Homepage Teacher Card එකේ පෙනේ)</label>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input id="workspacePhotoFile" type="file" accept="image/*" onchange="onTeacherPhotoPick(this)" style="max-width:260px;">
+              <button type="button" class="btn-ghost btn-sm" onclick="clearTeacherPhoto()">Remove</button>
+            </div>
+          </div>
+        </div>
         <div class="grid2">
           <div><label for="workspaceTeacherName">Teacher name (students see this)</label><input id="workspaceTeacherName"></div>
           <div><label for="workspaceName">Workspace name</label><input id="workspaceName" placeholder="e.g. Kasun Bio Class"></div>
@@ -1277,6 +1303,7 @@ function renderLessons(){
     return `<div class="sub-card" role="button" tabindex="0" onclick="pickLessonSubject('${esc(s.name)}')" onkeydown="if(event.key==='Enter')pickLessonSubject('${esc(s.name)}')" style="${active ? 'border-color:var(--accent); background:var(--surface2);' : ''}"><div class="sub-head" style="margin:0;"><div class="sub-ico">${ICONS[s.id] || '🎬'}</div><div><div style="font-weight:700;font-size:15px;">${esc(LANG === 'si' ? s.nameSi : s.name)}</div><div class="muted small">${cnt} Recordings</div></div></div></div>`;
   }).join('');
   const tf = $('lesTeacher').value;
+  renderSelectedTeacherBanner(tf);
   let rows = LES_CACHE.filter(l =>
     (!ACTIVE_LESSON_SUB || (l.subject || '').toLowerCase() === ACTIVE_LESSON_SUB.toLowerCase()) &&
     (!tf || String(l.teacher_id || 0) === tf) &&
@@ -1474,6 +1501,8 @@ function renderTeacherDash(){
   $('teacherWelcome').textContent = `${t.name} • ${t.email}`;
   $('workspaceTeacherName').value = t.name; $('workspaceName').value = t.workspace_name || '';
   if ($('workspaceBank')) $('workspaceBank').value = t.bank_details || '';
+  window._wsPhotoData = t.profile_photo || '';
+  renderWsPhotoPreview(window._wsPhotoData, t.name);
   if ($('workspaceDefaultDays')) $('workspaceDefaultDays').value = (t.default_access_days !== undefined && t.default_access_days !== null) ? t.default_access_days : 30;
   loadTeacherStudents();
   renderSubjectChips();
@@ -1659,9 +1688,167 @@ async function saveTeacherWorkspace(){
   if (name.length < 2){ setMsg('wsOut', 'Teacher name එක ඇතුළත් කරන්න.', 'err'); return; }
   const subjects = [...document.querySelectorAll('#workspaceSubjects input:checked')].map(i => i.value);
   try{
-    const d = await apiJson('/api/teacher/workspace', { method: 'PUT', teacher: true, json: { name, workspace_name: $('workspaceName').value.trim() || 'My Workspace', subjects, bank_details: ($('workspaceBank')?.value || '').trim(), default_access_days: Number($('workspaceDefaultDays')?.value || 30) } });
+    const d = await apiJson('/api/teacher/workspace', { method: 'PUT', teacher: true, json: { name, workspace_name: $('workspaceName').value.trim() || 'My Workspace', subjects, bank_details: ($('workspaceBank')?.value || '').trim(), default_access_days: Number($('workspaceDefaultDays')?.value || 30), profile_photo: window._wsPhotoData !== undefined ? window._wsPhotoData : null } });
     CURRENT_TEACHER = d.teacher; renderTeacherDash(); setMsg('wsOut', '✅ Workspace saved.', 'ok'); toast('Workspace saved', 'ok');
   }catch(e){ setMsg('wsOut', e.message, 'err'); }
+}
+
+
+let PUBLIC_TEACHERS = [];
+
+function teacherAvatarHtml(photo, name, size=56){
+  const ini = String(name || 'T').trim().slice(0, 1).toUpperCase() || 'T';
+  if (photo && photo.startsWith('data:image/')){
+    return `<div class="t-avatar" style="width:${size}px;height:${size}px;"><img src="${photo}" alt="${esc(name)}"></div>`;
+  }
+  return `<div class="t-avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size*0.36)}px;">${esc(ini)}</div>`;
+}
+
+function renderWsPhotoPreview(photo, name){
+  const el = $('wsPhotoPreview'); if (!el) return;
+  if (photo && photo.startsWith('data:image/')){
+    el.innerHTML = `<img src="${photo}" alt="Profile">`;
+  } else {
+    el.textContent = (String(name || 'T').trim().slice(0, 1).toUpperCase()) || '👨‍🏫';
+  }
+}
+
+function onTeacherPhotoPick(input){
+  const f = input.files && input.files[0]; if (!f) return;
+  if (f.size > 5 * 1024 * 1024){ toast('Photo must be under 5 MB', 'err'); return; }
+  const rd = new FileReader();
+  rd.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const sz = 240, c = document.createElement('canvas');
+      c.width = sz; c.height = sz;
+      const side = Math.min(img.width, img.height);
+      const sx = (img.width - side) / 2, sy = (img.height - side) / 2;
+      c.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, sz, sz);
+      window._wsPhotoData = c.toDataURL('image/jpeg', 0.8);
+      renderWsPhotoPreview(window._wsPhotoData, $('workspaceTeacherName')?.value || 'T');
+    };
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+}
+
+function clearTeacherPhoto(){
+  window._wsPhotoData = '';
+  if ($('workspacePhotoFile')) $('workspacePhotoFile').value = '';
+  renderWsPhotoPreview('', $('workspaceTeacherName')?.value || 'T');
+}
+
+async function loadHomeTeachers(){
+  const sec = $('homeTeachersSection'), box = $('homeTeachers');
+  if (!sec || !box) return;
+  try{
+    const d = await apiJson('/api/teachers/public?student_key=' + encodeURIComponent(STUDENT_KEY), { expire: false });
+    PUBLIC_TEACHERS = d.teachers || [];
+    if (!PUBLIC_TEACHERS.length){ sec.hidden = true; return; }
+    sec.hidden = false;
+    box.innerHTML = PUBLIC_TEACHERS.map(t => {
+      const subs = (t.subjects || []).slice(0, 3).map(s => `<span class="badge">${esc(s)}</span>`).join(' ');
+      let statusBadge = `<span class="badge">🎬 ${t.total_lessons} පාඩම්</span>`;
+      if (t.unlocked){
+        let dl = 'Unlocked';
+        if (t.access_expires_at){
+          const n = Math.max(0, Math.ceil((new Date(t.access_expires_at) - Date.now()) / 86400000));
+          dl = n > 0 ? `${n}d left` : 'Unlocked';
+        }
+        statusBadge = `<span class="badge free">🔓 ${esc(dl)}</span>`;
+      } else if (t.payment_pending){
+        statusBadge = `<span class="badge paid">⏳ Pending</span>`;
+      }
+      return `<div class="teacher-card" role="button" tabindex="0" onclick="openTeacherProfile(${t.id})" onkeydown="if(event.key==='Enter')openTeacherProfile(${t.id})">
+        <div class="t-card-head">
+          ${teacherAvatarHtml(t.profile_photo, t.name, 56)}
+          <div style="min-width:0;flex:1;">
+            <div style="font-weight:700;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.name)}</div>
+            <div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.workspace_name || 'SENARA Teacher')}</div>
+          </div>
+        </div>
+        ${subs ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">${subs}</div>` : ''}
+        <div class="row-between" style="margin-top:auto;padding-top:4px;">
+          <span class="muted small">🟢 ${t.free_lessons} Free · 🔒 ${t.paid_lessons} Paid</span>
+          ${statusBadge}
+        </div>
+      </div>`;
+    }).join('');
+    const tf = $('lesTeacher')?.value || '';
+    if (tf) renderSelectedTeacherBanner(tf);
+  }catch(_){}
+}
+
+async function openTeacherProfile(teacherId){
+  ACTIVE_LESSON_SUB = '';
+  LES_ACCESS = 'all';
+  document.querySelectorAll('#lesAccessSeg button').forEach(b => b.classList.toggle('active', b.dataset.acc === 'all'));
+  go('lessons');
+  await loadLessons();
+  const sel = $('lesTeacher');
+  if (sel){
+    if (![...sel.options].some(o => o.value === String(teacherId))){
+      const t = PUBLIC_TEACHERS.find(x => x.id === teacherId);
+      if (t){ const opt = document.createElement('option'); opt.value = String(teacherId); opt.textContent = t.name; sel.appendChild(opt); }
+    }
+    sel.value = String(teacherId);
+  }
+  renderLessons();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function clearTeacherFilter(){
+  if ($('lesTeacher')) $('lesTeacher').value = '';
+  renderLessons();
+}
+
+function renderSelectedTeacherBanner(teacherIdStr){
+  const box = $('selectedTeacherBanner'); if (!box) return;
+  const tid = Number(teacherIdStr || 0);
+  if (!tid){ box.hidden = true; box.innerHTML = ''; return; }
+  const t = PUBLIC_TEACHERS.find(x => x.id === tid);
+  if (!t){ box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  const subs = (t.subjects || []).map(s => `<span class="badge">${esc(s)}</span>`).join(' ');
+  let accHtml = '';
+  if (t.unlocked){
+    let dl = 'Lifetime';
+    if (t.access_expires_at){
+      const n = Math.max(0, Math.ceil((new Date(t.access_expires_at) - Date.now()) / 86400000));
+      dl = `${n} days left (${t.access_expires_at.slice(0,10)})`;
+    }
+    accHtml = `<div style="margin-top:10px;color:var(--green);font-weight:700;font-size:13.5px;">🔓 මෙම ගුරුතුමාගේ Paid පාඩම් ඔබට Unlock වී ඇත — ${esc(dl)}</div>`;
+  } else {
+    const bankBox = t.bank_details ? `<div style="margin-top:10px;padding:10px;border-radius:10px;background:rgba(0,0,0,0.28);border:1px solid var(--line);font-size:13px;white-space:pre-wrap;">🏦 <strong>Bank Payment Details:</strong><br>${esc(t.bank_details)}</div>` : '';
+    const pend = t.payment_pending ? `<div style="margin-top:8px;color:var(--accent);font-weight:600;font-size:13px;">⏳ ඔබගේ Bank Payment ඉල්ලීම ගුරුතුමාගේ අනුමැතිය බලාපොරොත්තුවෙන් පවතී!</div>` : '';
+    accHtml = `${bankBox}${pend}<details style="margin-top:10px;"><summary style="cursor:pointer;font-weight:700;color:var(--accent);font-size:13.5px;">💳 ${esc(t.name)} වෙත Bank Payment / Slip යවන්න (Paid පාඩම් Unlock කරගන්න)</summary>
+      <div style="margin-top:10px;padding:12px;border-radius:10px;background:rgba(0,0,0,0.28);border:1px solid var(--line);">
+        <div class="muted small" style="margin-bottom:8px;">ඔබේ Student ID: <code>${esc(STUDENT_KEY)}</code></div>
+        <div class="grid2">
+          <div><label>ඔබේ නම</label><input id="payName-t${t.id}" value="${esc(localStorage.getItem('senara_stu_name') || '')}" placeholder="උදා: Kavindu Perera"></div>
+          <div><label>WhatsApp / Phone</label><input id="payPhone-t${t.id}" placeholder="07X XXX XXXX"></div>
+        </div>
+        <div class="field"><label>Bank Transfer Ref / Note</label><input id="payRef-t${t.id}" placeholder="උදා: BOC Ref 994821 · Monthly Class"></div>
+        <div class="field"><label>Payment Slip Photo (optional)</label><input id="paySlip-t${t.id}" type="file" accept="image/*"></div>
+        <button class="btn-accent btn-sm" style="margin-top:8px;" onclick="submitBankPayment(${t.id}, 't${t.id}')">📤 ගුරුතුමාට යවන්න</button>
+        <div id="payOut-t${t.id}" class="form-msg" role="status"></div>
+      </div></details>`;
+  }
+  box.innerHTML = `<div class="teacher-hero">
+    <div class="row-between" style="align-items:flex-start;gap:12px;flex-wrap:wrap;">
+      <div class="t-card-head">
+        ${teacherAvatarHtml(t.profile_photo, t.name, 64)}
+        <div>
+          <div style="font-size:18px;font-weight:800;">${esc(t.name)}</div>
+          <div class="muted small">${esc(t.workspace_name || 'SENARA Teacher')} · 🟢 ${t.free_lessons} Free · 🔒 ${t.paid_lessons} Paid</div>
+          ${subs ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${subs}</div>` : ''}
+        </div>
+      </div>
+      <button class="btn-ghost btn-sm" onclick="clearTeacherFilter()">← සියලුම ගුරුවරු</button>
+    </div>
+    ${accHtml}
+  </div>`;
 }
 
 async function copyStudentId(){
@@ -1707,7 +1894,7 @@ async function submitBankPayment(teacherId, lessonId){
     });
     setMsg('payOut-' + lessonId, '✅ ගුරුතුමාට යැව්වා! අනුමත කළ සැනින් පාඩම් unlock වේ.', 'ok');
     toast('Payment request sent 🎉', 'ok');
-    setTimeout(loadLessons, 800);
+    setTimeout(() => { loadLessons(); loadHomeTeachers(); }, 800);
   }catch(e){ setMsg('payOut-' + lessonId, '❌ ' + e.message, 'err'); }
 }
 
@@ -2044,6 +2231,7 @@ async function boot(){
   setLang(LANG);
   apiJson('/api/health').then(h => { HEALTH = h; setAuthMode(T_MODE); }).catch(() => {});
   refreshProStatus();
+  loadHomeTeachers();
   const h = location.hash.replace('#', '');
   if (localStorage.getItem('senara_teacher_unlocked') === '1' || localStorage.getItem(TEACHER_TOKEN_KEY) || h === 'teacher') revealTeacher();
   if (h && document.getElementById('view-' + h)) go(h);

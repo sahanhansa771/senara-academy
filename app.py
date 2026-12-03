@@ -424,6 +424,7 @@ class TeacherWorkspaceUpdate(BaseModel):
     subjects: List[str] = []
     bank_details: str = ""
     default_access_days: int = 30
+    profile_photo: Optional[str] = None
 
 
 class LessonAccessUpdate(BaseModel):
@@ -464,7 +465,7 @@ def teacher_me(teacher=Depends(_current_teacher)):
 
 @app.put("/api/teacher/workspace")
 def teacher_workspace(req: TeacherWorkspaceUpdate, teacher=Depends(_current_teacher)):
-    updated = db.update_teacher(teacher["id"], req.name.strip(), req.workspace_name.strip() or "My Workspace", json.dumps(req.subjects[:20]), bank_details=req.bank_details.strip(), default_access_days=req.default_access_days)
+    updated = db.update_teacher(teacher["id"], req.name.strip(), req.workspace_name.strip() or "My Workspace", json.dumps(req.subjects[:20]), bank_details=req.bank_details.strip(), default_access_days=req.default_access_days, profile_photo=req.profile_photo)
     return {"ok": True, "teacher": updated}
 
 
@@ -569,6 +570,19 @@ def _lesson_locked(lesson: Dict[str, Any], unlocked: set, teacher: Optional[Dict
     if teacher and lesson.get("teacher_id") == teacher["id"]:
         return False  # teachers can always preview their own paid lessons
     return lesson.get("teacher_id") not in unlocked
+
+
+@app.get("/api/teachers/public")
+def get_public_teachers(student_key: str = ""):
+    teachers = db.list_public_teachers()
+    unlocked_map = db.unlocked_teacher_map(student_key)
+    pending_tids = db.pending_teacher_ids(student_key)
+    for t in teachers:
+        tid = t["id"]
+        t["unlocked"] = tid in unlocked_map
+        t["access_expires_at"] = unlocked_map.get(tid, "")
+        t["payment_pending"] = tid in pending_tids
+    return {"ok": True, "teachers": teachers}
 
 
 @app.get("/api/lessons")

@@ -653,6 +653,7 @@ def _migrate_v4() -> None:
     for table, col, decl in [
         ("teachers", "bank_details", "TEXT DEFAULT ''"),
         ("teachers", "default_access_days", "INTEGER DEFAULT 30"),
+        ("teachers", "profile_photo", "TEXT DEFAULT ''"),
         ("student_unlocks", "expires_at", "TEXT DEFAULT ''"),
         ("student_unlocks", "student_name", "TEXT DEFAULT ''"),
         ("student_unlocks", "student_phone", "TEXT DEFAULT ''"),
@@ -779,6 +780,7 @@ def _teacher_public(row: Dict[str, Any]) -> Dict[str, Any]:
         "access_code": row.get("access_code") or "",
         "bank_details": row.get("bank_details") or "",
         "default_access_days": int(row.get("default_access_days") if row.get("default_access_days") is not None else 30),
+        "profile_photo": row.get("profile_photo") or "",
     }
 
 
@@ -804,18 +806,58 @@ def get_teacher_by_code(code: str) -> Optional[Dict[str, Any]]:
 
 
 def update_teacher(teacher_id: int, name: str, workspace_name: str, subjects: str,
-                   bank_details: Optional[str] = None, default_access_days: Optional[int] = None) -> Optional[Dict[str, Any]]:
-    if bank_details is not None or default_access_days is not None:
-        cur = get_teacher(teacher_id) or {}
-        bd = (bank_details if bank_details is not None else cur.get("bank_details") or "")[:1000]
-        dd = int(default_access_days if default_access_days is not None else cur.get("default_access_days", 30))
-        dd = max(0, min(3650, dd))
-        _exec("UPDATE teachers SET name = ?, workspace_name = ?, subjects = ?, bank_details = ?, default_access_days = ? WHERE id = ?",
-              (name[:80], workspace_name[:100], subjects[:1000], bd, dd, teacher_id))
-    else:
-        _exec("UPDATE teachers SET name = ?, workspace_name = ?, subjects = ? WHERE id = ?",
-              (name[:80], workspace_name[:100], subjects[:1000], teacher_id))
+                   bank_details: Optional[str] = None, default_access_days: Optional[int] = None,
+                   profile_photo: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    cur = get_teacher(teacher_id) or {}
+    bd = (bank_details if bank_details is not None else cur.get("bank_details") or "")[:1000]
+    dd = int(default_access_days if default_access_days is not None else cur.get("default_access_days", 30))
+    dd = max(0, min(3650, dd))
+    pp = (profile_photo if profile_photo is not None else cur.get("profile_photo") or "")[:400000]
+    _exec(
+        "UPDATE teachers SET name = ?, workspace_name = ?, subjects = ?, bank_details = ?, default_access_days = ?, profile_photo = ? WHERE id = ?",
+        (name[:80], workspace_name[:100], subjects[:1000], bd, dd, pp, teacher_id),
+    )
     return get_teacher(teacher_id)
+
+
+def list_public_teachers() -> List[Dict[str, Any]]:
+    sql = (
+        """SELECT t.id, t.name, t.workspace_name, t.subjects, t.bank_details, t.default_access_days, t.profile_photo,
+                  COUNT(l.id) AS total_lessons,
+                  COALESCE(SUM(CASE WHEN l.is_free THEN 1 ELSE 0 END), 0) AS free_lessons,
+                  COALESCE(SUM(CASE WHEN l.is_free THEN 0 ELSE 1 END), 0) AS paid_lessons
+           FROM teachers t LEFT JOIN lessons l ON l.teacher_id = t.id
+           GROUP BY t.id ORDER BY total_lessons DESC, t.id ASC"""
+        if is_postgres() else
+        """SELECT t.id, t.name, t.workspace_name, t.subjects, t.bank_details, t.default_access_days, t.profile_photo,
+                  COUNT(l.id) AS total_lessons,
+                  COALESCE(SUM(CASE WHEN l.is_free = 1 THEN 1 ELSE 0 END), 0) AS free_lessons,
+                  COALESCE(SUM(CASE WHEN l.is_free = 0 THEN 1 ELSE 0 END), 0) AS paid_lessons
+           FROM teachers t LEFT JOIN lessons l ON l.teacher_id = t.id
+           GROUP BY t.id ORDER BY total_lessons DESC, t.id ASC"""
+    )
+    rows = _exec(sql, (), "all")
+    out = []
+    for r in rows:
+        try:
+            subs = json.loads(r.get("subjects") or "[]")
+            if not isinstance(subs, list):
+                subs = []
+        except Exception:
+            subs = []
+        out.append({
+            "id": int(r["id"]),
+            "name": r.get("name") or "",
+            "workspace_name": r.get("workspace_name") or "",
+            "subjects": subs,
+            "bank_details": r.get("bank_details") or "",
+            "default_access_days": int(r.get("default_access_days") if r.get("default_access_days") is not None else 30),
+            "profile_photo": r.get("profile_photo") or "",
+            "total_lessons": int(r.get("total_lessons") or 0),
+            "free_lessons": int(r.get("free_lessons") or 0),
+            "paid_lessons": int(r.get("paid_lessons") or 0),
+        })
+    return out
 
 
 def set_teacher_password(teacher_id: int, password_hash: str) -> None:
