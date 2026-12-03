@@ -212,7 +212,7 @@
   <button class="nav-btn" data-view="grader" onclick="go('grader')"><span class="ico">📸</span><span data-i18n="nav_grader">ලකුණු</span></button>
   <button class="nav-btn" data-view="top" onclick="go('top')"><span class="ico">📊</span><span data-i18n="nav_top">ප්‍රගතිය</span></button>
   <button class="nav-btn" data-view="pro" onclick="go('pro')"><span class="ico">⭐</span><span>Pro</span></button>
-  <button class="nav-btn" data-view="teacher" id="navTeacher" onclick="go('teacher')" hidden><span class="ico">👨‍🏫</span><span data-i18n="nav_teacher">ගුරු</span></button>
+  <button class="nav-btn" data-view="teacher" id="navTeacher" onclick="go('teacher')"><span class="ico">👨‍🏫</span><span data-i18n="nav_teacher">ගුරු</span></button>
 
   <div class="side-bottom">
     <div class="lang-toggle">
@@ -1431,9 +1431,9 @@ async function restoreTeacherSession(){
 }
 
 function teacherLogout(){
-  localStorage.removeItem(TEACHER_TOKEN_KEY); localStorage.removeItem('senara_teacher_unlocked');
+  localStorage.removeItem(TEACHER_TOKEN_KEY);
   CURRENT_TEACHER = null; T_LESSONS = []; T_SEL.clear();
-  $('navTeacher').hidden = true; showTeacherAuth(); go('home'); toast('Signed out');
+  $('navTeacher').hidden = false; showTeacherAuth(); go('teacher'); toast('Signed out');
 }
 
 function setTeacherTab(tab){
