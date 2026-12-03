@@ -422,6 +422,8 @@ class TeacherWorkspaceUpdate(BaseModel):
     name: str
     workspace_name: str = "My Workspace"
     subjects: List[str] = []
+    bank_details: str = ""
+    default_access_days: int = 30
 
 
 class LessonAccessUpdate(BaseModel):
@@ -462,7 +464,7 @@ def teacher_me(teacher=Depends(_current_teacher)):
 
 @app.put("/api/teacher/workspace")
 def teacher_workspace(req: TeacherWorkspaceUpdate, teacher=Depends(_current_teacher)):
-    updated = db.update_teacher(teacher["id"], req.name.strip(), req.workspace_name.strip() or "My Workspace", json.dumps(req.subjects[:20]))
+    updated = db.update_teacher(teacher["id"], req.name.strip(), req.workspace_name.strip() or "My Workspace", json.dumps(req.subjects[:20]), bank_details=req.bank_details.strip(), default_access_days=req.default_access_days)
     return {"ok": True, "teacher": updated}
 
 
@@ -572,18 +574,23 @@ def _lesson_locked(lesson: Dict[str, Any], unlocked: set, teacher: Optional[Dict
 @app.get("/api/lessons")
 def get_lessons(exam_level: str = "", subject: str = "", student_key: str = "", authorization: str = Header("")):
     rows = db.list_lessons(exam_level=exam_level, subject=subject, limit=80)
-    unlocked = db.unlocked_teacher_ids(student_key)
+    unlocked_map = db.unlocked_teacher_map(student_key)
+    unlocked = set(unlocked_map.keys())
+    pending_tids = db.pending_teacher_ids(student_key)
     teacher = _optional_teacher(authorization)
     out = []
     for r in rows:
         locked = _lesson_locked(r, unlocked, teacher)
+        tid = int(r.get("teacher_id") or 0)
         out.append({
-            "id": r["id"], "teacher_id": r["teacher_id"], "teacher_name": r["teacher_name"],
-            "workspace_name": r["workspace_name"] or "", "exam_level": r["exam_level"],
-            "subject": r["subject"], "topic": r["topic"], "title": r["title"],
+            "id": r["id"], "teacher_id": tid, "teacher_name": r["teacher_name"],
+            "workspace_name": r["workspace_name"] or "", "bank_details": r.get("bank_details") or "",
+            "exam_level": r["exam_level"], "subject": r["subject"], "topic": r["topic"], "title": r["title"],
             "description": r["description"], "views": r["views"], "created_at": r["created_at"],
             "video_url": "" if locked else (r.get("video_url") or ""),
             "is_free": r["is_free"], "price_label": r["price_label"], "locked": locked,
+            "access_expires_at": "" if locked else unlocked_map.get(tid, ""),
+            "payment_pending": tid in pending_tids,
             "ai_summary": "" if locked else r["ai_summary"],
         })  # video_url / file ids are never in the listing; playback goes through /play
     return {"ok": True, "lessons": out}
@@ -629,8 +636,85 @@ def unlock_teacher(req: UnlockReq, request: Request):
     teacher = db.get_teacher_by_code(req.code)
     if not teacher or not req.student_key.strip():
         raise HTTPException(status_code=404, detail="That unlock code is not valid. Check it with your teacher.")
-    db.add_unlock(req.student_key, teacher["id"])
-    return {"ok": True, "teacher_name": teacher["name"], "workspace_name": teacher["workspace_name"]}
+    days = int(teacher.get("default_access_days") or 0)
+    db.add_unlock(req.student_key, teacher["id"], days=days)
+    return {"ok": True, "teacher_name": teacher["name"], "workspace_name": teacher["workspace_name"], "access_days": days}
+
+
+class StudentPaymentReq(BaseModel):
+    teacher_id: int
+    student_key: str
+    student_name: str
+    student_phone: str = ""
+    payment_ref: str = ""
+    slip_image: str = ""
+
+
+class ReviewPaymentReq(BaseModel):
+    approve: bool
+    days: int = 30
+
+
+class ManualGrantReq(BaseModel):
+    student_key: str
+    days: int = 30
+    student_name: str = ""
+    student_phone: str = ""
+    note: str = ""
+    extend: bool = True
+
+
+@app.post("/api/lessons/payment-request")
+def submit_teacher_payment(req: StudentPaymentReq, request: Request):
+    _throttle(request, "payreq", 10)
+    teacher = db.get_teacher(req.teacher_id)
+    if not teacher:
+        raise HTTPException(status_code=404, detail="Teacher not found.")
+    if not req.student_key.strip() or len(req.student_name.strip()) < 2:
+        raise HTTPException(status_code=400, detail="Please enter your name.")
+    if not (req.payment_ref.strip() or req.slip_image.strip()):
+        raise HTTPException(status_code=400, detail="Please enter bank transfer reference or attach payment slip.")
+    rid = db.create_teacher_payment_request(
+        req.teacher_id, req.student_key.strip(), req.student_name.strip(),
+        req.student_phone.strip(), req.payment_ref.strip(), req.slip_image.strip(),
+    )
+    return {"ok": True, "request_id": rid, "teacher_name": teacher["name"]}
+
+
+@app.get("/api/teacher/students")
+def teacher_students_list(teacher=Depends(_current_teacher)):
+    return {
+        "ok": True,
+        "pending_requests": db.list_teacher_payment_requests(teacher["id"]),
+        "active_students": db.list_teacher_active_students(teacher["id"]),
+        "default_access_days": int(teacher.get("default_access_days") if teacher.get("default_access_days") is not None else 30),
+    }
+
+
+@app.post("/api/teacher/payment-requests/{req_id}/review")
+def teacher_review_payment(req_id: int, req: ReviewPaymentReq, teacher=Depends(_current_teacher)):
+    res = db.review_teacher_payment_request(req_id, teacher["id"], req.approve, req.days)
+    if not res:
+        raise HTTPException(status_code=404, detail="Payment request not found.")
+    return {"ok": True, **res}
+
+
+@app.post("/api/teacher/students/grant")
+def teacher_manual_grant(req: ManualGrantReq, teacher=Depends(_current_teacher)):
+    if not req.student_key.strip():
+        raise HTTPException(status_code=400, detail="Student ID is required.")
+    exp = db.grant_student_access(
+        req.student_key.strip(), teacher["id"], days=req.days,
+        student_name=req.student_name.strip(), student_phone=req.student_phone.strip(),
+        note=req.note.strip() or "Manual teacher grant", extend=req.extend,
+    )
+    return {"ok": True, "expires_at": exp}
+
+
+@app.delete("/api/teacher/students/{student_key}")
+def teacher_revoke_student(student_key: str, teacher=Depends(_current_teacher)):
+    db.revoke_student_access(student_key, teacher["id"])
+    return {"ok": True}
 
 
 @app.get("/api/student/status")

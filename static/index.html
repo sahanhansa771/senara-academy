@@ -502,6 +502,7 @@
       <div class="tabs" id="tTabs" role="tablist">
         <button class="active" data-tab="lessons" role="tab" onclick="setTeacherTab('lessons')">📚 My lessons</button>
         <button data-tab="upload" role="tab" onclick="setTeacherTab('upload')">⬆️ Upload</button>
+        <button data-tab="students" role="tab" onclick="setTeacherTab('students')">👥 Students <span id="tPendBadge" class="badge paid" style="display:none;margin-left:4px;">0</span></button>
         <button data-tab="workspace" role="tab" onclick="setTeacherTab('workspace')">⚙️ Workspace</button>
       </div>
 
@@ -556,12 +557,53 @@
         <div id="teacherTutorialList" style="margin-top:10px;"></div>
       </div>
 
+      <!-- students & bank approvals -->
+      <div class="panel" id="tab-students" hidden>
+        <div class="row-between" style="margin-bottom:8px;">
+          <h3 style="margin:0;">⏳ Bank Payment Requests (Pending Approval)</h3>
+          <button class="btn-ghost btn-sm" onclick="loadTeacherStudents()">🔄 Refresh</button>
+        </div>
+        <p class="muted small" style="margin:0 0 12px;">සිසුන් Bank deposit කරලා එවන ඉල්ලීම් පහතින් පෙනේ. එක් එක් සිසුවාට Video/Tutes බැලීමට ලබාදෙන කාලය (දින ගණන) තෝරා <strong>Approve</strong> කරන්න.</p>
+        <div id="tPendingList"><div class="skeleton"></div></div>
+
+        <div class="divider" style="margin:22px 0;"></div>
+        <h3 style="margin:0 0 6px;">➕ කෙලින්ම Access දෙන්න (Manual Grant)</h3>
+        <p class="muted small" style="margin:0 0 10px;">WhatsApp වලින් slip එවපු සිසුවෙකුගේ Student ID එක මෙතැන දාලා කාල සීමාවක් සමඟ access දෙන්න පුළුවන්.</p>
+        <div class="grid2">
+          <div><label for="mStuKey">Student ID</label><input id="mStuKey" placeholder="උදා: stu_abc123..."></div>
+          <div><label for="mStuName">Student Name (optional)</label><input id="mStuName" placeholder="උදා: Kasun Silva"></div>
+          <div><label for="mStuPhone">Phone / WhatsApp (optional)</label><input id="mStuPhone" placeholder="07X XXX XXXX"></div>
+          <div><label for="mStuDays">Access කාලය (දින)</label>
+            <select id="mStuDays">
+              <option value="7">දින 7 (1 සතිය)</option>
+              <option value="14">දින 14 (සති 2)</option>
+              <option value="30" selected>දින 30 (මාස 1)</option>
+              <option value="60">දින 60 (මාස 2)</option>
+              <option value="90">දින 90 (මාස 3)</option>
+              <option value="180">දින 180 (මාස 6)</option>
+              <option value="365">දින 365 (වසර 1)</option>
+              <option value="0">♾️ සදාකාලික (Lifetime)</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:12px;"><button class="btn-accent" onclick="manualGrantStudent()">✅ Grant Access</button></div>
+        <div id="mGrantOut" class="form-msg" role="status"></div>
+
+        <div class="divider" style="margin:22px 0;"></div>
+        <h3 style="margin:0 0 8px;">🔓 Approved Students (Active &amp; Expired)</h3>
+        <div id="tActiveStudentsList"><div class="skeleton"></div></div>
+      </div>
+
       <!-- workspace -->
       <div class="panel" id="tab-workspace" hidden>
         <h3 style="margin:0 0 10px;">Your workspace</h3>
         <div class="grid2">
           <div><label for="workspaceTeacherName">Teacher name (students see this)</label><input id="workspaceTeacherName"></div>
           <div><label for="workspaceName">Workspace name</label><input id="workspaceName" placeholder="e.g. Kasun Bio Class"></div>
+        </div>
+        <div class="field"><label for="workspaceBank">🏦 Bank Payment Details (සිසුන්ට Paid පාඩම් වල පෙනේ)</label><textarea id="workspaceBank" rows="2" placeholder="උදා: BOC - 12345678 - K. Perera (Colombo Branch) · මාසික ගාස්තුව Rs. 2000 · WhatsApp: 077-1234567"></textarea></div>
+        <div class="grid2" style="margin-top:10px;">
+          <div><label for="workspaceDefaultDays">⏱ Default Access කාලය (දින — 0 = Lifetime)</label><input id="workspaceDefaultDays" type="number" min="0" max="3650" value="30"></div>
         </div>
         <div class="field"><label>Subjects you teach</label><div class="chips" id="workspaceSubjects"></div></div>
         <button class="btn-accent" style="margin-top:14px;" onclick="saveTeacherWorkspace()">Save workspace</button>
@@ -1248,9 +1290,28 @@ function renderLessons(){
   const lockedN = rows.filter(l => l.locked).length;
   const banner = lockedN ? `<div class="muted small" style="margin:10px 0 0;">🔒 ${lockedN} Paid පාඩම් Lock වී ඇත — ගුරුතුමාගේ Unlock Code එක ඉහත දාන්න.</div>` : '';
   box.innerHTML = banner + rows.map(l => {
-    const badge = l.is_free ? '<span class="badge free">🟢 FREE</span>' : (l.locked ? '<span class="badge paid">🔒 PAID</span>' : '<span class="badge paid">🔓 PAID • Unlocked</span>');
+    let expTag = 'Unlocked';
+    if (!l.locked && !l.is_free && l.access_expires_at){
+      const dLeft = Math.max(0, Math.ceil((new Date(l.access_expires_at) - Date.now()) / 86400000));
+      expTag = dLeft > 0 ? `⏳ ${dLeft}d left` : 'Unlocked';
+    }
+    const badge = l.is_free ? '<span class="badge free">🟢 FREE</span>' : (l.locked ? '<span class="badge paid">🔒 PAID</span>' : `<span class="badge paid">🔓 PAID • ${esc(expTag)}</span>`);
+    const bankBox = l.bank_details ? `<div style="margin:8px 0;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid var(--line);font-size:12.5px;white-space:pre-wrap;">🏦 <strong>Bank Payment Details:</strong><br>${esc(l.bank_details)}</div>` : '';
+    const pendHtml = l.payment_pending ? `<div style="margin-top:6px;color:var(--accent);font-weight:600;">⏳ ඔබගේ Bank Payment ඉල්ලීම ගුරුතුමාගේ අනුමැතිය බලාපොරොත්තුවෙන් පවතී!</div>` : '';
+    const payForm = l.locked ? `<details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:700;color:var(--accent);">💳 Bank ගෙවීම් විස්තර / Slip යවන්න (Access ඉල්ලන්න)</summary>
+      <div style="margin-top:8px;padding:10px;border-radius:10px;background:rgba(0,0,0,0.22);border:1px solid var(--line);">
+        <div class="muted small" style="margin-bottom:8px;">ඔබේ Student ID: <code>${esc(STUDENT_KEY)}</code></div>
+        <div class="grid2">
+          <div><label>ඔබේ නම</label><input id="payName-${l.id}" value="${esc(localStorage.getItem('senara_stu_name') || '')}" placeholder="උදා: Kavindu Perera"></div>
+          <div><label>WhatsApp / Phone</label><input id="payPhone-${l.id}" placeholder="07X XXX XXXX"></div>
+        </div>
+        <div class="field"><label>Bank Transfer Ref / Note</label><input id="payRef-${l.id}" placeholder="උදා: BOC Ref 994821 · March Class"></div>
+        <div class="field"><label>Payment Slip Photo (optional)</label><input id="paySlip-${l.id}" type="file" accept="image/*"></div>
+        <button class="btn-accent btn-sm" style="margin-top:8px;" onclick="submitBankPayment(${l.teacher_id}, ${l.id})">📤 ගුරුතුමාට යවන්න</button>
+        <div id="payOut-${l.id}" class="form-msg" role="status"></div>
+      </div></details>` : '';
     const body = l.locked
-      ? `<div class="lock-box">🔒 <strong>Paid පාඩමක්</strong>${l.price_label ? ' — ' + esc(l.price_label) : ''}<br>${esc(l.teacher_name)} ගෙන් Unlock Code එක ලබාගෙන ඉහත <strong>Unlock Code</strong> කොටුවේ දාන්න.<div style="margin-top:8px;"><button class="btn-ghost btn-sm" data-act="focus-unlock">🔑 Code එක දාන්න</button></div></div>`
+      ? `<div class="lock-box">🔒 <strong>Paid පාඩමක්</strong>${l.price_label ? ' — ' + esc(l.price_label) : ''}${bankBox}${pendHtml}${payForm}<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-ghost btn-sm" data-act="focus-unlock">🔑 Unlock Code දාන්න</button><button class="btn-ghost btn-sm" onclick="copyStudentId()">📋 My Student ID Copy</button></div></div>`
       : `<div style="margin-top:10px;"><button class="btn-accent btn-sm" data-act="play">▶ නරඹන්න</button></div><div class="player-slot"></div>`;
     const sum = (!l.locked && l.ai_summary) ? `<details style="margin-top:10px;"><summary style="cursor:pointer; font-weight:600;">🤖 AI කෙටි සටහන</summary><div class="exp" style="white-space:pre-wrap;">${esc(l.ai_summary)}</div></details>` : '';
     const quiz = l.locked ? '' : `<div style="margin-top:10px;"><button class="btn-ghost btn-sm" data-act="quiz" data-lvl="${esc(l.exam_level)}" data-sub="${esc(l.subject)}">⚡ ${esc(l.subject)} AI Quiz එකක් කරන්න</button></div>`;
@@ -1377,7 +1438,8 @@ function teacherLogout(){
 
 function setTeacherTab(tab){
   document.querySelectorAll('#tTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  ['lessons', 'upload', 'workspace'].forEach(t => { $('tab-' + t).hidden = t !== tab; });
+  ['lessons', 'upload', 'students', 'workspace'].forEach(t => { if ($('tab-' + t)) $('tab-' + t).hidden = t !== tab; });
+  if (tab === 'students') loadTeacherStudents();
 }
 
 function subjectOrder(){
@@ -1411,6 +1473,9 @@ function renderTeacherDash(){
   $('teacherWorkspaceTitle').textContent = t.workspace_name || 'My Workspace';
   $('teacherWelcome').textContent = `${t.name} • ${t.email}`;
   $('workspaceTeacherName').value = t.name; $('workspaceName').value = t.workspace_name || '';
+  if ($('workspaceBank')) $('workspaceBank').value = t.bank_details || '';
+  if ($('workspaceDefaultDays')) $('workspaceDefaultDays').value = (t.default_access_days !== undefined && t.default_access_days !== null) ? t.default_access_days : 30;
+  loadTeacherStudents();
   renderSubjectChips();
   $('tCode').textContent = t.access_code || '——';
   fillSubjectSelect($('tSub'));
@@ -1592,10 +1657,154 @@ async function saveTeacherWorkspace(){
   if (name.length < 2){ setMsg('wsOut', 'Teacher name එක ඇතුළත් කරන්න.', 'err'); return; }
   const subjects = [...document.querySelectorAll('#workspaceSubjects input:checked')].map(i => i.value);
   try{
-    const d = await apiJson('/api/teacher/workspace', { method: 'PUT', teacher: true, json: { name, workspace_name: $('workspaceName').value.trim() || 'My Workspace', subjects } });
+    const d = await apiJson('/api/teacher/workspace', { method: 'PUT', teacher: true, json: { name, workspace_name: $('workspaceName').value.trim() || 'My Workspace', subjects, bank_details: ($('workspaceBank')?.value || '').trim(), default_access_days: Number($('workspaceDefaultDays')?.value || 30) } });
     CURRENT_TEACHER = d.teacher; renderTeacherDash(); setMsg('wsOut', '✅ Workspace saved.', 'ok'); toast('Workspace saved', 'ok');
   }catch(e){ setMsg('wsOut', e.message, 'err'); }
 }
+
+async function copyStudentId(){
+  try{ await navigator.clipboard.writeText(STUDENT_KEY); toast('Student ID copied: ' + STUDENT_KEY, 'ok'); }
+  catch(_){ prompt('Copy your Student ID:', STUDENT_KEY); }
+}
+
+function compressSlipImage(file){
+  return new Promise((resolve, reject) => {
+    const rd = new FileReader();
+    rd.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.72));
+      };
+      img.onerror = reject; img.src = rd.result;
+    };
+    rd.onerror = reject; rd.readAsDataURL(file);
+  });
+}
+
+async function submitBankPayment(teacherId, lessonId){
+  const name = ($('payName-' + lessonId)?.value || '').trim();
+  const phone = ($('payPhone-' + lessonId)?.value || '').trim();
+  const ref = ($('payRef-' + lessonId)?.value || '').trim();
+  const f = $('paySlip-' + lessonId)?.files?.[0];
+  if (name.length < 2){ setMsg('payOut-' + lessonId, 'ඔබේ නම ඇතුළත් කරන්න.', 'err'); return; }
+  if (!ref && !f){ setMsg('payOut-' + lessonId, 'Bank Ref එක හෝ Payment Slip photo එකක් දාන්න.', 'err'); return; }
+  setMsg('payOut-' + lessonId, '⏳ යවමින් පවතී…');
+  let slip = '';
+  try{
+    if (f){
+      if (f.size > 6 * 1024 * 1024){ setMsg('payOut-' + lessonId, 'Image size 6 MB ට වඩා අඩු විය යුතුයි.', 'err'); return; }
+      slip = await compressSlipImage(f);
+    }
+    await apiJson('/api/lessons/payment-request', {
+      method: 'POST',
+      json: { teacher_id: teacherId, student_key: STUDENT_KEY, student_name: name, student_phone: phone, payment_ref: ref, slip_image: slip }
+    });
+    setMsg('payOut-' + lessonId, '✅ ගුරුතුමාට යැව්වා! අනුමත කළ සැනින් පාඩම් unlock වේ.', 'ok');
+    toast('Payment request sent 🎉', 'ok');
+    setTimeout(loadLessons, 800);
+  }catch(e){ setMsg('payOut-' + lessonId, '❌ ' + e.message, 'err'); }
+}
+
+async function loadTeacherStudents(){
+  if (!localStorage.getItem(TEACHER_TOKEN_KEY)) return;
+  const pBox = $('tPendingList'), aBox = $('tActiveStudentsList'), badge = $('tPendBadge');
+  try{
+    const d = await apiJson('/api/teacher/students', { teacher: true });
+    const reqs = d.pending_requests || [];
+    const pend = reqs.filter(r => r.status === 'pending');
+    if (badge){ badge.textContent = String(pend.length); badge.style.display = pend.length ? 'inline-block' : 'none'; }
+    const defDays = (d.default_access_days !== undefined && d.default_access_days !== null) ? d.default_access_days : 30;
+    if (pBox){
+      pBox.innerHTML = pend.length ? pend.map(r => {
+        const slipBtn = r.slip_image ? `<a href="${r.slip_image}" target="_blank" rel="noopener" class="btn-ghost btn-sm" style="text-decoration:none;">🧾 Slip බලන්න</a>` : '';
+        return `<div class="trow" style="align-items:flex-start;flex-wrap:wrap;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;">
+          <div style="flex:1;min-width:210px;">
+            <strong>${esc(r.student_name || 'Student')}</strong> <span class="muted small">(${esc(r.student_key)})</span>
+            <div class="muted small" style="margin-top:3px;">${r.student_phone ? '📞 ' + esc(r.student_phone) + ' · ' : ''}${r.payment_ref ? '🏦 ' + esc(r.payment_ref) : ''}</div>
+            <div class="muted small">${esc(r.created_at || '')}</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            ${slipBtn}
+            <select id="apDays-${r.id}" style="width:auto;padding:6px 8px;font-size:12.5px;">
+              <option value="7" ${defDays===7?'selected':''}>7 Days</option>
+              <option value="14" ${defDays===14?'selected':''}>14 Days</option>
+              <option value="30" ${defDays===30?'selected':''}>30 Days (1 Mo)</option>
+              <option value="60" ${defDays===60?'selected':''}>60 Days (2 Mo)</option>
+              <option value="90" ${defDays===90?'selected':''}>90 Days (3 Mo)</option>
+              <option value="180" ${defDays===180?'selected':''}>180 Days</option>
+              <option value="365" ${defDays===365?'selected':''}>365 Days</option>
+              <option value="0" ${defDays===0?'selected':''}>♾️ Lifetime</option>
+            </select>
+            <button class="btn-accent btn-sm" onclick="reviewPaymentReq(${r.id}, true)">✅ Approve</button>
+            <button class="btn-ghost btn-sm btn-danger" onclick="reviewPaymentReq(${r.id}, false)">❌ Reject</button>
+          </div>
+        </div>`;
+      }).join('') : '<div class="muted small">දැනට Pending bank payment requests නැහැ.</div>';
+    }
+    const act = d.active_students || [];
+    if (aBox){
+      aBox.innerHTML = act.length ? act.map(s => {
+        const expTxt = !s.expires_at ? '♾️ Lifetime' : (s.active ? `⏳ ${s.days_left}d left (${s.expires_at.slice(0,10)})` : `🔴 Expired (${s.expires_at.slice(0,10)})`);
+        return `<div class="trow" style="align-items:center;flex-wrap:wrap;gap:8px;padding:10px;border-bottom:1px solid var(--line);">
+          <div style="flex:1;min-width:200px;">
+            <strong>${esc(s.student_name || s.student_key)}</strong> <span class="muted small">(${esc(s.student_key)})</span>
+            <div class="muted small">${s.student_phone ? '📞 ' + esc(s.student_phone) + ' · ' : ''}${esc(expTxt)}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn-ghost btn-sm" onclick="extendStudentAccess('${esc(s.student_key)}', 30)">+30d Extend</button>
+            <button class="btn-ghost btn-sm btn-danger" onclick="revokeStudentAccess('${esc(s.student_key)}')">🚫 Revoke</button>
+          </div>
+        </div>`;
+      }).join('') : '<div class="muted small">තවම approved සිසුන් නැහැ.</div>';
+    }
+  }catch(e){ if (pBox) pBox.textContent = e.message; }
+}
+
+async function reviewPaymentReq(reqId, approve){
+  const days = approve ? Number($('apDays-' + reqId)?.value || 30) : 0;
+  try{
+    await apiJson('/api/teacher/payment-requests/' + reqId + '/review', { method: 'POST', teacher: true, json: { approve, days } });
+    toast(approve ? '✅ Student approved!' : 'Payment rejected', approve ? 'ok' : 'err');
+    loadTeacherStudents();
+  }catch(e){ toast(e.message, 'err'); }
+}
+
+async function manualGrantStudent(){
+  const sk = ($('mStuKey')?.value || '').trim();
+  if (!sk){ setMsg('mGrantOut', 'Student ID එක ඇතුළත් කරන්න.', 'err'); return; }
+  const days = Number($('mStuDays')?.value || 30);
+  try{
+    await apiJson('/api/teacher/students/grant', {
+      method: 'POST', teacher: true,
+      json: { student_key: sk, student_name: ($('mStuName')?.value || '').trim(), student_phone: ($('mStuPhone')?.value || '').trim(), days, extend: true }
+    });
+    $('mStuKey').value = ''; $('mStuName').value = ''; $('mStuPhone').value = '';
+    setMsg('mGrantOut', '✅ Student access granted!', 'ok');
+    loadTeacherStudents();
+  }catch(e){ setMsg('mGrantOut', '❌ ' + e.message, 'err'); }
+}
+
+async function extendStudentAccess(sk, days){
+  try{
+    await apiJson('/api/teacher/students/grant', { method: 'POST', teacher: true, json: { student_key: sk, days, extend: true } });
+    toast(`+${days} days extended ✅`, 'ok');
+    loadTeacherStudents();
+  }catch(e){ toast(e.message, 'err'); }
+}
+
+async function revokeStudentAccess(sk){
+  if (!confirm('මෙම සිසුවාගේ Paid lessons access ඉවත් කරන්නද?')) return;
+  try{
+    await apiJson('/api/teacher/students/' + encodeURIComponent(sk), { method: 'DELETE', teacher: true });
+    toast('Access revoked', 'ok');
+    loadTeacherStudents();
+  }catch(e){ toast(e.message, 'err'); }
+}
+
 
 async function copyCode(){
   const code = $('tCode').textContent;

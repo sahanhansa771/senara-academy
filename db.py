@@ -650,6 +650,35 @@ def _migrate_v4() -> None:
     # Older builds bumped "streak" on every quiz, so it was really a quiz counter.
     # Real day-streaks always carry a last_day, so reset only the legacy ones.
     _exec("UPDATE users SET streak = 0 WHERE (last_day IS NULL OR last_day = '') AND streak > 0")
+    for table, col, decl in [
+        ("teachers", "bank_details", "TEXT DEFAULT ''"),
+        ("teachers", "default_access_days", "INTEGER DEFAULT 30"),
+        ("student_unlocks", "expires_at", "TEXT DEFAULT ''"),
+        ("student_unlocks", "student_name", "TEXT DEFAULT ''"),
+        ("student_unlocks", "student_phone", "TEXT DEFAULT ''"),
+        ("student_unlocks", "note", "TEXT DEFAULT ''"),
+    ]:
+        if pg:
+            _exec(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col} {decl}")
+        else:
+            cols = [r["name"] for r in _exec(f"PRAGMA table_info({table})", (), "all")]
+            if col not in cols:
+                _exec(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+    pk = "SERIAL PRIMARY KEY" if pg else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    _exec(f"""CREATE TABLE IF NOT EXISTS teacher_payment_requests (
+        id {pk},
+        teacher_id INTEGER NOT NULL,
+        student_key TEXT NOT NULL,
+        student_name TEXT DEFAULT '',
+        student_phone TEXT DEFAULT '',
+        payment_ref TEXT DEFAULT '',
+        slip_image TEXT DEFAULT '',
+        status TEXT DEFAULT 'pending',
+        granted_days INTEGER DEFAULT 0,
+        created_at {ts},
+        reviewed_at TEXT DEFAULT ''
+    )""")
+    _exec("CREATE INDEX IF NOT EXISTS idx_tpr_teacher ON teacher_payment_requests (teacher_id, status)")
 
 
 def record_quiz_score(student_key: str, display_name: str, exam_level: str, subject: str,
@@ -748,6 +777,8 @@ def _teacher_public(row: Dict[str, Any]) -> Dict[str, Any]:
         "workspace_name": row.get("workspace_name") or "My Workspace",
         "subjects": subjects if isinstance(subjects, list) else [],
         "access_code": row.get("access_code") or "",
+        "bank_details": row.get("bank_details") or "",
+        "default_access_days": int(row.get("default_access_days") if row.get("default_access_days") is not None else 30),
     }
 
 
@@ -772,9 +803,18 @@ def get_teacher_by_code(code: str) -> Optional[Dict[str, Any]]:
     return _teacher_public(row) if row else None
 
 
-def update_teacher(teacher_id: int, name: str, workspace_name: str, subjects: str) -> Optional[Dict[str, Any]]:
-    _exec("UPDATE teachers SET name = ?, workspace_name = ?, subjects = ? WHERE id = ?",
-          (name[:80], workspace_name[:100], subjects[:1000], teacher_id))
+def update_teacher(teacher_id: int, name: str, workspace_name: str, subjects: str,
+                   bank_details: Optional[str] = None, default_access_days: Optional[int] = None) -> Optional[Dict[str, Any]]:
+    if bank_details is not None or default_access_days is not None:
+        cur = get_teacher(teacher_id) or {}
+        bd = (bank_details if bank_details is not None else cur.get("bank_details") or "")[:1000]
+        dd = int(default_access_days if default_access_days is not None else cur.get("default_access_days", 30))
+        dd = max(0, min(3650, dd))
+        _exec("UPDATE teachers SET name = ?, workspace_name = ?, subjects = ?, bank_details = ?, default_access_days = ? WHERE id = ?",
+              (name[:80], workspace_name[:100], subjects[:1000], bd, dd, teacher_id))
+    else:
+        _exec("UPDATE teachers SET name = ?, workspace_name = ?, subjects = ? WHERE id = ?",
+              (name[:80], workspace_name[:100], subjects[:1000], teacher_id))
     return get_teacher(teacher_id)
 
 
@@ -790,19 +830,181 @@ def regenerate_access_code(teacher_id: int) -> str:
     return code
 
 
-def add_unlock(student_key: str, teacher_id: int) -> None:
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _calc_expiry_iso(days: int, current_exp: str = "") -> str:
+    days = int(days or 0)
+    if days <= 0:
+        return ""  # lifetime
+    now = datetime.now(timezone.utc)
+    base = now
+    if current_exp:
+        try:
+            parsed = datetime.fromisoformat(current_exp.replace("Z", "+00:00"))
+            if parsed > now:
+                base = parsed
+        except Exception:
+            pass
+    return (base + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _is_expiry_active(exp: str) -> bool:
+    exp = (exp or "").strip()
+    if not exp:
+        return True
+    try:
+        return datetime.fromisoformat(exp.replace("Z", "+00:00")) > datetime.now(timezone.utc)
+    except Exception:
+        return True
+
+
+def grant_student_access(student_key: str, teacher_id: int, days: int = 30,
+                         student_name: str = "", student_phone: str = "", note: str = "", extend: bool = False) -> str:
+    s_key = (student_key or "").strip()[:64]
+    if not s_key:
+        return ""
+    cur_row = _exec("SELECT expires_at, student_name, student_phone, note FROM student_unlocks WHERE student_key = ? AND teacher_id = ?",
+                    (s_key, teacher_id), "one")
+    cur_exp = (cur_row.get("expires_at") or "") if (cur_row and extend) else ""
+    exp = _calc_expiry_iso(days, cur_exp)
+    s_name = (student_name or (cur_row.get("student_name") if cur_row else "") or "")[:80]
+    s_phone = (student_phone or (cur_row.get("student_phone") if cur_row else "") or "")[:40]
+    s_note = (note or (cur_row.get("note") if cur_row else "") or "")[:200]
     _exec(
-        "INSERT INTO student_unlocks (student_key, teacher_id) VALUES (?, ?) ON CONFLICT (student_key, teacher_id) DO NOTHING",
-        ((student_key or "")[:64], teacher_id),
+        """INSERT INTO student_unlocks (student_key, teacher_id, expires_at, student_name, student_phone, note)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (student_key, teacher_id) DO UPDATE SET
+               expires_at = EXCLUDED.expires_at,
+               student_name = CASE WHEN EXCLUDED.student_name <> '' THEN EXCLUDED.student_name ELSE student_unlocks.student_name END,
+               student_phone = CASE WHEN EXCLUDED.student_phone <> '' THEN EXCLUDED.student_phone ELSE student_unlocks.student_phone END,
+               note = CASE WHEN EXCLUDED.note <> '' THEN EXCLUDED.note ELSE student_unlocks.note END""",
+        (s_key, teacher_id, exp, s_name, s_phone, s_note),
     )
+    return exp
+
+
+def add_unlock(student_key: str, teacher_id: int, days: int = 0) -> None:
+    grant_student_access(student_key, teacher_id, days=days, note="Unlock code")
+
+
+def revoke_student_access(student_key: str, teacher_id: int) -> bool:
+    return bool(_exec("DELETE FROM student_unlocks WHERE student_key = ? AND teacher_id = ?",
+                      ((student_key or "").strip()[:64], teacher_id)))
+
+
+def unlocked_teacher_map(student_key: str) -> Dict[int, str]:
+    s_key = (student_key or "").strip()[:64]
+    if not s_key:
+        return {}
+    rows = _exec("SELECT teacher_id, expires_at FROM student_unlocks WHERE student_key = ?", (s_key,), "all")
+    out: Dict[int, str] = {}
+    for r in rows:
+        exp = (r.get("expires_at") or "").strip()
+        if _is_expiry_active(exp):
+            out[int(r["teacher_id"])] = exp
+    return out
 
 
 def unlocked_teacher_ids(student_key: str) -> set:
+    return set(unlocked_teacher_map(student_key).keys())
+
+
+def create_teacher_payment_request(teacher_id: int, student_key: str, student_name: str,
+                                   student_phone: str, payment_ref: str, slip_image: str = "") -> int:
+    s_key = (student_key or "").strip()[:64]
+    if is_postgres():
+        row = _exec(
+            """INSERT INTO teacher_payment_requests (teacher_id, student_key, student_name, student_phone, payment_ref, slip_image, status)
+               VALUES (?, ?, ?, ?, ?, ?, 'pending') RETURNING id""",
+            (teacher_id, s_key, student_name[:80], student_phone[:40], payment_ref[:240], slip_image[:1500000]), "one",
+        )
+        return int(row["id"])
+    conn = _sqlite_conn()
+    try:
+        cur = conn.execute(
+            """INSERT INTO teacher_payment_requests (teacher_id, student_key, student_name, student_phone, payment_ref, slip_image, status)
+               VALUES (?, ?, ?, ?, ?, ?, 'pending')""",
+            (teacher_id, s_key, student_name[:80], student_phone[:40], payment_ref[:240], slip_image[:1500000]),
+        )
+        conn.commit()
+        return int(cur.lastrowid)
+    finally:
+        conn.close()
+
+
+def pending_teacher_ids(student_key: str) -> set:
     s_key = (student_key or "").strip()[:64]
     if not s_key:
         return set()
-    return {int(r["teacher_id"]) for r in _exec(
-        "SELECT teacher_id FROM student_unlocks WHERE student_key = ?", (s_key,), "all")}
+    rows = _exec("SELECT DISTINCT teacher_id FROM teacher_payment_requests WHERE student_key = ? AND status = 'pending'", (s_key,), "all")
+    return {int(r["teacher_id"]) for r in rows}
+
+
+def list_teacher_payment_requests(teacher_id: int, limit: int = 80) -> List[Dict[str, Any]]:
+    rows = _exec(
+        """SELECT id, teacher_id, student_key, student_name, student_phone, payment_ref, slip_image, status, granted_days, created_at, reviewed_at
+           FROM teacher_payment_requests WHERE teacher_id = ?
+           ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, id DESC LIMIT ?""",
+        (teacher_id, limit), "all",
+    )
+    for r in rows:
+        r["created_at"] = _ts(r.get("created_at"))
+    return rows
+
+
+def review_teacher_payment_request(req_id: int, teacher_id: int, approve: bool, days: int = 30) -> Optional[Dict[str, Any]]:
+    req = _exec("SELECT * FROM teacher_payment_requests WHERE id = ? AND teacher_id = ?", (req_id, teacher_id), "one")
+    if not req:
+        return None
+    status = "approved" if approve else "rejected"
+    days = max(0, min(3650, int(days or 0))) if approve else 0
+    _exec("UPDATE teacher_payment_requests SET status = ?, granted_days = ?, reviewed_at = ? WHERE id = ?",
+          (status, days, _utc_now_iso(), req_id))
+    expires_at = ""
+    if approve:
+        expires_at = grant_student_access(
+            req["student_key"], teacher_id, days=days,
+            student_name=req.get("student_name") or "",
+            student_phone=req.get("student_phone") or "",
+            note=f"Bank Ref: {req.get('payment_ref') or ''}",
+            extend=True,
+        )
+    return {"id": req_id, "status": status, "granted_days": days, "expires_at": expires_at, "student_key": req["student_key"]}
+
+
+def list_teacher_active_students(teacher_id: int) -> List[Dict[str, Any]]:
+    rows = _exec(
+        """SELECT student_key, student_name, student_phone, note, expires_at, created_at
+           FROM student_unlocks WHERE teacher_id = ? ORDER BY created_at DESC""",
+        (teacher_id,), "all",
+    )
+    now = datetime.now(timezone.utc)
+    out = []
+    for r in rows:
+        exp = (r.get("expires_at") or "").strip()
+        active = True
+        days_left = None
+        if exp:
+            try:
+                dt = datetime.fromisoformat(exp.replace("Z", "+00:00"))
+                diff = (dt - now).total_seconds()
+                active = diff > 0
+                days_left = max(0, int((diff + 86399) // 86400)) if active else 0
+            except Exception:
+                pass
+        out.append({
+            "student_key": r["student_key"],
+            "student_name": r.get("student_name") or "",
+            "student_phone": r.get("student_phone") or "",
+            "note": r.get("note") or "",
+            "expires_at": exp,
+            "active": active,
+            "days_left": days_left,
+            "created_at": _ts(r.get("created_at")),
+        })
+    return out
 
 
 def teacher_stats(teacher_id: int) -> Dict[str, int]:
@@ -818,16 +1020,17 @@ def teacher_stats(teacher_id: int) -> Dict[str, int]:
         (teacher_id,), "one",
     )
     lessons, paid = int(r["lessons"]), int(r["paid"])
-    unlocked = _exec("SELECT COUNT(*) AS n FROM student_unlocks WHERE teacher_id = ?", (teacher_id,), "one")
+    active_cnt = sum(1 for s in list_teacher_active_students(teacher_id) if s["active"])
+    pend = _exec("SELECT COUNT(*) AS n FROM teacher_payment_requests WHERE teacher_id = ? AND status = 'pending'", (teacher_id,), "one")
     return {"lessons": lessons, "paid": paid, "free": lessons - paid, "views": int(r["views"]),
-            "unlocked_students": int(unlocked["n"])}
+            "unlocked_students": active_cnt, "pending_payments": int((pend or {}).get("n") or 0)}
 
 
 # ---------------------------------------------------------------- lessons
 
 _LESSON_SELECT = """SELECT l.id, l.teacher_id,
         COALESCE(NULLIF(t.name, ''), l.teacher_name) AS teacher_name,
-        t.workspace_name AS workspace_name,
+        t.workspace_name AS workspace_name, t.bank_details AS bank_details,
         l.exam_level, l.subject, l.topic, l.title, l.description, l.source_type, l.video_url,
         l.ai_summary, l.views, l.created_at, l.is_free, l.price_label
     FROM lessons l LEFT JOIN teachers t ON t.id = l.teacher_id"""
