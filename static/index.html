@@ -653,21 +653,38 @@
         <button class="btn-ghost btn-sm" onclick="loadLessons()">🔄 Refresh</button>
       </div>
 
-      <div id="selectedTeacherBanner" hidden style="margin-top:14px;"></div>
-      <div id="lessonSubjectGrid" class="sub-grid" style="margin-top:14px;"></div>
-      <div id="lessonUnitsWrap"></div>
-      <div id="activeVideoStage" hidden style="margin-top:14px;"></div>
-
-      <div class="row" style="margin-top:14px;">
-        <div class="seg" id="lesAccessSeg" role="group" aria-label="Filter by access">
-          <button class="active" data-acc="all" onclick="setLessonAccess('all')">සියල්ල</button>
-          <button data-acc="free" onclick="setLessonAccess('free')">🟢 Free</button>
-          <button data-acc="paid" onclick="setLessonAccess('paid')">🔒 Paid</button>
+      <!-- Directory mode: Paid Teachers + 4 Subject Categories & Their Teachers -->
+      <div id="lessonsDirectory" style="margin-top:14px;">
+        <div id="myPaidTeachersSec" hidden style="margin-bottom:22px;">
+          <div style="font-size:15px; font-weight:800; margin-bottom:10px; color:var(--green);">🔓 මගේ පාඩම් (ඔබ ගෙවීම් කළ ගුරුවරු)</div>
+          <div class="teacher-grid" id="myPaidTeachersGrid"></div>
         </div>
-        <select id="lesSubFilter" onchange="ACTIVE_LESSON_SUB=this.value; loadLessons()" style="width:auto;" aria-label="Subject"></select>
-        <select id="lesTeacher" onchange="renderLessons()" style="width:auto;" aria-label="Teacher"><option value="">සියලුම ගුරුවරු</option></select>
+        <div id="browseTeachersSec">
+          <div style="font-size:15px; font-weight:800; margin-bottom:10px;">📚 විෂය තෝරා ගුරුවරු බලන්න</div>
+          <div id="browseSubjectCats" class="sub-grid"></div>
+          <div id="browseTeachersTitle" class="muted small" style="margin:14px 0 8px;"></div>
+          <div class="teacher-grid" id="browseTeachersGrid"></div>
+        </div>
       </div>
-      <div id="lessonsList" style="margin-top:6px;"></div>
+
+      <!-- Teacher detail mode: Selected Teacher -> Relevant Subjects -> Units -> Videos -->
+      <div id="teacherDetailView" hidden>
+        <div id="selectedTeacherBanner" hidden style="margin-top:14px;"></div>
+        <div id="lessonSubjectGrid" class="sub-grid" style="margin-top:14px;"></div>
+        <div id="lessonUnitsWrap"></div>
+        <div id="activeVideoStage" hidden style="margin-top:14px;"></div>
+
+        <div class="row" style="margin-top:14px;">
+          <div class="seg" id="lesAccessSeg" role="group" aria-label="Filter by access">
+            <button class="active" data-acc="all" onclick="setLessonAccess('all')">සියල්ල</button>
+            <button data-acc="free" onclick="setLessonAccess('free')">🟢 Free</button>
+            <button data-acc="paid" onclick="setLessonAccess('paid')">🔒 Paid</button>
+          </div>
+          <select id="lesSubFilter" onchange="ACTIVE_LESSON_SUB=this.value; ACTIVE_LESSON_UNIT=''; renderLessons()" style="width:auto;display:none;" aria-label="Subject"></select>
+          <select id="lesTeacher" onchange="renderLessons()" style="width:auto;display:none;" aria-label="Teacher"><option value="">සියලුම ගුරුවරු</option></select>
+        </div>
+        <div id="lessonsList" style="margin-top:6px;"></div>
+      </div>
     </div>
   </section>
 
@@ -921,7 +938,7 @@ function go(name){
   if (name === 'cards' && !FC_LIST.length) loadOfflineCards();
   if (FEED_TIMER){ clearInterval(FEED_TIMER); FEED_TIMER = null; }
   if (name === 'desk') { renderFacts(); loadBotFeed(); FEED_TIMER = setInterval(() => loadBotFeed(true), 8000); }
-  if (name === 'lessons') loadLessons();
+  if (name === 'lessons'){ if (!window._openingTeacherCard && $('lesTeacher')) $('lesTeacher').value = ''; window._openingTeacherCard = false; loadLessons(); }
   if (name === 'pro') loadProView();
   if (name === 'teacher') restoreTeacherSession();
 }
@@ -1467,6 +1484,7 @@ async function loadLessons(){
   sel.innerHTML = '<option value="">සියලුම විෂයන්</option>' + subs.map(s => `<option value="${esc(s.name)}">${esc(LANG === 'si' ? s.nameSi : s.name)}</option>`).join('');
   sel.value = ACTIVE_LESSON_SUB;
   try{
+    if (!PUBLIC_TEACHERS.length) await loadHomeTeachers();
     const d = await apiJson('/api/lessons?exam_level=' + encodeURIComponent($('lvlSel').value) + '&student_key=' + encodeURIComponent(STUDENT_KEY), { teacher: true, expire: false });
     LES_CACHE = d.lessons || [];
     const ts = $('lesTeacher'), keep = ts.value;
@@ -1501,10 +1519,91 @@ function openTeacherPaymentFromAlert(teacherId){
   }
 }
 
+let BROWSE_CAT_SUB = '';
+function pickBrowseCat(subName){
+  BROWSE_CAT_SUB = (BROWSE_CAT_SUB === subName) ? '' : subName;
+  renderLessonsDirectory();
+}
+
+function makeTeacherCardHtml(t){
+  const subNameSi = s => {
+    const m = BANK.find(b => b.name.toLowerCase() === String(s || '').toLowerCase());
+    return m ? (LANG === 'si' ? m.nameSi : m.name) : s;
+  };
+  const subText = (t.subjects || []).map(subNameSi).join(' · ') || 'SENARA Academy';
+  const ini = String(t.name || 'T').trim().slice(0, 1).toUpperCase() || 'T';
+  const bg = (t.profile_photo && t.profile_photo.startsWith('data:image/'))
+    ? `<img class="tc-bg" src="${t.profile_photo}" alt="${esc(t.name)}">`
+    : `<div class="tc-mono">${esc(ini)}</div>`;
+  return `<div class="teacher-card" role="button" tabindex="0" onclick="openTeacherProfile(${t.id})" onkeydown="if(event.key==='Enter')openTeacherProfile(${t.id})">
+    ${bg}
+    <div class="tc-overlay">
+      <div class="tc-name">${esc(t.name)}</div>
+      <div class="tc-sub">${esc(subText)}</div>
+    </div>
+  </div>`;
+}
+
+function renderLessonsDirectory(){
+  const paidSec = $('myPaidTeachersSec'), paidGrid = $('myPaidTeachersGrid');
+  const catBox = $('browseSubjectCats'), tGrid = $('browseTeachersGrid'), tTitle = $('browseTeachersTitle');
+  const teachers = PUBLIC_TEACHERS || [];
+
+  // 1. Paid/Unlocked Teachers section (click -> watch videos)
+  const paidTeachers = teachers.filter(t => t.unlocked);
+  if (paidSec && paidGrid){
+    paidSec.hidden = !paidTeachers.length;
+    paidGrid.innerHTML = paidTeachers.map(makeTeacherCardHtml).join('');
+  }
+
+  // 2. 4 Subject Category Cards (Biology, Physics, Chemistry, Combined Maths)
+  const subs = levelSubjects();
+  const teacherMatchesSub = (t, subName) => {
+    const sn = String(subName || '').toLowerCase();
+    const inProf = (t.subjects || []).some(x => String(x || '').toLowerCase() === sn);
+    const inLes = LES_CACHE.some(l => Number(l.teacher_id || 0) === t.id && String(l.subject || '').toLowerCase() === sn);
+    return inProf || inLes;
+  };
+
+  if (catBox){
+    catBox.innerHTML = subs.map(s => {
+      const cnt = teachers.filter(t => teacherMatchesSub(t, s.name)).length;
+      const active = BROWSE_CAT_SUB.toLowerCase() === s.name.toLowerCase();
+      return `<div class="sub-card" role="button" tabindex="0" onclick="pickBrowseCat('${esc(s.name)}')" onkeydown="if(event.key==='Enter')pickBrowseCat('${esc(s.name)}')" style="${active ? 'border-color:var(--accent); background:var(--surface2);' : ''}"><div class="sub-head" style="margin:0;"><div class="sub-ico">${ICONS[s.id] || '📚'}</div><div><div style="font-weight:700;font-size:15px;">${esc(LANG === 'si' ? s.nameSi : s.name)}</div><div class="muted small">${cnt} Teachers</div></div></div></div>`;
+    }).join('');
+  }
+
+  // 3. Teachers under the selected Subject Category (or all teachers if none clicked yet)
+  const shown = BROWSE_CAT_SUB ? teachers.filter(t => teacherMatchesSub(t, BROWSE_CAT_SUB)) : teachers;
+  if (tTitle){
+    const subObj = subs.find(s => s.name.toLowerCase() === BROWSE_CAT_SUB.toLowerCase());
+    const lbl = subObj ? (LANG === 'si' ? subObj.nameSi : subObj.name) : '';
+    tTitle.textContent = BROWSE_CAT_SUB
+      ? `👨‍🏫 ${lbl} ගුරුවරු (${shown.length}) — පාඩම් බැලීමට card එක click කරන්න:`
+      : `👨‍🏫 සියලුම ගුරුවරු (${shown.length}) — විෂයක් හෝ ගුරුවරයෙක් තෝරන්න:`;
+  }
+  if (tGrid){
+    tGrid.innerHTML = shown.length
+      ? shown.map(makeTeacherCardHtml).join('')
+      : '<div class="empty" style="grid-column:1/-1;"><b>මෙම විෂයට තවම ගුරුවරු නැහැ</b>වෙනත් විෂයක් තෝරන්න.</div>';
+  }
+}
+
 function renderLessons(){
   const box = $('lessonsList'), grid = $('lessonSubjectGrid'), unitsWrap = $('lessonUnitsWrap');
+  const dirEl = $('lessonsDirectory'), detEl = $('teacherDetailView');
   const tf = $('lesTeacher').value;
   const selTid = Number(tf || 0);
+
+  if (!selTid){
+    if (dirEl) dirEl.hidden = false;
+    if (detEl) detEl.hidden = true;
+    closeActiveVideoStage();
+    renderLessonsDirectory();
+    return;
+  }
+  if (dirEl) dirEl.hidden = true;
+  if (detEl) detEl.hidden = false;
   renderSelectedTeacherBanner(tf);
 
   // Filter lessons by selected teacher first
@@ -2073,6 +2172,7 @@ async function loadHomeTeachers(){
 }
 
 async function openTeacherProfile(teacherId){
+  window._openingTeacherCard = true;
   ACTIVE_LESSON_SUB = '';
   ACTIVE_LESSON_UNIT = '';
   closeActiveVideoStage();
