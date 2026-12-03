@@ -1562,7 +1562,9 @@ async function previewLesson(id, row){
   if (slot.innerHTML){ slot.innerHTML = ''; return; }
   try{
     const info = await apiJson(`/api/lessons/${id}/play`, { teacher: true });
-    slot.innerHTML = playerHtml(info);
+    const ytId = info.kind === 'url' ? ytVideoId(info.url) : '';
+    if (ytId) mountProtectedYouTube(slot, ytId);
+    else slot.innerHTML = playerHtml(info);
   }catch(e){ toast(e.message, 'err'); }
 }
 
