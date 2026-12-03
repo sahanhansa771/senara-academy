@@ -113,13 +113,30 @@
   .yt-time { font-size: 11.5px; color: #b8c2d0; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .yt-protect:fullscreen { display: flex; flex-direction: column; border-radius: 0; background: #000; }
   .yt-protect:fullscreen .yt-stage { flex: 1; aspect-ratio: auto; }
-  .teacher-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
-  .teacher-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; cursor: pointer; transition: transform .16s ease, border-color .16s ease, background .16s ease; display: flex; flex-direction: column; gap: 10px; }
-  .teacher-card:hover { transform: translateY(-2px); border-color: var(--accent); background: var(--surface2); }
+  .teacher-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .teacher-card { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: linear-gradient(135deg, #1b2230, #10141c); cursor: pointer; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; display: flex; align-items: flex-end; }
+  .teacher-card:hover { transform: translateY(-3px); border-color: var(--accent); box-shadow: 0 10px 26px rgba(0,0,0,0.45); }
+  .teacher-card .tc-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .teacher-card .tc-mono { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 54px; font-weight: 800; color: rgba(229,122,46,0.22); background: radial-gradient(circle at 30% 25%, rgba(229,122,46,0.22), rgba(14,18,26,0.95)); }
+  .teacher-card .tc-overlay { position: relative; z-index: 2; width: 100%; padding: 28px 14px 12px; background: linear-gradient(to top, rgba(8,10,14,0.94) 0%, rgba(8,10,14,0.68) 60%, transparent 100%); }
+  .teacher-card .tc-name { font-weight: 800; font-size: 16px; color: #fff; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .teacher-card .tc-sub { font-size: 12.5px; color: #f6b27b; font-weight: 600; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .t-card-head { display: flex; align-items: center; gap: 12px; }
   .t-avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(229,122,46,0.65); background: rgba(229,122,46,0.16); color: var(--accent); font-weight: 800; font-size: 20px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
   .t-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .teacher-hero { background: linear-gradient(135deg, rgba(229,122,46,0.12), rgba(20,25,35,0.92)); border: 1px solid rgba(229,122,46,0.38); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  .unit-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .unit-btn { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--text); cursor: pointer; transition: border-color .15s, background .15s; }
+  .unit-btn:hover, .unit-btn.active { border-color: var(--accent); background: var(--surface2); }
+  .yt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; }
+  .yt-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; cursor: pointer; transition: transform .16s, border-color .16s; display: flex; flex-direction: column; }
+  .yt-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .yt-thumb { position: relative; aspect-ratio: 16 / 9; background: #0d1119; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .yt-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .yt-thumb .yt-play-ico { position: absolute; width: 46px; height: 46px; border-radius: 50%; background: rgba(0,0,0,0.68); color: #fff; font-size: 18px; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,0.25); }
+  .yt-thumb .yt-b { position: absolute; top: 8px; right: 8px; }
+  .yt-card-body { padding: 11px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .yt-card-title { font-weight: 700; font-size: 14.5px; line-height: 1.35; color: var(--text); }
   button, input, select, textarea { min-height: 42px; }
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   @media (max-width: 560px) { main { padding: 18px 12px 60px; } .panel { padding: 16px; } .nav-btn { font-size: 12px; } .topbar { align-items: flex-start; } .xp-val { font-size: 23px; } .paper-card { padding: 18px; } .paper-title { font-size: 23px; } }
@@ -457,20 +474,15 @@
       <div class="row-between">
         <div>
           <h3 style="margin:0;">🎬 ගුරු පටිගත කළ පාඩම් (Recorded Lessons)</h3>
-          <div class="muted small">Free පාඩම් සෑම කෙනෙකුටම. 🔒 Paid පාඩම් ගුරුතුමා දෙන Unlock Code එකෙන් විවෘත වේ.</div>
+          <div class="muted small">Free පාඩම් සෑම කෙනෙකුටම. 🔒 Paid පාඩම් ගුරුතුමාගේ අනුමැතියෙන් පසු විවෘත වේ.</div>
         </div>
         <button class="btn-ghost btn-sm" onclick="loadLessons()">🔄 Refresh</button>
       </div>
 
       <div id="selectedTeacherBanner" hidden style="margin-top:14px;"></div>
-      <div class="unlock-bar">
-        <label for="unlockCode" style="margin:0; font-size:13px; color:var(--text);">🔑 Unlock Code</label>
-        <input id="unlockCode" placeholder="e.g. 7F3A9C" maxlength="12" autocomplete="off" onkeydown="if(event.key==='Enter')unlockWithCode()">
-        <button class="btn-accent btn-sm" onclick="unlockWithCode()">Unlock</button>
-        <span id="unlockOut" class="small" role="status"></span>
-      </div>
-
       <div id="lessonSubjectGrid" class="sub-grid" style="margin-top:14px;"></div>
+      <div id="lessonUnitsWrap"></div>
+      <div id="activeVideoStage" hidden style="margin-top:14px;"></div>
 
       <div class="row" style="margin-top:14px;">
         <div class="seg" id="lesAccessSeg" role="group" aria-label="Filter by access">
@@ -553,7 +565,7 @@
           <label>Who can watch it?</label>
           <div class="access-cards">
             <label><input type="radio" name="tAccessRadio" value="true" checked><span class="ac"><b>🟢 Free for all students</b>Anyone can watch.</span></label>
-            <label><input type="radio" name="tAccessRadio" value="false"><span class="ac"><b>🔒 Paid (locked)</b>Only students you give your unlock code to.</span></label>
+            <label><input type="radio" name="tAccessRadio" value="false"><span class="ac"><b>🔒 Paid (locked)</b>Only students you approve after bank payment.</span></label>
           </div>
         </div>
         <div class="field"><label for="tPrice">Price note for locked lessons (optional)</label><input id="tPrice" placeholder="e.g. LKR 500 per month — WhatsApp 07X XXX XXXX"></div>
@@ -614,7 +626,7 @@
       <div class="panel" id="tab-workspace" hidden>
         <h3 style="margin:0 0 10px;">Your workspace</h3>
         <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;flex-wrap:wrap;">
-          <div class="t-avatar" id="wsPhotoPreview" style="width:68px;height:68px;font-size:24px;">👨‍🏫</div>
+          <div class="t-avatar" id="wsPhotoPreview" style="width:128px;height:72px;border-radius:12px;font-size:24px;">👨‍🏫</div>
           <div style="flex:1;min-width:200px;">
             <label for="workspacePhotoFile" style="margin-bottom:4px;">📸 Profile Photo (Homepage Teacher Card එකේ පෙනේ)</label>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -635,9 +647,7 @@
         <button class="btn-accent" style="margin-top:14px;" onclick="saveTeacherWorkspace()">Save workspace</button>
         <div id="wsOut" class="form-msg" role="status"></div>
 
-        <h3 style="margin:26px 0 6px;">🔑 Your unlock code</h3>
-        <p class="muted small" style="margin:0 0 10px; line-height:1.6;">Locked lessons stay hidden until a student enters this code (Lessons → Unlock Code). Students pay you directly, then you share the code. A new code locks everyone out again.</p>
-        <div class="code-box"><code id="tCode">——</code><button class="btn-ghost btn-sm" onclick="copyCode()">Copy</button><button class="btn-ghost btn-sm" onclick="regenCode()">Generate new code</button></div>
+
 
         <h3 style="margin:26px 0 6px;">Change password</h3>
         <div class="grid2">
@@ -1255,7 +1265,7 @@ function playerHtml(info){
   return `<div class="video-wrap"><video controls controlsList="nodownload" playsinline oncontextmenu="return false;" src="${esc(apiUrl(info.url))}"></video></div>`;
 }
 
-let ACTIVE_LESSON_SUB = '', LES_ACCESS = 'all', LES_CACHE = [];
+let ACTIVE_LESSON_SUB = '', ACTIVE_LESSON_UNIT = '', LES_ACCESS = 'all', LES_CACHE = [];
 
 function practiceFromLesson(lvl, subName){
   $('lvlSel').value = lvl;
@@ -1266,7 +1276,7 @@ function practiceFromLesson(lvl, subName){
   startAiQuiz();
 }
 
-function pickLessonSubject(subName){ ACTIVE_LESSON_SUB = (ACTIVE_LESSON_SUB === subName) ? '' : subName; loadLessons(); }
+function pickLessonSubject(subName){ ACTIVE_LESSON_SUB = subName; ACTIVE_LESSON_UNIT = ''; closeActiveVideoStage(); renderLessons(); }
 function setLessonAccess(a){
   LES_ACCESS = a;
   document.querySelectorAll('#lesAccessSeg button').forEach(b => b.classList.toggle('active', b.dataset.acc === a));
@@ -1294,83 +1304,198 @@ async function loadLessons(){
   }
 }
 
-function renderLessons(){
-  const box = $('lessonsList'), grid = $('lessonSubjectGrid');
-  const subs = levelSubjects();
-  grid.innerHTML = subs.map(s => {
-    const cnt = LES_CACHE.filter(x => (x.subject || '').toLowerCase() === s.name.toLowerCase()).length;
-    const active = ACTIVE_LESSON_SUB.toLowerCase() === s.name.toLowerCase();
-    return `<div class="sub-card" role="button" tabindex="0" onclick="pickLessonSubject('${esc(s.name)}')" onkeydown="if(event.key==='Enter')pickLessonSubject('${esc(s.name)}')" style="${active ? 'border-color:var(--accent); background:var(--surface2);' : ''}"><div class="sub-head" style="margin:0;"><div class="sub-ico">${ICONS[s.id] || '🎬'}</div><div><div style="font-weight:700;font-size:15px;">${esc(LANG === 'si' ? s.nameSi : s.name)}</div><div class="muted small">${cnt} Recordings</div></div></div></div>`;
-  }).join('');
-  const tf = $('lesTeacher').value;
-  renderSelectedTeacherBanner(tf);
-  let rows = LES_CACHE.filter(l =>
-    (!ACTIVE_LESSON_SUB || (l.subject || '').toLowerCase() === ACTIVE_LESSON_SUB.toLowerCase()) &&
-    (!tf || String(l.teacher_id || 0) === tf) &&
-    (LES_ACCESS === 'all' || (LES_ACCESS === 'free' ? l.is_free : !l.is_free)));
-  if (!rows.length){
-    box.innerHTML = LES_CACHE.length
-      ? '<div class="empty"><b>මෙම filter එකට පාඩම් නැහැ</b>වෙනත් විෂයක් හෝ "සියල්ල" තෝරන්න.</div>'
-      : '<div class="empty"><b>තවම පාඩම් upload කර නැහැ</b>ගුරුවරු පාඩම් publish කළ විට මෙතන පෙනේවි.</div>';
-    return;
-  }
-  const lockedN = rows.filter(l => l.locked).length;
-  const banner = lockedN ? `<div class="muted small" style="margin:10px 0 0;">🔒 ${lockedN} Paid පාඩම් Lock වී ඇත — ගුරුතුමාගේ Unlock Code එක ඉහත දාන්න.</div>` : '';
-  box.innerHTML = banner + rows.map(l => {
-    let expTag = 'Unlocked';
-    if (!l.locked && !l.is_free && l.access_expires_at){
-      const dLeft = Math.max(0, Math.ceil((new Date(l.access_expires_at) - Date.now()) / 86400000));
-      expTag = dLeft > 0 ? `⏳ ${dLeft}d left` : 'Unlocked';
-    }
-    const badge = l.is_free ? '<span class="badge free">🟢 FREE</span>' : (l.locked ? '<span class="badge paid">🔒 PAID</span>' : `<span class="badge paid">🔓 PAID • ${esc(expTag)}</span>`);
-    const bankBox = l.bank_details ? `<div style="margin:8px 0;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid var(--line);font-size:12.5px;white-space:pre-wrap;">🏦 <strong>Bank Payment Details:</strong><br>${esc(l.bank_details)}</div>` : '';
-    const pendHtml = l.payment_pending ? `<div style="margin-top:6px;color:var(--accent);font-weight:600;">⏳ ඔබගේ Bank Payment ඉල්ලීම ගුරුතුමාගේ අනුමැතිය බලාපොරොත්තුවෙන් පවතී!</div>` : '';
-    const payForm = l.locked ? `<details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:700;color:var(--accent);">💳 Bank ගෙවීම් විස්තර / Slip යවන්න (Access ඉල්ලන්න)</summary>
-      <div style="margin-top:8px;padding:10px;border-radius:10px;background:rgba(0,0,0,0.22);border:1px solid var(--line);">
-        <div class="muted small" style="margin-bottom:8px;">ඔබේ Student ID: <code>${esc(STUDENT_KEY)}</code></div>
-        <div class="grid2">
-          <div><label>ඔබේ නම</label><input id="payName-${l.id}" value="${esc(localStorage.getItem('senara_stu_name') || '')}" placeholder="උදා: Kavindu Perera"></div>
-          <div><label>WhatsApp / Phone</label><input id="payPhone-${l.id}" placeholder="07X XXX XXXX"></div>
-        </div>
-        <div class="field"><label>Bank Transfer Ref / Note</label><input id="payRef-${l.id}" placeholder="උදා: BOC Ref 994821 · March Class"></div>
-        <div class="field"><label>Payment Slip Photo (optional)</label><input id="paySlip-${l.id}" type="file" accept="image/*"></div>
-        <button class="btn-accent btn-sm" style="margin-top:8px;" onclick="submitBankPayment(${l.teacher_id}, ${l.id})">📤 ගුරුතුමාට යවන්න</button>
-        <div id="payOut-${l.id}" class="form-msg" role="status"></div>
-      </div></details>` : '';
-    const body = l.locked
-      ? `<div class="lock-box">🔒 <strong>Paid පාඩමක්</strong>${l.price_label ? ' — ' + esc(l.price_label) : ''}${bankBox}${pendHtml}${payForm}<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-ghost btn-sm" data-act="focus-unlock">🔑 Unlock Code දාන්න</button><button class="btn-ghost btn-sm" onclick="copyStudentId()">📋 My Student ID Copy</button></div></div>`
-      : `<div style="margin-top:10px;"><button class="btn-accent btn-sm" data-act="play">▶ නරඹන්න</button></div><div class="player-slot"></div>`;
-    const sum = (!l.locked && l.ai_summary) ? `<details style="margin-top:10px;"><summary style="cursor:pointer; font-weight:600;">🤖 AI කෙටි සටහන</summary><div class="exp" style="white-space:pre-wrap;">${esc(l.ai_summary)}</div></details>` : '';
-    const quiz = l.locked ? '' : `<div style="margin-top:10px;"><button class="btn-ghost btn-sm" data-act="quiz" data-lvl="${esc(l.exam_level)}" data-sub="${esc(l.subject)}">⚡ ${esc(l.subject)} AI Quiz එකක් කරන්න</button></div>`;
-    return `<div class="lesson-card" data-id="${l.id}">
-      <div class="row-between" style="align-items:flex-start;"><div style="font-size:17px; font-weight:700; overflow-wrap:anywhere;">${esc(l.title)}</div>${badge}</div>
-      <div class="lesson-meta"><span class="badge">${esc(l.exam_level)} • ${esc(l.subject)}</span><span>👨‍🏫 ${esc(l.teacher_name)}${l.workspace_name ? ' • ' + esc(l.workspace_name) : ''}</span>${l.topic ? `<span>📚 ${esc(l.topic)}</span>` : ''}<span>👁️ ${l.views || 0}</span></div>
-      ${l.description ? `<div class="muted" style="font-size:13.5px;">${esc(l.description)}</div>` : ''}
-      ${body}<div class="lesson-tutorials" id="lesson-tutorials-${l.id}"></div>${sum}${quiz}</div>`;
-  }).join('');
-  rows.filter(l => !l.locked).forEach(l => loadLessonTutorials(l.id));
+function pickLessonUnit(unitName){
+  ACTIVE_LESSON_UNIT = (ACTIVE_LESSON_UNIT === unitName) ? '' : unitName;
+  closeActiveVideoStage();
+  renderLessons();
 }
 
-$('lessonsList').addEventListener('click', e => {
-  const b = e.target.closest('[data-act]'); if (!b) return;
-  const card = b.closest('.lesson-card');
-  if (b.dataset.act === 'play') playLesson(Number(card.dataset.id), card);
-  else if (b.dataset.act === 'focus-unlock'){ const i = $('unlockCode'); i.scrollIntoView({behavior: 'smooth', block: 'center'}); i.focus(); }
-  else if (b.dataset.act === 'quiz') practiceFromLesson(b.dataset.lvl, b.dataset.sub);
-});
+function closeActiveVideoStage(){
+  const st = $('activeVideoStage');
+  if (st){ st.hidden = true; st.innerHTML = ''; }
+}
 
-async function playLesson(id, card){
-  const btn = card.querySelector('[data-act=play]');
-  busy(btn, true, '⏳ ...');
+function openTeacherPaymentFromAlert(teacherId){
+  const det = document.getElementById('teacherPayDetails-' + teacherId);
+  if (det){
+    det.open = true;
+    det.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else {
+    const b = $('selectedTeacherBanner');
+    if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+function renderLessons(){
+  const box = $('lessonsList'), grid = $('lessonSubjectGrid'), unitsWrap = $('lessonUnitsWrap');
+  const tf = $('lesTeacher').value;
+  const selTid = Number(tf || 0);
+  renderSelectedTeacherBanner(tf);
+
+  // Filter lessons by selected teacher first
+  const teacherLessons = selTid ? LES_CACHE.filter(l => Number(l.teacher_id || 0) === selTid) : LES_CACHE;
+  const selTeacherObj = selTid ? PUBLIC_TEACHERS.find(t => t.id === selTid) : null;
+
+  // Build ONLY exact subjects relevant to this teacher (or subjects that have lessons when viewing all)
+  const allSubs = levelSubjects();
+  let relevantSubs = allSubs;
+  if (selTid){
+    const allowedSet = new Set([
+      ...((selTeacherObj && selTeacherObj.subjects) || []).map(s => String(s).toLowerCase()),
+      ...teacherLessons.map(l => String(l.subject || '').toLowerCase())
+    ]);
+    relevantSubs = allSubs.filter(s => allowedSet.has(s.name.toLowerCase()));
+    // If teacher teaches a subject outside current exam level list, still include it cleanly
+    for (const sName of ((selTeacherObj && selTeacherObj.subjects) || [])){
+      if (!relevantSubs.some(x => x.name.toLowerCase() === String(sName).toLowerCase())){
+        relevantSubs.push({ id: sName.toLowerCase(), name: sName, nameSi: sName });
+      }
+    }
+  } else {
+    const hasAny = new Set(teacherLessons.map(l => String(l.subject || '').toLowerCase()));
+    if (hasAny.size) relevantSubs = allSubs.filter(s => hasAny.has(s.name.toLowerCase()));
+  }
+
+  // Auto-select subject if current selection is invalid or teacher only has 1 subject
+  if (ACTIVE_LESSON_SUB && !relevantSubs.some(s => s.name.toLowerCase() === ACTIVE_LESSON_SUB.toLowerCase())){
+    ACTIVE_LESSON_SUB = '';
+    ACTIVE_LESSON_UNIT = '';
+  }
+  if (!ACTIVE_LESSON_SUB && relevantSubs.length === 1){
+    ACTIVE_LESSON_SUB = relevantSubs[0].name;
+  }
+
+  grid.innerHTML = relevantSubs.map(s => {
+    const cnt = teacherLessons.filter(x => (x.subject || '').toLowerCase() === s.name.toLowerCase()).length;
+    const active = ACTIVE_LESSON_SUB.toLowerCase() === s.name.toLowerCase();
+    return `<div class="sub-card" role="button" tabindex="0" onclick="pickLessonSubject('${esc(s.name)}')" onkeydown="if(event.key==='Enter')pickLessonSubject('${esc(s.name)}')" style="${active ? 'border-color:var(--accent); background:var(--surface2);' : ''}"><div class="sub-head" style="margin:0;"><div class="sub-ico">${ICONS[s.id] || '🎬'}</div><div><div style="font-weight:700;font-size:15px;">${esc(LANG === 'si' ? s.nameSi : s.name)}</div><div class="muted small">${cnt} Videos</div></div></div></div>`;
+  }).join('');
+
+  // If no subject chosen yet and there are multiple subjects, prompt to pick a subject first
+  if (!ACTIVE_LESSON_SUB && relevantSubs.length > 1){
+    if (unitsWrap) unitsWrap.innerHTML = '<div class="muted small" style="margin-top:14px;">👆 ඉහතින් විෂය තෝරන්න — එවිට ඒකක (Units) පහතින් පෙනේවි.</div>';
+    box.innerHTML = '';
+    return;
+  }
+
+  // Filter by selected subject + access filter
+  let subRows = teacherLessons.filter(l =>
+    (!ACTIVE_LESSON_SUB || (l.subject || '').toLowerCase() === ACTIVE_LESSON_SUB.toLowerCase()) &&
+    (LES_ACCESS === 'all' || (LES_ACCESS === 'free' ? l.is_free : !l.is_free))
+  );
+
+  if (!subRows.length){
+    if (unitsWrap) unitsWrap.innerHTML = '';
+    box.innerHTML = '<div class="empty"><b>මෙම විෂයට තවම පාඩම් නැහැ</b>ගුරුතුමා පාඩම් upload කළ පසු මෙතන පෙනේවි.</div>';
+    return;
+  }
+
+  // Group lessons by Unit (topic)
+  const unitMap = new Map();
+  for (const l of subRows){
+    const uName = (l.topic || '').trim() || 'සාමාන්‍ය පාඩම් (General)';
+    if (!unitMap.has(uName)) unitMap.set(uName, []);
+    unitMap.get(uName).push(l);
+  }
+  const units = [...unitMap.entries()];
+  if (ACTIVE_LESSON_UNIT && !unitMap.has(ACTIVE_LESSON_UNIT)) ACTIVE_LESSON_UNIT = '';
+  if (!ACTIVE_LESSON_UNIT && units.length === 1) ACTIVE_LESSON_UNIT = units[0][0];
+
+  if (unitsWrap){
+    unitsWrap.innerHTML = `<div style="font-size:13.5px;font-weight:700;color:var(--muted);margin-top:16px;">📚 ඒකක (Units) — ඒකකයක් තෝරන්න</div>
+      <div class="unit-list">${units.map(([uName, list]) => {
+        const freeC = list.filter(x => x.is_free).length;
+        const paidC = list.length - freeC;
+        const isOpen = ACTIVE_LESSON_UNIT === uName;
+        return `<button type="button" class="unit-btn ${isOpen ? 'active' : ''}" onclick="pickLessonUnit('${esc(uName)}')">
+          <div><div style="font-weight:700;font-size:15px;">📂 ${esc(uName)}</div>
+          <div class="muted small" style="margin-top:2px;">🟢 ${freeC} Free · 🔒 ${paidC} Paid</div></div>
+          <span style="font-weight:700;color:var(--accent);">${isOpen ? '▼ Open' : '▶ බලන්න'}</span>
+        </button>`;
+      }).join('')}</div>`;
+  }
+
+  if (!ACTIVE_LESSON_UNIT){
+    box.innerHTML = '';
+    return;
+  }
+
+  const unitLessons = unitMap.get(ACTIVE_LESSON_UNIT) || [];
+  box.innerHTML = `<div style="font-size:14px;font-weight:700;margin-top:16px;">🎬 ${esc(ACTIVE_LESSON_UNIT)} (${unitLessons.length} Videos)</div>
+    <div class="yt-grid">${unitLessons.map(l => {
+      const ytId = (!l.locked && l.video_url) ? ytVideoId(l.video_url) : '';
+      const thumb = ytId
+        ? `<img src="https://i.ytimg.com/vi/${esc(ytId)}/hqdefault.jpg" alt="${esc(l.title)}" loading="lazy">`
+        : `<div style="font-size:34px;opacity:.45;">${l.locked ? '🔒' : '🎬'}</div>`;
+      let badge = '<span class="badge free yt-b">🟢 FREE</span>';
+      if (!l.is_free){
+        if (l.locked) badge = '<span class="badge paid yt-b">🔒 PAID</span>';
+        else {
+          let dl = 'Unlocked';
+          if (l.access_expires_at){
+            const n = Math.max(0, Math.ceil((new Date(l.access_expires_at) - Date.now()) / 86400000));
+            dl = n > 0 ? `${n}d left` : 'Unlocked';
+          }
+          badge = `<span class="badge free yt-b">🔓 ${esc(dl)}</span>`;
+        }
+      }
+      return `<div class="yt-card" data-id="${l.id}" role="button" tabindex="0" onclick="onVideoCardClick(${l.id})" onkeydown="if(event.key==='Enter')onVideoCardClick(${l.id})">
+        <div class="yt-thumb">${thumb}<div class="yt-play-ico">${l.locked ? '🔒' : '▶'}</div>${badge}</div>
+        <div class="yt-card-body">
+          <div class="yt-card-title">${esc(l.title)}</div>
+          <div class="muted small">👨‍🏫 ${esc(l.teacher_name)} · 👁️ ${l.views || 0}</div>
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+}
+
+async function onVideoCardClick(id){
+  const l = LES_CACHE.find(x => x.id === id);
+  if (!l) return;
+  const stage = $('activeVideoStage');
+  if (l.locked){
+    toast('🔒 You have not paid for this subject.', 'err');
+    if (stage){
+      stage.hidden = false;
+      stage.innerHTML = `<div class="lock-box" style="border-color:rgba(245,197,66,0.55);padding:16px;">
+        <div style="font-size:15.5px;font-weight:800;color:var(--warn);">🔒 You have not paid for this subject.</div>
+        <div class="muted small" style="margin-top:4px;">මෙම Paid පාඩම නැරඹීමට <strong>${esc(l.teacher_name)}</strong> වෙත ගෙවීම් කර ගුරුතුමාගේ අනුමැතිය ලබාගන්න.</div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-accent btn-sm" onclick="openTeacherPaymentFromAlert(${l.teacher_id})">💳 ගුරුතුමාට Pay කරන්න</button>
+          <button class="btn-ghost btn-sm" onclick="closeActiveVideoStage()">✕ Close</button>
+        </div>
+      </div>`;
+      stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    return;
+  }
+
+  if (!stage) return;
+  stage.hidden = false;
+  stage.innerHTML = `<div class="panel" style="margin:0;border-color:var(--accent);">
+    <div class="row-between" style="margin-bottom:8px;">
+      <div><strong>${esc(l.title)}</strong><div class="muted small">👨‍🏫 ${esc(l.teacher_name)} · ${esc(l.subject)}${l.topic ? ' · ' + esc(l.topic) : ''}</div></div>
+      <button class="btn-ghost btn-sm" onclick="closeActiveVideoStage()">✕ Close</button>
+    </div>
+    <div id="activePlayerSlot"><div class="skeleton"></div></div>
+    <div class="lesson-tutorials" id="lesson-tutorials-${l.id}" style="margin-top:10px;"></div>
+    ${l.ai_summary ? `<details style="margin-top:10px;"><summary style="cursor:pointer;font-weight:600;">🤖 AI කෙටි සටහන</summary><div class="exp" style="white-space:pre-wrap;">${esc(l.ai_summary)}</div></details>` : ''}
+    <div style="margin-top:10px;"><button class="btn-ghost btn-sm" onclick="practiceFromLesson('${esc(l.exam_level)}','${esc(l.subject)}')">⚡ ${esc(l.subject)} AI Quiz එකක් කරන්න</button></div>
+  </div>`;
+  stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
   try{
     const info = await apiJson(`/api/lessons/${id}/play?student_key=${encodeURIComponent(STUDENT_KEY)}`, { teacher: true, expire: false });
-    const slot = card.querySelector('.player-slot');
+    const slot = $('activePlayerSlot');
     const ytId = info.kind === 'url' ? ytVideoId(info.url) : '';
     if (ytId) mountProtectedYouTube(slot, ytId);
     else slot.innerHTML = playerHtml(info);
-    btn.hidden = true;
-  }catch(e){ toast(e.message, 'err'); if (e.status === 403) loadLessons(); }
-  finally{ busy(btn, false); }
+    loadLessonTutorials(l.id);
+  }catch(e){
+    toast(e.message, 'err');
+    closeActiveVideoStage();
+    if (e.status === 403) loadLessons();
+  }
 }
 
 async function unlockWithCode(){
@@ -1506,7 +1631,7 @@ function renderTeacherDash(){
   if ($('workspaceDefaultDays')) $('workspaceDefaultDays').value = (t.default_access_days !== undefined && t.default_access_days !== null) ? t.default_access_days : 30;
   loadTeacherStudents();
   renderSubjectChips();
-  $('tCode').textContent = t.access_code || '——';
+  if ($('tCode')) $('tCode').textContent = t.access_code || '——';
   fillSubjectSelect($('tSub'));
   renderTeacherStats();
 }
@@ -1720,11 +1845,13 @@ function onTeacherPhotoPick(input){
   rd.onload = () => {
     const img = new Image();
     img.onload = () => {
-      const sz = 240, c = document.createElement('canvas');
-      c.width = sz; c.height = sz;
-      const side = Math.min(img.width, img.height);
-      const sx = (img.width - side) / 2, sy = (img.height - side) / 2;
-      c.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, sz, sz);
+      const tw = 640, th = 360, c = document.createElement('canvas');
+      c.width = tw; c.height = th;
+      const targetRatio = tw / th, srcRatio = img.width / img.height;
+      let sx = 0, sy = 0, sw = img.width, sh = img.height;
+      if (srcRatio > targetRatio) { sw = img.height * targetRatio; sx = (img.width - sw) / 2; }
+      else { sh = img.width / targetRatio; sy = (img.height - sh) / 2; }
+      c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
       window._wsPhotoData = c.toDataURL('image/jpeg', 0.8);
       renderWsPhotoPreview(window._wsPhotoData, $('workspaceTeacherName')?.value || 'T');
     };
@@ -1747,31 +1874,21 @@ async function loadHomeTeachers(){
     PUBLIC_TEACHERS = d.teachers || [];
     if (!PUBLIC_TEACHERS.length){ sec.hidden = true; return; }
     sec.hidden = false;
+    const subNameSi = s => {
+      const m = BANK.find(b => b.name.toLowerCase() === String(s || '').toLowerCase());
+      return m ? (LANG === 'si' ? m.nameSi : m.name) : s;
+    };
     box.innerHTML = PUBLIC_TEACHERS.map(t => {
-      const subs = (t.subjects || []).slice(0, 3).map(s => `<span class="badge">${esc(s)}</span>`).join(' ');
-      let statusBadge = `<span class="badge">🎬 ${t.total_lessons} පාඩම්</span>`;
-      if (t.unlocked){
-        let dl = 'Unlocked';
-        if (t.access_expires_at){
-          const n = Math.max(0, Math.ceil((new Date(t.access_expires_at) - Date.now()) / 86400000));
-          dl = n > 0 ? `${n}d left` : 'Unlocked';
-        }
-        statusBadge = `<span class="badge free">🔓 ${esc(dl)}</span>`;
-      } else if (t.payment_pending){
-        statusBadge = `<span class="badge paid">⏳ Pending</span>`;
-      }
+      const subText = (t.subjects || []).map(subNameSi).join(' · ') || 'SENARA Academy';
+      const ini = String(t.name || 'T').trim().slice(0, 1).toUpperCase() || 'T';
+      const bg = (t.profile_photo && t.profile_photo.startsWith('data:image/'))
+        ? `<img class="tc-bg" src="${t.profile_photo}" alt="${esc(t.name)}">`
+        : `<div class="tc-mono">${esc(ini)}</div>`;
       return `<div class="teacher-card" role="button" tabindex="0" onclick="openTeacherProfile(${t.id})" onkeydown="if(event.key==='Enter')openTeacherProfile(${t.id})">
-        <div class="t-card-head">
-          ${teacherAvatarHtml(t.profile_photo, t.name, 56)}
-          <div style="min-width:0;flex:1;">
-            <div style="font-weight:700;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.name)}</div>
-            <div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.workspace_name || 'SENARA Teacher')}</div>
-          </div>
-        </div>
-        ${subs ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">${subs}</div>` : ''}
-        <div class="row-between" style="margin-top:auto;padding-top:4px;">
-          <span class="muted small">🟢 ${t.free_lessons} Free · 🔒 ${t.paid_lessons} Paid</span>
-          ${statusBadge}
+        ${bg}
+        <div class="tc-overlay">
+          <div class="tc-name">${esc(t.name)}</div>
+          <div class="tc-sub">${esc(subText)}</div>
         </div>
       </div>`;
     }).join('');
@@ -1782,6 +1899,8 @@ async function loadHomeTeachers(){
 
 async function openTeacherProfile(teacherId){
   ACTIVE_LESSON_SUB = '';
+  ACTIVE_LESSON_UNIT = '';
+  closeActiveVideoStage();
   LES_ACCESS = 'all';
   document.querySelectorAll('#lesAccessSeg button').forEach(b => b.classList.toggle('active', b.dataset.acc === 'all'));
   go('lessons');
@@ -1822,7 +1941,7 @@ function renderSelectedTeacherBanner(teacherIdStr){
   } else {
     const bankBox = t.bank_details ? `<div style="margin-top:10px;padding:10px;border-radius:10px;background:rgba(0,0,0,0.28);border:1px solid var(--line);font-size:13px;white-space:pre-wrap;">🏦 <strong>Bank Payment Details:</strong><br>${esc(t.bank_details)}</div>` : '';
     const pend = t.payment_pending ? `<div style="margin-top:8px;color:var(--accent);font-weight:600;font-size:13px;">⏳ ඔබගේ Bank Payment ඉල්ලීම ගුරුතුමාගේ අනුමැතිය බලාපොරොත්තුවෙන් පවතී!</div>` : '';
-    accHtml = `${bankBox}${pend}<details style="margin-top:10px;"><summary style="cursor:pointer;font-weight:700;color:var(--accent);font-size:13.5px;">💳 ${esc(t.name)} වෙත Bank Payment / Slip යවන්න (Paid පාඩම් Unlock කරගන්න)</summary>
+    accHtml = `${bankBox}${pend}<details id="teacherPayDetails-${t.id}" style="margin-top:10px;"><summary style="cursor:pointer;font-weight:700;color:var(--accent);font-size:13.5px;">💳 ${esc(t.name)} වෙත Bank Payment / Slip යවන්න (Paid පාඩම් Unlock කරගන්න)</summary>
       <div style="margin-top:10px;padding:12px;border-radius:10px;background:rgba(0,0,0,0.28);border:1px solid var(--line);">
         <div class="muted small" style="margin-bottom:8px;">ඔබේ Student ID: <code>${esc(STUDENT_KEY)}</code></div>
         <div class="grid2">
