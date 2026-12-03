@@ -15,6 +15,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from urllib.parse import quote
+import uuid
 
 import db
 
@@ -35,6 +37,16 @@ TEACHER_SIGNUP_CODE = TEACHER_SECRET
 PRO_PRICE = (os.getenv("PRO_PRICE_LKR") or "490").strip()
 PAY_INSTRUCTIONS = (os.getenv("PAY_INSTRUCTIONS") or "").strip()
 MAX_WEB_VIDEO_MB = 20  # Telegram Bot API can only stream files up to 20 MB back
+MAX_TUTORIAL_MB = 20   # Telegram Private Channel tutorial limit (Bot API getFile max 20 MB)
+TUTORIAL_TYPES = {
+    ".pdf": "application/pdf",
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".ppt": "application/vnd.ms-powerpoint",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".xls": "application/vnd.ms-excel",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
 
 app = FastAPI(title="SENARA Academy API", version="4.0.0")
 
@@ -494,8 +506,8 @@ def teacher_edit_lesson(lesson_id: int, req: LessonEdit, teacher=Depends(_curren
     data = req.model_dump(exclude_none=True)
     if "title" in data and len(data["title"].strip()) < 2:
         raise HTTPException(status_code=400, detail="Lesson title is too short.")
-    if "video_url" in data and data["video_url"].strip() and not re.match(r"^https?://", data["video_url"].strip()):
-        raise HTTPException(status_code=400, detail="Video URL must start with http:// or https://")
+    if "video_url" in data and data["video_url"].strip() and not re.search(r"(?:youtube\.com/(?:watch\?v=|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})", data["video_url"].strip()):
+        raise HTTPException(status_code=400, detail="Please use a valid YouTube video URL. All lesson videos must be hosted on YouTube.")
     if not db.update_lesson_fields(lesson_id, teacher["id"], data):
         raise HTTPException(status_code=404, detail="Lesson not found in your workspace.")
     return {"ok": True}
@@ -528,6 +540,13 @@ def teacher_regen_code(teacher=Depends(_current_teacher)):
 
 @app.delete("/api/teacher/account/lessons/{lesson_id}")
 def teacher_delete_lesson(lesson_id: int, teacher=Depends(_current_teacher)):
+    lesson = db.get_lesson(lesson_id)
+    if not lesson or int(lesson.get("teacher_id") or 0) != teacher["id"]:
+        raise HTTPException(status_code=404, detail="Lesson not found in your workspace.")
+    # Best-effort cleanup of Telegram Private Channel tutorial messages before deleting lesson record.
+    tutorials = db.list_lesson_tutorials(lesson_id)
+    for item in tutorials:
+        _tg_delete_tutorial_msg(item.get("object_key", ""))
     if not db.delete_teacher_lesson(lesson_id, teacher["id"]):
         raise HTTPException(status_code=404, detail="Lesson not found in your workspace.")
     return {"ok": True}
@@ -563,6 +582,7 @@ def get_lessons(exam_level: str = "", subject: str = "", student_key: str = "", 
             "workspace_name": r["workspace_name"] or "", "exam_level": r["exam_level"],
             "subject": r["subject"], "topic": r["topic"], "title": r["title"],
             "description": r["description"], "views": r["views"], "created_at": r["created_at"],
+            "video_url": "" if locked else (r.get("video_url") or ""),
             "is_free": r["is_free"], "price_label": r["price_label"], "locked": locked,
             "ai_summary": "" if locked else r["ai_summary"],
         })  # video_url / file ids are never in the listing; playback goes through /play
@@ -623,6 +643,181 @@ def pro_info():
     return {"ok": True, "price": PRO_PRICE, "instructions": PAY_INSTRUCTIONS}
 
 
+def _tutorial_ticket(tutorial_id: int, minutes: int = 10) -> str:
+    exp = int(time.time()) + minutes * 60
+    sig = hmac.new(TEACHER_TOKEN_SECRET, f"tut:{tutorial_id}:{exp}".encode(), hashlib.sha256).hexdigest()[:24]
+    return f"{exp}.{sig}"
+
+
+def _tutorial_ticket_ok(ticket: str, tutorial_id: int) -> bool:
+    try:
+        exp_s, sig = (ticket or "").split(".", 1)
+        if int(exp_s) < int(time.time()):
+            return False
+        want = hmac.new(TEACHER_TOKEN_SECRET, f"tut:{tutorial_id}:{exp_s}".encode(), hashlib.sha256).hexdigest()[:24]
+        return hmac.compare_digest(sig, want)
+    except Exception:
+        return False
+
+
+def _parse_tg_key(object_key: str):
+    raw = (object_key or "").strip()
+    if raw.startswith("tg:"):
+        raw = raw[3:]
+    if "|" in raw:
+        fid, mid = raw.split("|", 1)
+        return fid.strip(), mid.strip()
+    return raw, ""
+
+
+def _tg_delete_tutorial_msg(object_key: str) -> None:
+    if not (TG_BOT_TOKEN and TG_STORAGE_CHANNEL):
+        return
+    _, mid = _parse_tg_key(object_key)
+    if not mid or not mid.isdigit():
+        return
+    try:
+        httpx.post(
+            f"https://api.telegram.org/bot{TG_BOT_TOKEN}/deleteMessage",
+            json={"chat_id": TG_STORAGE_CHANNEL, "message_id": int(mid)},
+            timeout=8.0,
+        )
+    except Exception:
+        pass
+
+
+@app.post("/api/teacher/tutorials/upload")
+async def tutorial_upload(
+    lesson_id: int = Form(...),
+    title: str = Form(""),
+    file: UploadFile = File(...),
+    teacher=Depends(_current_teacher),
+):
+    lesson = db.get_lesson(lesson_id)
+    if not lesson or int(lesson.get("teacher_id") or 0) != teacher["id"]:
+        raise HTTPException(status_code=404, detail="Choose one of your own lessons first.")
+    if not (TG_BOT_TOKEN and TG_STORAGE_CHANNEL):
+        raise HTTPException(status_code=503, detail="Telegram Private Storage is not configured on the server.")
+
+    filename = os.path.basename(file.filename or "tutorial.pdf").strip()
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in TUTORIAL_TYPES:
+        raise HTTPException(status_code=400, detail="Supported tutorial formats: PDF, DOC, DOCX, PPT, PPTX, XLS and XLSX.")
+
+    data = await file.read()
+    size_bytes = len(data)
+    if size_bytes < 1 or size_bytes > MAX_TUTORIAL_MB * 1024 * 1024:
+        raise HTTPException(status_code=413, detail=f"File must be between 1 byte and {MAX_TUTORIAL_MB} MB.")
+
+    mime = TUTORIAL_TYPES[ext]
+    clean_title = (title or "").strip() or os.path.splitext(filename)[0]
+    caption = f"📚 SENARA Tutorial\n{lesson.get('subject', '')} · {lesson.get('title', '')}\nTitle: {clean_title}\nTeacher: {teacher.get('name', '')}"
+
+    try:
+        async with httpx.AsyncClient(timeout=90.0) as client:
+            resp = await client.post(
+                f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendDocument",
+                data={"chat_id": TG_STORAGE_CHANNEL, "caption": caption[:1000]},
+                files={"document": (filename, data, mime)},
+            )
+            tg_res = resp.json()
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Telegram upload failed: {e}")
+
+    if not tg_res.get("ok"):
+        raise HTTPException(status_code=502, detail=f"Telegram storage error: {tg_res.get('description', 'Upload rejected')}")
+
+    result = tg_res.get("result") or {}
+    doc = result.get("document") or {}
+    file_id = (doc.get("file_id") or "").strip()
+    msg_id = result.get("message_id") or ""
+    if not file_id:
+        raise HTTPException(status_code=502, detail="Telegram did not return a document file_id.")
+
+    object_key = f"tg:{file_id}|{msg_id}"
+    rid = db.create_teacher_tutorial(lesson_id, teacher["id"], clean_title, filename, object_key, mime, size_bytes)
+    return {"ok": True, "tutorial_id": rid}
+
+
+@app.get("/api/teacher/tutorials")
+def teacher_tutorials(teacher=Depends(_current_teacher)):
+    return {"ok": True, "tutorials": db.list_teacher_tutorials(teacher["id"])}
+
+
+@app.delete("/api/teacher/tutorials/{tutorial_id}")
+def teacher_delete_tutorial(tutorial_id: int, teacher=Depends(_current_teacher)):
+    item = db.get_teacher_tutorial(tutorial_id)
+    if not item or int(item["teacher_id"]) != teacher["id"]:
+        raise HTTPException(status_code=404, detail="Tutorial not found in your workspace.")
+    _tg_delete_tutorial_msg(item.get("object_key", ""))
+    db.delete_teacher_tutorial(tutorial_id, teacher["id"])
+    return {"ok": True}
+
+
+@app.get("/api/lessons/{lesson_id}/tutorials")
+def lesson_tutorials(lesson_id: int, student_key: str = "", authorization: str = Header("")):
+    lesson = db.get_lesson(lesson_id)
+    if not lesson:
+        raise HTTPException(status_code=404, detail="Lesson not found.")
+    if _lesson_locked({**lesson, "is_free": bool(lesson.get("is_free", True))}, db.unlocked_teacher_ids(student_key), _optional_teacher(authorization)):
+        raise HTTPException(status_code=403, detail="This lesson is locked.")
+    return {"ok": True, "tutorials": [{"id": x["id"], "title": x["title"], "filename": x["filename"], "size_bytes": x["size_bytes"]} for x in db.list_lesson_tutorials(lesson_id)]}
+
+
+@app.get("/api/tutorials/{tutorial_id}/download")
+def tutorial_download(tutorial_id: int, student_key: str = "", authorization: str = Header("")):
+    item = db.get_teacher_tutorial(tutorial_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Tutorial not found.")
+    lesson = db.get_lesson(int(item["lesson_id"]))
+    if not lesson or _lesson_locked({**lesson, "is_free": bool(lesson.get("is_free", True))}, db.unlocked_teacher_ids(student_key), _optional_teacher(authorization)):
+        raise HTTPException(status_code=403, detail="This tutorial is locked.")
+    ticket = _tutorial_ticket(tutorial_id, minutes=10)
+    return {"ok": True, "url": f"/api/tutorials/{tutorial_id}/file?t={ticket}", "expires_in": 600}
+
+
+@app.get("/api/tutorials/{tutorial_id}/file")
+async def tutorial_file_stream(tutorial_id: int, t: str = ""):
+    if not _tutorial_ticket_ok(t, tutorial_id):
+        raise HTTPException(status_code=403, detail="Download link expired or invalid. Please click the tutorial again.")
+    item = db.get_teacher_tutorial(tutorial_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Tutorial not found.")
+    file_id, _ = _parse_tg_key(item.get("object_key", ""))
+    if not file_id or not TG_BOT_TOKEN:
+        raise HTTPException(status_code=404, detail="Tutorial file unavailable in Telegram storage.")
+
+    async with httpx.AsyncClient(timeout=25.0) as client:
+        gf = await client.get(f"https://api.telegram.org/bot{TG_BOT_TOKEN}/getFile", params={"file_id": file_id})
+        gf_data = gf.json()
+        if not gf_data.get("ok"):
+            raise HTTPException(status_code=502, detail=f"Telegram download error: {gf_data.get('description', '')}")
+        file_path = gf_data["result"]["file_path"]
+
+    tg_file_url = f"https://api.telegram.org/file/bot{TG_BOT_TOKEN}/{file_path}"
+    client = httpx.AsyncClient(timeout=60.0)
+    tg_req = client.build_request("GET", tg_file_url)
+    tg_resp = await client.send(tg_req, stream=True)
+
+    filename = item.get("filename") or "tutorial.pdf"
+    resp_headers = {
+        "Content-Type": item.get("content_type") or "application/octet-stream",
+        "Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename),
+    }
+    if "content-length" in tg_resp.headers:
+        resp_headers["Content-Length"] = tg_resp.headers["content-length"]
+
+    async def iter_doc():
+        try:
+            async for chunk in tg_resp.aiter_bytes(chunk_size=65536):
+                yield chunk
+        finally:
+            await tg_resp.aclose()
+            await client.aclose()
+
+    return StreamingResponse(iter_doc(), status_code=tg_resp.status_code, headers=resp_headers)
+
+
 @app.post("/api/teacher/lessons/upload")
 async def upload_lesson(
     teacher_name: str = Form(""),
@@ -647,42 +842,17 @@ async def upload_lesson(
     if video_url.strip() and not re.match(r"^https?://", video_url.strip()):
         raise HTTPException(status_code=400, detail="Video URL must start with http:// or https://")
 
-    saved_file_id = tg_file_id.strip()
-    saved_msg_id = ""
+    if video is not None and video.filename:
+        raise HTTPException(status_code=400, detail="Video files are not accepted here. Upload the video to YouTube and paste its URL.")
+    if tg_file_id.strip():
+        raise HTTPException(status_code=400, detail="Telegram video IDs are no longer supported. Use a YouTube URL.")
     saved_url = video_url.strip()
-    source_type = "url" if saved_url and not (video or saved_file_id) else "telegram"
-
-    if video and video.filename:
-        if not TG_BOT_TOKEN or not TG_STORAGE_CHANNEL:
-            raise HTTPException(
-                status_code=500,
-                detail="TELEGRAM_BOT_TOKEN or TELEGRAM_STORAGE_CHANNEL_ID is not configured on Render.",
-            )
-        raw = await video.read()
-        if len(raw) > MAX_WEB_VIDEO_MB * 1024 * 1024:
-            raise HTTPException(
-                status_code=413,
-                detail=f"Direct upload is limited to {MAX_WEB_VIDEO_MB} MB (the most Telegram lets the site stream back). "
-                       "For longer classes, upload to YouTube as Unlisted and paste the link.",
-            )
-        caption = f"🎬 {title}\n👨‍🏫 {teacher_name} | {exam_level} {subject}\n📚 {topic}"[:1000]
-        async with httpx.AsyncClient(timeout=120.0) as client:
-            resp = await client.post(
-                f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendVideo",
-                data={"chat_id": TG_STORAGE_CHANNEL, "caption": caption, "supports_streaming": "true"},
-                files={"video": (video.filename, raw, video.content_type or "video/mp4")},
-            )
-        tg_data = resp.json()
-        if not tg_data.get("ok"):
-            raise HTTPException(status_code=502, detail=f"Telegram upload failed: {tg_data.get('description', 'Unknown error')}")
-        res = tg_data["result"]
-        saved_msg_id = str(res.get("message_id", ""))
-        v_obj = res.get("video") or res.get("document") or {}
-        saved_file_id = v_obj.get("file_id", "")
-        source_type = "telegram"
-
-    if not saved_file_id and not saved_url:
-        raise HTTPException(status_code=400, detail="Please upload a video file, paste a Telegram file_id, or provide a video URL.")
+    yt_id = re.search(r"(?:youtube\.com/(?:watch\?v=|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})", saved_url)
+    if not yt_id:
+        raise HTTPException(status_code=400, detail="Please paste a valid YouTube video URL. SENARA stores all lesson videos on YouTube.")
+    saved_file_id = ""
+    saved_msg_id = ""
+    source_type = "url"
 
     ai_summary = ""
     if generate_ai_summary.lower() == "true" and GEMINI_API_KEY:

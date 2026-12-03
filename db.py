@@ -633,6 +633,18 @@ def _migrate_v4() -> None:
                 _exec(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
     for t in _exec("SELECT id FROM teachers WHERE access_code IS NULL OR access_code = ''", (), "all"):
         _exec("UPDATE teachers SET access_code = ? WHERE id = ?", (new_access_code(), t["id"]))
+    _exec(f"""CREATE TABLE IF NOT EXISTS teacher_tutorials (
+        id {'SERIAL PRIMARY KEY' if pg else 'INTEGER PRIMARY KEY AUTOINCREMENT'},
+        lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+        teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        object_key TEXT NOT NULL UNIQUE,
+        content_type TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL DEFAULT 0,
+        created_at {ts}
+    )""")
+    _exec("CREATE INDEX IF NOT EXISTS idx_tutorials_lesson ON teacher_tutorials (lesson_id)")
     _exec("CREATE INDEX IF NOT EXISTS idx_lessons_teacher ON lessons (teacher_id)")
     _exec("CREATE INDEX IF NOT EXISTS idx_pro_requests_student ON pro_requests (student_key)")
     # Older builds bumped "streak" on every quiz, so it was really a quiz counter.
@@ -879,3 +891,24 @@ def bulk_update_access(teacher_id: int, is_free: bool, ids: Optional[List[int]] 
         params.append(exam_level)
     val = bool(is_free) if is_postgres() else int(bool(is_free))
     return _exec(f"UPDATE lessons SET is_free = ? WHERE {' AND '.join(clauses)}", [val] + params)
+
+
+# ---------------------------------------------------------------- Cloudflare R2 tutorial files
+def create_teacher_tutorial(lesson_id: int, teacher_id: int, title: str, filename: str, object_key: str, content_type: str, size_bytes: int) -> int:
+    row = _exec("INSERT INTO teacher_tutorials (lesson_id, teacher_id, title, filename, object_key, content_type, size_bytes) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id", (lesson_id, teacher_id, title[:140], filename[:240], object_key[:500], content_type[:120], int(size_bytes)), "one")
+    if row and row.get("id") is not None:
+        return int(row["id"])
+    row = _exec("SELECT id FROM teacher_tutorials WHERE object_key = ?", (object_key,), "one")
+    return int(row["id"])
+
+def list_teacher_tutorials(teacher_id: int):
+    return _exec("SELECT tt.id, tt.lesson_id, tt.title, tt.filename, tt.content_type, tt.size_bytes, tt.created_at, l.title AS lesson_title FROM teacher_tutorials tt JOIN lessons l ON l.id = tt.lesson_id WHERE tt.teacher_id = ? ORDER BY tt.id DESC", (teacher_id,), "all")
+
+def list_lesson_tutorials(lesson_id: int):
+    return _exec("SELECT id, lesson_id, teacher_id, title, filename, object_key, content_type, size_bytes FROM teacher_tutorials WHERE lesson_id = ? ORDER BY id DESC", (lesson_id,), "all")
+
+def get_teacher_tutorial(tutorial_id: int):
+    return _exec("SELECT * FROM teacher_tutorials WHERE id = ?", (tutorial_id,), "one")
+
+def delete_teacher_tutorial(tutorial_id: int, teacher_id: int):
+    return _exec("DELETE FROM teacher_tutorials WHERE id = ? AND teacher_id = ?", (tutorial_id, teacher_id)) > 0

@@ -507,7 +507,7 @@
       <!-- upload -->
       <div class="panel" id="tab-upload" hidden>
         <h3 style="margin:0 0 4px;">Upload a lesson</h3>
-        <p class="muted small" style="margin:0 0 12px;">පැය 1–2 ක දිගු පන්ති සඳහා YouTube එකට <strong>Unlisted</strong> ලෙස upload කර link එක දාන්න. කෙටි පාඩම් (≤ 20 MB) කෙලින්ම upload කළ හැක.</p>
+        <p class="muted small" style="margin:0 0 12px;">සියලුම lesson videos YouTube වෙත upload කර link එක මෙතැන paste කරන්න. PDF / DOCX tutorials නොමිලේ Telegram Private Cloud වෙත upload කරන්න.</p>
         <div class="grid2">
           <div><label for="tLvl">Exam</label><select id="tLvl"><option value="AL">A/L</option><option value="OL">O/L</option></select></div>
           <div><label for="tSub">Subject</label><select id="tSub"></select></div>
@@ -516,10 +516,8 @@
         </div>
         <div class="field"><label for="tDesc">Description / notes (optional)</label><textarea id="tDesc" rows="2"></textarea></div>
         <div class="grid2" style="margin-top:12px;">
-          <div><label for="tUrl">Video link (YouTube Unlisted / direct MP4)</label><input id="tUrl" placeholder="https://youtu.be/..."></div>
-          <div><label for="tFile">…or video file (max 20 MB)</label><input id="tFile" type="file" accept="video/*"></div>
+          <div><label for="tUrl">YouTube video URL</label><input id="tUrl" placeholder="https://www.youtube.com/watch?v=..."></div>
         </div>
-        <details style="margin-top:10px;"><summary class="muted small" style="cursor:pointer;">Advanced: Telegram File ID</summary><div class="field"><input id="tFileId" placeholder="Optional Telegram file_id (≤ 20 MB files stream on the site)"></div></details>
         <div class="field">
           <label>Who can watch it?</label>
           <div class="access-cards">
@@ -531,6 +529,17 @@
         <label class="chip" style="margin-top:14px;"><input id="tAiSum" type="checkbox" checked> 🤖 AI කෙටි සටහන (summary) හදන්න</label>
         <div style="margin-top:16px;"><button class="btn-accent" id="tUploadBtn" onclick="uploadTeacherLesson()">🚀 Publish lesson</button></div>
         <div id="tOut" class="form-msg" role="status"></div>
+        <div class="divider" style="margin:20px 0;"></div>
+        <h3 style="margin:0 0 4px;">📚 Upload tutorials / documents</h3>
+        <p class="muted small">PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX — Telegram Private Cloud (100% Free, max 20 MB).</p>
+        <div class="grid2">
+          <div><label for="tutorialLesson">Attach to lesson</label><select id="tutorialLesson"><option value="">Publish a lesson first</option></select></div>
+          <div><label for="tutorialTitle">Tutorial title</label><input id="tutorialTitle" placeholder="Unit 03 short notes"></div>
+          <div><label for="tutorialFile">Select document</label><input id="tutorialFile" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"></div>
+        </div>
+        <div style="margin-top:12px;"><button class="btn-accent" onclick="uploadTutorial()">📤 Upload Tutorial</button></div>
+        <div id="tutorialOut" class="form-msg" role="status"></div>
+        <div id="teacherTutorialList" style="margin-top:10px;"></div>
       </div>
 
       <!-- workspace -->
@@ -1033,7 +1042,7 @@ async function submitPro(){
 
 /* ------------------------------------------------ Lessons (students) */
 function ytEmbedUrl(u){
-  const m = (u || '').match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  const m = (u || '').match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
   return m ? 'https://www.youtube-nocookie.com/embed/' + m[1] + '?rel=0' : '';
 }
 
@@ -1118,8 +1127,9 @@ function renderLessons(){
       <div class="row-between" style="align-items:flex-start;"><div style="font-size:17px; font-weight:700; overflow-wrap:anywhere;">${esc(l.title)}</div>${badge}</div>
       <div class="lesson-meta"><span class="badge">${esc(l.exam_level)} • ${esc(l.subject)}</span><span>👨‍🏫 ${esc(l.teacher_name)}${l.workspace_name ? ' • ' + esc(l.workspace_name) : ''}</span>${l.topic ? `<span>📚 ${esc(l.topic)}</span>` : ''}<span>👁️ ${l.views || 0}</span></div>
       ${l.description ? `<div class="muted" style="font-size:13.5px;">${esc(l.description)}</div>` : ''}
-      ${body}${sum}${quiz}</div>`;
+      ${body}<div class="lesson-tutorials" id="lesson-tutorials-${l.id}"></div>${sum}${quiz}</div>`;
   }).join('');
+  rows.filter(l => !l.locked).forEach(l => loadLessonTutorials(l.id));
 }
 
 $('lessonsList').addEventListener('click', e => {
@@ -1279,6 +1289,9 @@ async function loadTeacherLessons(){
   try{
     const d = await apiJson('/api/teacher/lessons', { teacher: true });
     T_LESSONS = d.lessons || [];
+    const tutorialSelect = $('tutorialLesson');
+    if (tutorialSelect) tutorialSelect.innerHTML = T_LESSONS.length ? T_LESSONS.map(l => `<option value="${l.id}">${esc(l.title)} (${esc(l.subject)})</option>`).join('') : '<option value="">Publish a lesson first</option>';
+    loadTeacherTutorials();
     T_SEL = new Set([...T_SEL].filter(id => T_LESSONS.some(l => l.id === id)));
     renderTeacherLessons(); renderTeacherStats();
   }catch(e){ box.innerHTML = `<div class="empty"><b>Lessons load වුණේ නැහැ</b>${esc(e.message)}</div>`; }
@@ -1389,29 +1402,56 @@ async function deleteTeacherLesson(id){
 }
 
 async function uploadTeacherLesson(){
-  const title = $('tTitle').value.trim(), file = $('tFile').files[0], url = $('tUrl').value.trim(), fid = $('tFileId').value.trim();
+  const title = $('tTitle').value.trim(), url = $('tUrl').value.trim();
   if (title.length < 2){ setMsg('tOut', 'Lesson title එක ඇතුළත් කරන්න.', 'err'); $('tTitle').focus(); return; }
-  if (!file && !url && !fid){ setMsg('tOut', 'Video link එකක් දාන්න, නැත්නම් video file එකක් තෝරන්න.', 'err'); return; }
-  if (file && file.size > 20 * 1024 * 1024){ setMsg('tOut', 'Video file එක 20 MB ට වැඩියි. YouTube (Unlisted) එකට upload කර link එක දාන්න.', 'err'); return; }
+  if (!ytEmbedUrl(url)){ setMsg('tOut', 'Valid YouTube video URL එකක් paste කරන්න.', 'err'); return; }
   const fd = new FormData();
   fd.append('teacher_name', CURRENT_TEACHER ? CURRENT_TEACHER.name : '');
   fd.append('exam_level', $('tLvl').value); fd.append('subject', $('tSub').value);
   fd.append('topic', $('tTopic').value.trim()); fd.append('title', title);
-  fd.append('description', $('tDesc').value.trim()); fd.append('video_url', url); fd.append('tg_file_id', fid);
+  fd.append('description', $('tDesc').value.trim()); fd.append('video_url', url);
   fd.append('is_free', document.querySelector('input[name=tAccessRadio]:checked').value);
   fd.append('price_label', $('tPrice').value.trim());
   fd.append('generate_ai_summary', $('tAiSum').checked ? 'true' : 'false');
-  if (file) fd.append('video', file);
-  const btn = $('tUploadBtn'); busy(btn, true, '⏳ Publishing…'); setMsg('tOut', file ? 'Uploading video — මිනිත්තුවක් විතර යයි…' : 'Publishing…');
+  const btn = $('tUploadBtn'); busy(btn, true, '⏳ Publishing…'); setMsg('tOut', 'Publishing YouTube lesson…');
   try{
     await apiJson('/api/teacher/lessons/upload', { method: 'POST', teacher: true, body: fd });
-    toast('Lesson published 🎉', 'ok');
-    ['tTitle', 'tTopic', 'tDesc', 'tUrl', 'tFileId', 'tPrice'].forEach(i => $(i).value = '');
-    $('tFile').value = ''; setMsg('tOut', '');
+    toast('YouTube lesson published 🎉', 'ok');
+    ['tTitle', 'tTopic', 'tDesc', 'tUrl', 'tPrice'].forEach(i => $(i).value = ''); setMsg('tOut', '');
     setTeacherTab('lessons'); await loadTeacherLessons();
   }catch(e){ setMsg('tOut', '❌ ' + e.message, 'err'); }
   finally{ busy(btn, false); }
 }
+
+const TUTORIAL_MIME={pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',ppt:'application/vnd.ms-powerpoint',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+async function uploadTutorial(){
+  const out=$('tutorialOut'), file=$('tutorialFile').files[0], lessonId=Number($('tutorialLesson').value);if(!out)return;
+  if(!lessonId){setMsg('tutorialOut','පළමුව lesson එකක් publish කර select කරන්න.','err');return;}
+  if(!file){setMsg('tutorialOut','PDF / DOCX file එකක් තෝරන්න.','err');return;}
+  if(file.size>20*1024*1024){setMsg('tutorialOut','Maximum file size is 20 MB.','err');return;}
+  const ext=(file.name.split('.').pop()||'').toLowerCase(),mime=TUTORIAL_MIME[ext];if(!mime){setMsg('tutorialOut','Unsupported file format.','err');return;}
+  setMsg('tutorialOut','Uploading tutorial to Telegram Private Cloud…');
+  try{
+    const fd=new FormData();
+    fd.append('lesson_id', String(lessonId));
+    fd.append('title', $('tutorialTitle').value.trim());
+    fd.append('file', file);
+    const r=await fetch(apiUrl('/api/teacher/tutorials/upload'),{method:'POST',headers:teacherAuthHeaders(),body:fd});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw Error(d.detail||'Tutorial upload failed.');
+    $('tutorialFile').value='';$('tutorialTitle').value='';setMsg('tutorialOut','✅ Tutorial uploaded to Telegram Private Cloud!','ok');loadTeacherTutorials();
+  }catch(e){setMsg('tutorialOut','❌ '+e.message,'err');}
+}
+async function loadTeacherTutorials(){
+  const box=$('teacherTutorialList');if(!box||!localStorage.getItem(TEACHER_TOKEN_KEY))return;
+  try{const d=await apiJson('/api/teacher/tutorials',{teacher:true});box.innerHTML=(d.tutorials||[]).map(t=>`<div class="lesson-meta" style="padding:8px 0;border-bottom:1px solid var(--line);"><strong>${esc(t.title)}</strong> — ${esc(t.lesson_title)} · ${(t.size_bytes/1024/1024).toFixed(2)} MB <button class="btn-ghost btn-sm" onclick="deleteTutorial(${t.id})">Delete</button></div>`).join('')||'<span class="muted small">No documents uploaded yet.</span>'; }catch(e){box.textContent=e.message;}
+}
+async function deleteTutorial(id){if(!confirm('මෙම tutorial එක delete කරන්නද?'))return;try{await apiJson('/api/teacher/tutorials/'+id,{method:'DELETE',teacher:true});loadTeacherTutorials();toast('Tutorial deleted','ok');}catch(e){toast(e.message,'err');}}
+async function loadLessonTutorials(lessonId){
+  const box=$('lesson-tutorials-'+lessonId);if(!box)return;
+  try{const d=await apiJson('/api/lessons/'+lessonId+'/tutorials?student_key='+encodeURIComponent(STUDENT_KEY),{expire:false});const items=d.tutorials||[];box.innerHTML=items.length?'<div style="margin-top:10px;"><strong>📚 Lesson tutorials</strong><div class="row" style="flex-wrap:wrap;margin-top:6px;">'+items.map(t=>`<button class="btn-ghost btn-sm" onclick="downloadTutorial(${t.id})">📄 ${esc(t.title)}</button>`).join('')+'</div></div>':'';}catch(e){box.innerHTML='';}
+}
+async function downloadTutorial(id){const tab=window.open('about:blank','_blank');try{const d=await apiJson('/api/tutorials/'+id+'/download?student_key='+encodeURIComponent(STUDENT_KEY),{expire:false});const target=d.url&&d.url.startsWith('/')?apiUrl(d.url):d.url;if(tab)tab.location=target;else window.location.href=target;}catch(e){if(tab)tab.close();toast(e.message,'err');}}
 
 async function saveTeacherWorkspace(){
   const name = $('workspaceTeacherName').value.trim();
