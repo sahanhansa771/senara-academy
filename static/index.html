@@ -1072,7 +1072,6 @@ function go(name){
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === name));
   view.classList.add('active');
-  if (window.animateScope){ view.querySelectorAll('.in-view').forEach(el => el.classList.remove('in-view')); requestAnimationFrame(() => window.animateScope(view)); }
   try{ history.replaceState(null, '', name === 'home' ? location.pathname + location.search : '#' + name); }catch(_){}
   window.scrollTo({ top: 0 });
   if (name === 'top') loadTop();
@@ -1639,7 +1638,7 @@ async function loadLessons(){
 }
 
 function pickLessonUnit(unitName){
-  ACTIVE_LESSON_UNIT = (ACTIVE_LESSON_UNIT === unitName) ? '' : unitName;
+  ACTIVE_LESSON_UNIT = (ACTIVE_LESSON_UNIT === unitName) ? '__closed__' : unitName;
   closeActiveVideoStage();
   renderLessons();
 }
@@ -1813,7 +1812,7 @@ function renderLessons(){
     unitMap.get(uName).push(l);
   }
   const units = [...unitMap.entries()];
-  if (ACTIVE_LESSON_UNIT && !unitMap.has(ACTIVE_LESSON_UNIT)) ACTIVE_LESSON_UNIT = '';
+  if (ACTIVE_LESSON_UNIT && ACTIVE_LESSON_UNIT !== '__closed__' && !unitMap.has(ACTIVE_LESSON_UNIT)) ACTIVE_LESSON_UNIT = '';
   if (!ACTIVE_LESSON_UNIT && units.length === 1) ACTIVE_LESSON_UNIT = units[0][0];
 
   if (unitsWrap){
@@ -1825,12 +1824,12 @@ function renderLessons(){
         return `<button type="button" class="unit-btn ${isOpen ? 'active' : ''}" onclick="pickLessonUnit('${esc(uName)}')">
           <div><div style="font-weight:700;font-size:15px;">📂 ${esc(uName)}</div>
           <div class="muted small" style="margin-top:2px;">🟢 ${freeC} Free · 🔒 ${paidC} Paid</div></div>
-          <span style="font-weight:700;color:var(--accent);">${isOpen ? '▼ Open' : '▶ බලන්න'}</span>
+          <span style="font-weight:700;color:var(--accent);">${isOpen ? '▲ Hide' : '▼ Open'}</span>
         </button>`;
       }).join('')}</div>`;
   }
 
-  if (!ACTIVE_LESSON_UNIT){
+  if (!ACTIVE_LESSON_UNIT || ACTIVE_LESSON_UNIT === '__closed__'){
     box.innerHTML = '';
     return;
   }
@@ -2219,7 +2218,13 @@ async function loadTeacherTutorials(){
 async function deleteTutorial(id){if(!confirm('මෙම tutorial එක delete කරන්නද?'))return;try{await apiJson('/api/teacher/tutorials/'+id,{method:'DELETE',teacher:true});loadTeacherTutorials();toast('Tutorial deleted','ok');}catch(e){toast(e.message,'err');}}
 async function loadLessonTutorials(lessonId){
   const box=$('lesson-tutorials-'+lessonId);if(!box)return;
-  try{const d=await apiJson('/api/lessons/'+lessonId+'/tutorials?student_key='+encodeURIComponent(STUDENT_KEY),{expire:false});const items=d.tutorials||[];box.innerHTML=items.length?'<div style="margin-top:10px;"><strong>📚 Lesson tutorials</strong><div class="row" style="flex-wrap:wrap;margin-top:6px;">'+items.map(t=>`<button class="btn-ghost btn-sm" onclick="downloadTutorial(${t.id})">📄 ${esc(t.title)}</button>`).join('')+'</div></div>':'';}catch(e){box.innerHTML='';}
+  try{
+    const d=await apiJson('/api/lessons/'+lessonId+'/tutorials?student_key='+encodeURIComponent(STUDENT_KEY),{teacher:true,expire:false});
+    const items=d.tutorials||[];
+    box.innerHTML=items.length
+      ? '<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--line);"><strong>📚 Attached Tutorials (PDF / Notes)</strong><div class="row" style="flex-wrap:wrap;margin-top:8px;">'+items.map(t=>`<button class="btn-ghost btn-sm" onclick="downloadTutorial(${t.id})">📄 ${esc(t.title)} (${((t.size_bytes||0)/1024/1024).toFixed(1)} MB) ⬇️</button>`).join('')+'</div></div>'
+      : '';
+  }catch(e){box.innerHTML='';}
 }
 async function downloadTutorial(id){const tab=window.open('about:blank','_blank');try{const d=await apiJson('/api/tutorials/'+id+'/download?student_key='+encodeURIComponent(STUDENT_KEY),{expire:false});const target=d.url&&d.url.startsWith('/')?apiUrl(d.url):d.url;if(tab)tab.location=target;else window.location.href=target;}catch(e){if(tab)tab.close();toast(e.message,'err');}}
 
@@ -2775,48 +2780,16 @@ async function boot(){
 }
 
 
-/* === SENARA v4.6 Editorial Motion Engine === */
+/* === SENARA v4.9 Click-Safe Smooth Motion Engine === */
 (function initSenaraMotion(){
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  // 1. Scroll & dynamic DOM reveal observer
-  const io = ('IntersectionObserver' in window) ? new IntersectionObserver((entries) => {
-    entries.forEach(en => {
-      if (en.isIntersecting){
-        en.target.classList.add('in-view');
-        io.unobserve(en.target);
-      }
-    });
-  }, { threshold: 0.06, rootMargin: '0px 0px -20px 0px' }) : null;
-
-  window.animateScope = function(rootEl){
-    const scope = rootEl || document.querySelector('.view.active') || document;
-    const items = scope.querySelectorAll('.paper-card, .pomo-card, .sub-card, .teacher-card, .unit-btn, .yt-card, .panel, .stat');
-    items.forEach((el, idx) => {
-      el.style.setProperty('--stagger', Math.min(idx * 45, 360) + 'ms');
-      if (!el.classList.contains('in-view')){
-        el.classList.add('anim-in');
-        if (io) io.observe(el); else el.classList.add('in-view');
-      }
-    });
-  };
-
-  // Auto-animate dynamically rendered cards (subjects, teachers, units, videos)
-  const mo = new MutationObserver(() => {
-    if (window._animRaf) return;
-    window._animRaf = requestAnimationFrame(() => {
-      window._animRaf = 0;
-      window.animateScope();
-    });
-  });
-  mo.observe(document.body, { childList: true, subtree: true });
-
-  // 2. Smooth spring cursor + subtle magnetic pull on desktop
+  // Smooth spring cursor + pure CSS-variable spotlight glow (never alters transform on click!)
   if (window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches){
     const cur = document.getElementById('senaraCursor');
     if (cur){
       let tx = -100, ty = -100, cx = -100, cy = -100, shown = false;
-      const hoverSel = 'a, button, .teacher-card, .sub-card, .yt-card, .unit-btn, .days-ring, summary, input, select';
+      const hoverSel = 'a, button, .teacher-card, .sub-card, .yt-card, .unit-btn, .days-ring, summary';
       document.addEventListener('mousemove', e => {
         tx = e.clientX; ty = e.clientY;
         if (!shown){ shown = true; cur.style.opacity = '1'; }
@@ -2825,48 +2798,22 @@ async function boot(){
       }, { passive: true });
       document.addEventListener('mouseleave', () => { cur.style.opacity = '0'; shown = false; });
       (function loop(){
-        cx += (tx - cx) * 0.18;
-        cy += (ty - cy) * 0.18;
+        cx += (tx - cx) * 0.2;
+        cy += (ty - cy) * 0.2;
         const half = cur.classList.contains('hovering') ? 21 : 9;
         cur.style.transform = `translate3d(${(cx - half).toFixed(1)}px, ${(cy - half).toFixed(1)}px, 0)`;
         requestAnimationFrame(loop);
       })();
     }
 
-    // Subtle magnetic hover on primary accent buttons
+    const spotSel = '#view-home .pomo-card, #view-home .sub-card, #view-home .teacher-card';
     document.addEventListener('mousemove', e => {
-      const btn = e.target && e.target.closest && e.target.closest('.btn-accent');
-      if (!btn) return;
-      const r = btn.getBoundingClientRect();
-      const dx = ((e.clientX - r.left) / r.width - 0.5) * 8;
-      const dy = ((e.clientY - r.top) / r.height - 0.5) * 6;
-      btn.style.transform = `translate3d(${dx.toFixed(1)}px, ${(dy - 2).toFixed(1)}px, 0)`;
-    }, { passive: true });
-    document.addEventListener('mouseout', e => {
-      const btn = e.target && e.target.closest && e.target.closest('.btn-accent');
-      if (btn) btn.style.transform = '';
-    }, { passive: true });
-
-    // 3D Tilt + Cursor Spotlight on Homepage Cards
-    const tiltSel = '#view-home .paper-card, #view-home .pomo-card, #view-home .sub-card, #view-home .teacher-card';
-    document.addEventListener('mousemove', e => {
-      const card = e.target && e.target.closest && e.target.closest(tiltSel);
+      const card = e.target && e.target.closest && e.target.closest(spotSel);
       if (!card) return;
       const r = card.getBoundingClientRect();
-      const x = e.clientX - r.left, y = e.clientY - r.top;
-      card.style.setProperty('--mx', x + 'px');
-      card.style.setProperty('--my', y + 'px');
-      const rx = ((y / r.height) - 0.5) * -5.5;
-      const ry = ((x / r.width) - 0.5) * 5.5;
-      card.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-3px)`;
+      card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      card.style.setProperty('--my', (e.clientY - r.top) + 'px');
     }, { passive: true });
-    document.addEventListener('mouseout', e => {
-      const card = e.target && e.target.closest && e.target.closest(tiltSel);
-      if (card && (!e.relatedTarget || !card.contains(e.relatedTarget))){
-        card.style.transform = '';
-      }
-    }, { passive: true });
-
   }
 })();
 
