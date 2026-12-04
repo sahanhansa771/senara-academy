@@ -209,7 +209,7 @@
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   @media (max-width: 820px) {
     body { flex-direction: column; padding-bottom: 76px; }
-    aside { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; top: auto; width: 100%; height: auto; flex-direction: row; flex-wrap: nowrap; gap: 2px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--line); overflow-x: auto; scroll-snap-type: x proximity; }
+    aside { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; top: auto; width: 100%; height: auto; flex-direction: row; flex-wrap: nowrap; gap: 2px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--line); background: rgba(16,20,28,0.96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); overflow-x: auto; scroll-snap-type: x proximity; }
     aside .brand, aside .side-bottom { display: none; }
     .nav-btn { flex-direction: column; justify-content: center; gap: 2px; width: auto; min-width: 64px; min-height: 54px; padding: 6px 8px; font-size: 11px; text-align: center; scroll-snap-align: start; white-space: nowrap; }
     .nav-btn .ico { font-size: 19px; }
@@ -414,7 +414,14 @@
     50% { transform: translate3d(48px, -30px, 0) scale(1.14); }
     100% { transform: translate3d(-24px, 26px, 0) scale(0.95); }
   }
-  main, aside { position: relative; z-index: 1; }
+  main { position: relative; z-index: 1; }
+  .yt-protect.yt-fs-fallback {
+    position: fixed !important; inset: 0 !important;
+    width: 100vw !important; height: 100dvh !important;
+    z-index: 99999 !important; border-radius: 0 !important;
+    display: flex !important; flex-direction: column !important; background: #000 !important;
+  }
+  .yt-protect.yt-fs-fallback .yt-stage { flex: 1 !important; aspect-ratio: auto !important; height: 100% !important; }
 
   /* 3D Tilt + Cursor Spotlight on Homepage Cards */
   #view-home .paper-card,
@@ -816,11 +823,7 @@
         <div id="activeVideoStage" hidden style="margin-top:14px;"></div>
 
         <div class="row" style="margin-top:14px;">
-          <div class="seg" id="lesAccessSeg" role="group" aria-label="Filter by access">
-            <button class="active" data-acc="all" onclick="setLessonAccess('all')">සියල්ල</button>
-            <button data-acc="free" onclick="setLessonAccess('free')">🟢 Free</button>
-            <button data-acc="paid" onclick="setLessonAccess('paid')">🔒 Paid</button>
-          </div>
+
           <select id="lesSubFilter" onchange="ACTIVE_LESSON_SUB=this.value; ACTIVE_LESSON_UNIT=''; renderLessons()" style="width:auto;display:none;" aria-label="Subject"></select>
           <select id="lesTeacher" onchange="renderLessons()" style="width:auto;display:none;" aria-label="Teacher"><option value="">සියලුම ගුරුවරු</option></select>
         </div>
@@ -1029,7 +1032,8 @@
 </dialog>
 
 <script>
-const IS_LOCAL = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname.endsWith('.onrender.com');
+const IS_CAPACITOR = !!(window.Capacitor || location.protocol === 'capacitor:' || location.protocol === 'file:' || (location.hostname === 'localhost' && !location.port));
+const IS_LOCAL = !IS_CAPACITOR && (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname.endsWith('.onrender.com'));
 const API_BASE = new URLSearchParams(location.search).get('api') || localStorage.getItem('senara_academy_api') || (IS_LOCAL ? '' : 'https://senara-academy.onrender.com');
 const STUDENT_KEY = localStorage.getItem('senara_stu_key') || (() => { const k = 'stu_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('senara_stu_key', k); return k; })();
 
@@ -1582,10 +1586,34 @@ function mountProtectedYouTube(slot, videoId){
     if (player.isMuted()){ player.unMute(); bMute.textContent = '🔊'; }
     else { player.mute(); bMute.textContent = '🔇'; }
   };
+  const enterCssFs = () => {
+    wrap.classList.add('yt-fs-fallback');
+    bFs.textContent = '✕';
+    try{ if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(()=>{}); }catch(_){}
+  };
+  const exitCssFs = () => {
+    wrap.classList.remove('yt-fs-fallback');
+    bFs.textContent = '⛶';
+    try{ if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(_){}
+  };
   bFs.onclick = () => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
-    else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(()=>{});
-    else if (wrap.webkitRequestFullscreen) wrap.webkitRequestFullscreen();
+    if (document.fullscreenElement){
+      document.exitFullscreen().catch(()=>{});
+      exitCssFs();
+      return;
+    }
+    if (wrap.classList.contains('yt-fs-fallback')){
+      exitCssFs();
+      return;
+    }
+    if (wrap.requestFullscreen){
+      wrap.requestFullscreen().then(() => {
+        bFs.textContent = '✕';
+        try{ if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(()=>{}); }catch(_){}
+      }).catch(() => enterCssFs());
+    } else {
+      enterCssFs();
+    }
   };
 }
 
@@ -1615,25 +1643,50 @@ function setLessonAccess(a){
   renderLessons();
 }
 
+function syncTeacherSelectFromCache(){
+  const ts = $('lesTeacher'); if (!ts) return;
+  const keep = ts.value;
+  const seen = new Map();
+  (PUBLIC_TEACHERS || []).forEach(t => seen.set(String(t.id), t.name));
+  (LES_CACHE || []).forEach(l => seen.set(String(l.teacher_id || 0), l.teacher_name));
+  ts.innerHTML = '<option value="">සියලුම ගුරුවරු</option>' + [...seen].map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('');
+  if (keep && seen.has(keep)) ts.value = keep;
+}
+
 async function loadLessons(){
   const box = $('lessonsList');
-  box.innerHTML = skeletons(2);
+  const lvl = $('lvlSel').value;
   const subs = levelSubjects();
   if (!subs.some(s => s.name === ACTIVE_LESSON_SUB)) ACTIVE_LESSON_SUB = '';
   const sel = $('lesSubFilter');
   sel.innerHTML = '<option value="">සියලුම විෂයන්</option>' + subs.map(s => `<option value="${esc(s.name)}">${esc(LANG === 'si' ? s.nameSi : s.name)}</option>`).join('');
   sel.value = ACTIVE_LESSON_SUB;
+
+  const cacheKey = 'senara_lessons_cache_' + lvl + '_' + STUDENT_KEY;
+  if (!LES_CACHE.length){
+    try{
+      const c = localStorage.getItem(cacheKey);
+      if (c){ const arr = JSON.parse(c); if (Array.isArray(arr)) LES_CACHE = arr; }
+    }catch(_){}
+  }
+  syncTeacherSelectFromCache();
+  if (LES_CACHE.length || PUBLIC_TEACHERS.length){
+    renderLessons();
+  } else {
+    box.innerHTML = skeletons(2);
+  }
+
   try{
-    if (!PUBLIC_TEACHERS.length) await loadHomeTeachers();
-    const d = await apiJson('/api/lessons?exam_level=' + encodeURIComponent($('lvlSel').value) + '&student_key=' + encodeURIComponent(STUDENT_KEY), { teacher: true, expire: false });
+    if (!PUBLIC_TEACHERS.length) loadHomeTeachers();
+    const d = await apiJson('/api/lessons?exam_level=' + encodeURIComponent(lvl) + '&student_key=' + encodeURIComponent(STUDENT_KEY), { teacher: true, expire: false });
     LES_CACHE = d.lessons || [];
-    const ts = $('lesTeacher'), keep = ts.value;
-    const seen = new Map(LES_CACHE.map(l => [String(l.teacher_id || 0), l.teacher_name]));
-    ts.innerHTML = '<option value="">සියලුම ගුරුවරු</option>' + [...seen].map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('');
-    ts.value = seen.has(keep) ? keep : '';
+    try{ localStorage.setItem(cacheKey, JSON.stringify(LES_CACHE)); }catch(_){}
+    syncTeacherSelectFromCache();
     renderLessons();
   }catch(e){
-    box.innerHTML = `<div class="empty"><b>පාඩම් load වුණේ නැහැ</b>${esc(e.message)}<br><button class="btn-ghost btn-sm" style="margin-top:10px;" onclick="loadLessons()">🔄 නැවත උත්සාහ කරන්න</button></div>`;
+    if (!LES_CACHE.length){
+      box.innerHTML = `<div class="empty"><b>පාඩම් load වුණේ නැහැ</b>${esc(e.message)}<br><button class="btn-ghost btn-sm" style="margin-top:10px;" onclick="loadLessons()">🔄 නැවත උත්සාහ කරන්න</button></div>`;
+    }
   }
 }
 
@@ -1898,9 +1951,18 @@ async function onVideoCardClick(id){
   </div>`;
   stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
+  const slot = $('activePlayerSlot');
+  const fastYtId = l.video_url ? ytVideoId(l.video_url) : '';
+  if (fastYtId){
+    mountProtectedYouTube(slot, fastYtId);
+    loadLessonTutorials(l.id);
+    apiJson(`/api/lessons/${id}/play?student_key=${encodeURIComponent(STUDENT_KEY)}`, { teacher: true, expire: false }).catch(e => {
+      if (e && e.status === 403){ toast(e.message, 'err'); closeActiveVideoStage(); loadLessons(); }
+    });
+    return;
+  }
   try{
     const info = await apiJson(`/api/lessons/${id}/play?student_key=${encodeURIComponent(STUDENT_KEY)}`, { teacher: true, expire: false });
-    const slot = $('activePlayerSlot');
     const ytId = info.kind === 'url' ? ytVideoId(info.url) : '';
     if (ytId) mountProtectedYouTube(slot, ytId);
     else slot.innerHTML = playerHtml(info);
@@ -2336,19 +2398,17 @@ async function openTeacherProfile(teacherId){
   ACTIVE_LESSON_UNIT = '';
   closeActiveVideoStage();
   LES_ACCESS = 'all';
-  document.querySelectorAll('#lesAccessSeg button').forEach(b => b.classList.toggle('active', b.dataset.acc === 'all'));
-  go('lessons');
-  await loadLessons();
   const sel = $('lesTeacher');
   if (sel){
+    syncTeacherSelectFromCache();
     if (![...sel.options].some(o => o.value === String(teacherId))){
       const t = PUBLIC_TEACHERS.find(x => x.id === teacherId);
       if (t){ const opt = document.createElement('option'); opt.value = String(teacherId); opt.textContent = t.name; sel.appendChild(opt); }
     }
     sel.value = String(teacherId);
   }
-  renderLessons();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  go('lessons');
+  window.scrollTo({ top: 0 });
 }
 
 function clearTeacherFilter(){
