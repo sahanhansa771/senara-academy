@@ -2286,34 +2286,47 @@ function clearTeacherPhoto(){
   renderWsPhotoPreview('', $('workspaceTeacherName')?.value || 'T');
 }
 
-async function loadHomeTeachers(){
+function renderHomeTeachers(){
   const sec = $('homeTeachersSection'), box = $('homeTeachers');
   if (!sec || !box) return;
+  if (!PUBLIC_TEACHERS.length){ sec.hidden = true; return; }
+  sec.hidden = false;
+  const subNameSi = s => {
+    const m = BANK.find(b => b.name.toLowerCase() === String(s || '').toLowerCase());
+    return m ? (LANG === 'si' ? m.nameSi : m.name) : s;
+  };
+  box.innerHTML = PUBLIC_TEACHERS.map(t => {
+    const subText = (t.subjects || []).map(subNameSi).join(' · ') || 'SENARA Academy';
+    const ini = String(t.name || 'T').trim().slice(0, 1).toUpperCase() || 'T';
+    const bg = (t.profile_photo && t.profile_photo.startsWith('data:image/'))
+      ? `<img class="tc-bg" src="${t.profile_photo}" alt="${esc(t.name)}">`
+      : `<div class="tc-mono">${esc(ini)}</div>`;
+    return `<div class="teacher-card" role="button" tabindex="0" onclick="openTeacherProfile(${t.id})" onkeydown="if(event.key==='Enter')openTeacherProfile(${t.id})">
+      ${bg}
+      <div class="tc-overlay">
+        <div class="tc-name">${esc(t.name)}</div>
+        <div class="tc-sub">${esc(subText)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function loadHomeTeachers(){
+  try{
+    const cached = localStorage.getItem('senara_teachers_cache');
+    if (cached && !PUBLIC_TEACHERS.length){
+      const arr = JSON.parse(cached);
+      if (Array.isArray(arr) && arr.length){ PUBLIC_TEACHERS = arr; renderHomeTeachers(); }
+    }
+  }catch(_){}
   try{
     const d = await apiJson('/api/teachers/public?student_key=' + encodeURIComponent(STUDENT_KEY), { expire: false });
     PUBLIC_TEACHERS = d.teachers || [];
-    if (!PUBLIC_TEACHERS.length){ sec.hidden = true; return; }
-    sec.hidden = false;
-    const subNameSi = s => {
-      const m = BANK.find(b => b.name.toLowerCase() === String(s || '').toLowerCase());
-      return m ? (LANG === 'si' ? m.nameSi : m.name) : s;
-    };
-    box.innerHTML = PUBLIC_TEACHERS.map(t => {
-      const subText = (t.subjects || []).map(subNameSi).join(' · ') || 'SENARA Academy';
-      const ini = String(t.name || 'T').trim().slice(0, 1).toUpperCase() || 'T';
-      const bg = (t.profile_photo && t.profile_photo.startsWith('data:image/'))
-        ? `<img class="tc-bg" src="${t.profile_photo}" alt="${esc(t.name)}">`
-        : `<div class="tc-mono">${esc(ini)}</div>`;
-      return `<div class="teacher-card" role="button" tabindex="0" onclick="openTeacherProfile(${t.id})" onkeydown="if(event.key==='Enter')openTeacherProfile(${t.id})">
-        ${bg}
-        <div class="tc-overlay">
-          <div class="tc-name">${esc(t.name)}</div>
-          <div class="tc-sub">${esc(subText)}</div>
-        </div>
-      </div>`;
-    }).join('');
+    try{ localStorage.setItem('senara_teachers_cache', JSON.stringify(PUBLIC_TEACHERS)); }catch(_){}
+    renderHomeTeachers();
     const tf = $('lesTeacher')?.value || '';
     if (tf) renderSelectedTeacherBanner(tf);
+    if ($('view-lessons')?.classList.contains('active') && !Number($('lesTeacher')?.value || 0)) renderLessonsDirectory();
   }catch(_){}
 }
 
@@ -2738,6 +2751,7 @@ async function refreshLiveBank(){
     const items = ld.items || [];
     if (items.length !== LIVE_BANK.length){
       LIVE_BANK = items;
+      try{ localStorage.setItem('senara_live_bank_cache', JSON.stringify(items.slice(0, 300))); }catch(_){}
       renderHomeSubjects();
     }
   }catch(_){}
@@ -2761,22 +2775,27 @@ async function boot(){
   addXp(0, 0);
   updateCountdown();
   try{
+    const cachedLb = localStorage.getItem('senara_live_bank_cache');
+    if (cachedLb){ const arr = JSON.parse(cachedLb); if (Array.isArray(arr)) LIVE_BANK = arr; }
+  }catch(_){}
+  try{
     const r = await fetch('./bank.json');
     const d = await r.json();
     BANK = d.subjects || [];
-  }catch(_){}
-  await refreshLiveBank();
-  setInterval(refreshLiveBank, 30000);
+  }catch(_){ BANK = []; }
   onLevelChange();
   setLang(LANG);
-  apiJson('/api/health').then(h => { HEALTH = h; setAuthMode(T_MODE); }).catch(() => {});
-  refreshProStatus();
-  loadHomeTeachers();
   const h = location.hash.replace('#', '');
   if (localStorage.getItem('senara_teacher_unlocked') === '1' || localStorage.getItem(TEACHER_TOKEN_KEY) || h === 'teacher') revealTeacher();
   if (h && document.getElementById('view-' + h)) go(h);
   else if (!localStorage.getItem('senara_welcomed') && !localStorage.getItem('senara_stu_name')) openWelcome();
   window.addEventListener('hashchange', () => { const x = location.hash.replace('#', ''); if (x && document.getElementById('view-' + x)) go(x); });
+  // Non-blocking background sync so Cards, MCQs, Teachers, and Scroll stay instant!
+  refreshLiveBank();
+  setInterval(refreshLiveBank, 30000);
+  apiJson('/api/health').then(h => { HEALTH = h; setAuthMode(T_MODE); }).catch(() => {});
+  refreshProStatus();
+  loadHomeTeachers();
 }
 
 
