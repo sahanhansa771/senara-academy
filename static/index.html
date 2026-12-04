@@ -1227,8 +1227,25 @@ async function startAiQuiz(){
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || 'AI busy');
-    ACTIVE_QS = (d.questions || []).map(q => ({ ...q, subId: sub ? sub.id : '' })); Q_IDX = 0; SCORE = 0;
-    st.textContent = '✨ Live AI ප්‍රශ්න';
+    const newQs = d.questions || [];
+    ACTIVE_QS = newQs.map(q => ({ ...q, subId: sub ? sub.id : '' })); Q_IDX = 0; SCORE = 0;
+    if (sub && newQs.length){
+      const added = newQs.map(q => ({
+        exam_level: lvlSel.value,
+        subject: sub.name,
+        topic: top ? top.nameSi : 'General',
+        branch: 'User AI Quiz',
+        prompt: q.question,
+        options: q.options,
+        answer: q.correct_index,
+        why: q.explanation || ''
+      }));
+      LIVE_BANK = [...added.filter(a => !LIVE_BANK.some(x => x.prompt === a.prompt)), ...LIVE_BANK];
+      try{ localStorage.setItem('senara_live_bank_cache', JSON.stringify(LIVE_BANK.slice(0, 600))); }catch(_){}
+      renderHomeSubjects();
+      refreshLiveBank();
+    }
+    st.textContent = '✨ Live AI ප්‍රශ්න (Bank එකටත් save වුණා)';
     renderQ();
   }catch(e){ st.textContent = '⚠️ ' + e.message + ' — Offline Bank පාවිච්චි කරන්න!'; }
 }
@@ -2804,14 +2821,17 @@ async function loadBotFeed(silent=false){
 }
 
 
+let _liveBankSig = '';
 async function refreshLiveBank(){
   try{
-    const lr = await fetch(apiUrl('/api/bank/live?limit=300'));
+    const lr = await fetch(apiUrl('/api/bank/live?limit=2000'));
     const ld = await lr.json();
     const items = ld.items || [];
-    if (items.length !== LIVE_BANK.length){
+    const sig = (ld.total || items.length) + '|' + (items[0] ? items[0].prompt : '') + '|' + items.length;
+    if (sig !== _liveBankSig || items.length !== LIVE_BANK.length){
+      _liveBankSig = sig;
       LIVE_BANK = items;
-      try{ localStorage.setItem('senara_live_bank_cache', JSON.stringify(items.slice(0, 300))); }catch(_){}
+      try{ localStorage.setItem('senara_live_bank_cache', JSON.stringify(items.slice(0, 600))); }catch(_){}
       renderHomeSubjects();
     }
   }catch(_){}

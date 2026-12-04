@@ -266,11 +266,12 @@ Return ONLY valid JSON:
     qs = [q for q in (data.get("questions") or []) if len(q.get("options") or []) == n_opts]
     if not qs:
         raise HTTPException(status_code=500, detail="Could not parse valid questions. Please retry.")
+    saved_cnt = 0
     try:
-        db.save_harvested_mcqs(req.exam_level, req.subject, req.topic, "User AI Quiz", qs)
+        saved_cnt = db.save_harvested_mcqs(req.exam_level, req.subject, req.topic, "User AI Quiz", qs)
     except Exception:
         pass
-    return {"ok": True, "questions": qs}
+    return {"ok": True, "questions": qs, "saved_to_bank": saved_cnt}
 
 
 @app.post("/api/quiz/submit")
@@ -1119,8 +1120,8 @@ def bank_harvest(req: HarvestReq, x_admin_secret: str = Header("")):
 
 
 @app.get("/api/bank/live")
-def bank_live(exam_level: str = "", subject: str = "", limit: int = 200):
-    rows = db.list_harvested_mcqs(exam_level=exam_level, subject=subject, limit=min(max(limit, 1), 500))
+def bank_live(exam_level: str = "", subject: str = "", limit: int = 2000):
+    rows = db.list_harvested_mcqs(exam_level=exam_level, subject=subject, limit=min(max(limit, 1), 5000))
     items = []
     for r in rows:
         try:
