@@ -1250,10 +1250,6 @@ def approve_pro(req_id: int, x_admin_secret: str = Header("")):
     return {"ok": True, "approved_student_key": result["student_key"], "pro_until": result["pro_until"]}
 
 
-if os.path.isdir(STATIC_DIR):
-    app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
-
-
 class AdminInviteReq(BaseModel):
     note: str = ""
 
@@ -1282,3 +1278,7 @@ def admin_delete_invite(invite_id: int, x_admin_secret: str = Header("")):
     if not db.delete_teacher_invite(invite_id):
         raise HTTPException(status_code=404, detail="Unused invite not found")
     return {"ok": True}
+
+
+if os.path.isdir(STATIC_DIR):
+    app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
