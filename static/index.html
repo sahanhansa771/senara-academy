@@ -112,7 +112,7 @@
   .yt-seek { flex: 1; min-width: 70px; accent-color: #e57a2e; cursor: pointer; height: 5px; }
   .yt-time { font-size: 11.5px; color: #b8c2d0; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .yt-protect:fullscreen { display: flex; flex-direction: column; border-radius: 0; background: #000; }
-  .yt-protect:fullscreen .yt-stage { flex: 1; aspect-ratio: auto; }
+  .yt-protect:fullscreen .yt-stage { flex: 1; aspect-ratio: auto; min-height: 0; }
   .teacher-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
   .teacher-card { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: linear-gradient(135deg, #1b2230, #10141c); cursor: pointer; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; display: flex; align-items: flex-end; }
   .teacher-card:hover { transform: translateY(-3px); border-color: var(--accent); box-shadow: 0 10px 26px rgba(0,0,0,0.45); }
@@ -421,7 +421,18 @@
     z-index: 99999 !important; border-radius: 0 !important;
     display: flex !important; flex-direction: column !important; background: #000 !important;
   }
-  .yt-protect.yt-fs-fallback .yt-stage { flex: 1 !important; aspect-ratio: auto !important; height: 100% !important; }
+  .yt-protect.yt-fs-fallback .yt-stage { flex: 1 !important; aspect-ratio: auto !important; height: 100% !important; min-height: 0 !important; }
+  .yt-protect.yt-fs-fallback .yt-bar { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  body.yt-fs-active aside,
+  body.yt-fs-active .home-aurora,
+  body.yt-fs-active #senaraCursor { display: none !important; }
+  body.yt-fs-active main { z-index: 99999 !important; }
+  @media (max-width: 600px) {
+    .yt-bar { flex-wrap: wrap; gap: 5px; padding: 6px 8px; }
+    .yt-bar .yt-seek { order: -1; flex: 1 1 100%; min-width: 0; min-height: 28px; margin-bottom: 2px; }
+    .yt-bar button { min-height: 34px; padding: 5px 8px; font-size: 12px; }
+    .yt-bar .yt-time { margin-right: auto; font-size: 11px; }
+  }
 
   /* 3D Tilt + Cursor Spotlight on Homepage Cards */
   #view-home .paper-card,
@@ -1605,14 +1616,25 @@ function mountProtectedYouTube(slot, videoId){
   };
   const enterCssFs = () => {
     wrap.classList.add('yt-fs-fallback');
+    document.body.classList.add('yt-fs-active');
     bFs.textContent = '✕';
     try{ if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(()=>{}); }catch(_){}
   };
   const exitCssFs = () => {
     wrap.classList.remove('yt-fs-fallback');
+    document.body.classList.remove('yt-fs-active');
     bFs.textContent = '⛶';
     try{ if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(_){}
   };
+  const onFsChange = () => {
+    if (!document.body.contains(wrap)){ document.removeEventListener('fullscreenchange', onFsChange); return; }
+    if (!document.fullscreenElement && !wrap.classList.contains('yt-fs-fallback')){
+      document.body.classList.remove('yt-fs-active');
+      bFs.textContent = '⛶';
+      try{ if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(_){}
+    }
+  };
+  document.addEventListener('fullscreenchange', onFsChange);
   bFs.onclick = () => {
     if (document.fullscreenElement){
       document.exitFullscreen().catch(()=>{});
@@ -1625,6 +1647,7 @@ function mountProtectedYouTube(slot, videoId){
     }
     if (wrap.requestFullscreen){
       wrap.requestFullscreen().then(() => {
+        document.body.classList.add('yt-fs-active');
         bFs.textContent = '✕';
         try{ if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(()=>{}); }catch(_){}
       }).catch(() => enterCssFs());
