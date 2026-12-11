@@ -852,6 +852,7 @@
       <div class="seg" id="tAuthSeg" role="group" aria-label="Sign in or create account">
         <button class="active" data-mode="login" type="button" onclick="setAuthMode('login')">Sign in</button>
         <button data-mode="signup" type="button" onclick="setAuthMode('signup')">Create account</button>
+        <button data-mode="admin" type="button" onclick="setAuthMode('admin')">🛡️ Admin</button>
       </div>
       <form id="tForm" onsubmit="return teacherSubmit(event)" novalidate>
         <div class="field" id="fName" hidden><label for="teacherSignupName">Full name</label><input id="teacherSignupName" autocomplete="name" placeholder="උදා: Kasun Perera"></div>
@@ -860,7 +861,47 @@
         <div class="field" id="fInvite" hidden><label for="teacherInvite">Teacher invite code</label><input id="teacherInvite" autocomplete="off" placeholder="Admin ගෙන් ලබාගත් code එක"><div class="hint">Teacher account එකක් හදන්න invite code එක අවශ්‍යයි.</div></div>
         <button class="btn-accent" id="tSubmitBtn" style="margin-top:16px; width:100%;">Sign in</button>
       </form>
+      <form id="adminLoginForm" onsubmit="return adminUnlock(event)" hidden>
+        <div class="field"><label for="adminSecretIn">Admin Secret</label><input id="adminSecretIn" type="password" autocomplete="off" placeholder="ADMIN_SECRET ඇතුළත් කරන්න"></div>
+        <button class="btn-accent" id="adminUnlockBtn" style="margin-top:16px; width:100%;">🛡️ Unlock Admin Panel</button>
+      </form>
       <div id="teacherAuthOut" class="form-msg" role="alert"></div>
+    </div>
+
+    <div id="adminDash" hidden>
+      <div class="panel">
+        <div class="row-between">
+          <div><h3 style="margin:0;">🛡️ SENARA Admin Panel</h3><div class="muted small">1-Time Teacher Invite Codes &amp; Student Web / Telegram IDs</div></div>
+          <div class="row">
+            <button class="btn-ghost btn-sm" onclick="loadAdminOverview()">🔄 Refresh</button>
+            <button class="btn-ghost btn-sm" onclick="adminLogout()">Sign out</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h4 style="margin:0 0 8px;">🎟️ 1-Time Teacher Signup Codes (එක් අයෙකුට පමණයි)</h4>
+        <p class="muted small" style="margin:0 0 12px;">මෙතනින් හදන code එකක් ගුරුවරයෙක් signup වූ ගමන් expire වෙනවා. එම code එකෙන් තව කෙනෙකුට signup වෙන්න බැහැ.</p>
+        <div class="row" style="margin-bottom:12px;">
+          <input id="admInviteNote" placeholder="ගුරුවරයාගේ නම / විෂය (optional)" style="flex:1; min-width:200px;">
+          <button class="btn-accent" type="button" id="admGenInvBtn" onclick="adminCreateInvite()">➕ Generate 1-Time Code</button>
+        </div>
+        <div id="admNewInvBox" class="lock-box" hidden style="margin-bottom:12px;"></div>
+        <div id="admInvList" class="small"></div>
+      </div>
+
+      <div class="panel">
+        <div class="row-between" style="margin-bottom:10px;">
+          <h4 style="margin:0;">🎓 Students — Web ID &amp; Telegram ID</h4>
+          <input id="admStuSearch" placeholder="නම, WEB-... හෝ SN-... සොයන්න" oninput="loadAdminOverview()" style="max-width:260px;">
+        </div>
+        <div id="admStuList" class="small"></div>
+      </div>
+
+      <div class="panel">
+        <h4 style="margin:0 0 10px;">👨‍🏫 Registered Teachers</h4>
+        <div id="admTeacherList" class="small"></div>
+      </div>
     </div>
 
     <!-- signed in -->
@@ -2046,12 +2087,105 @@ function revealTeacher(){ $('navTeacher').hidden = false; localStorage.setItem('
 function setAuthMode(m){
   T_MODE = m;
   document.querySelectorAll('#tAuthSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+  const isAdm = m === 'admin';
+  $('tForm').hidden = isAdm;
+  $('adminLoginForm').hidden = !isAdm;
   $('fName').hidden = m !== 'signup';
   $('pwHint').hidden = m !== 'signup';
-  $('fInvite').hidden = !(m === 'signup' && HEALTH.teacher_code_required);
+  $('fInvite').hidden = m !== 'signup';
   $('tSubmitBtn').textContent = m === 'signup' ? 'Create account' : 'Sign in';
   $('teacherPassword').autocomplete = m === 'signup' ? 'new-password' : 'current-password';
   setMsg('teacherAuthOut', '');
+  if (isAdm && sessionStorage.getItem('senara_admin_sec')) loadAdminOverview();
+}
+
+function adminKey(){ return sessionStorage.getItem('senara_admin_sec') || ''; }
+function adminLogout(){
+  sessionStorage.removeItem('senara_admin_sec');
+  $('adminDash').hidden = true;
+  $('tAuth').hidden = false;
+  $('adminSecretIn').value = '';
+  setAuthMode('admin');
+}
+async function adminUnlock(e){
+  e.preventDefault();
+  const sec = $('adminSecretIn').value.trim();
+  if (!sec){ setMsg('teacherAuthOut', 'ADMIN_SECRET ඇතුළත් කරන්න.', 'err'); return false; }
+  const btn = $('adminUnlockBtn'); busy(btn, true, 'Checking…'); setMsg('teacherAuthOut', '');
+  try{
+    sessionStorage.setItem('senara_admin_sec', sec);
+    await loadAdminOverview();
+    $('adminSecretIn').value = '';
+  }catch(err){
+    sessionStorage.removeItem('senara_admin_sec');
+    setMsg('teacherAuthOut', err.message || 'Admin Secret වැරදියි.', 'err');
+  }finally{ busy(btn, false); }
+  return false;
+}
+async function loadAdminOverview(){
+  const sec = adminKey(); if (!sec) return;
+  const q = ($('admStuSearch')?.value || '').trim();
+  const d = await apiJson('/api/admin/overview' + (q ? '?q=' + encodeURIComponent(q) : ''), { headers: { 'X-Admin-Secret': sec } });
+  $('tAuth').hidden = true; $('tDash').hidden = true; $('adminDash').hidden = false;
+  const invs = d.invites || [];
+  $('admInvList').innerHTML = invs.length ? invs.map(i => `
+    <div class="row-between" style="padding:8px 10px;border-bottom:1px solid var(--line);gap:8px;">
+      <div>
+        <code style="font-weight:700;font-size:13.5px;">${esc(i.code)}</code>
+        ${i.note ? `<span class="muted"> · ${esc(i.note)}</span>` : ''}
+        <div class="muted" style="font-size:11.5px;">${i.used ? `🔴 Used by ${esc(i.used_by_name || '')} (${esc(i.used_by_email || '')})` : '🟢 Unused — 1-time ready'}</div>
+      </div>
+      <div class="row">
+        ${!i.used ? `<button class="btn-ghost btn-sm" onclick="navigator.clipboard?.writeText('${esc(i.code)}');toast('Code copied!','ok')">📋 Copy</button><button class="btn-ghost btn-sm" onclick="adminDeleteInvite(${i.id})">🗑️</button>` : ''}
+      </div>
+    </div>`).join('') : '<div class="muted">තවම invite codes හදලා නැහැ.</div>';
+
+  const stus = d.students || [];
+  $('admStuList').innerHTML = stus.length ? stus.map(st => `
+    <div class="row-between" style="padding:9px 10px;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap;">
+      <div>
+        <strong>${esc(st.display_name || 'Student')}</strong>
+        <span class="badge ${st.is_pro ? 'pro' : ''}" style="margin-left:6px;">${st.is_pro ? '⭐ Pro' : 'Free'}</span>
+        <span class="muted" style="margin-left:6px;">${esc(st.exam_level || 'AL')} · 🔥 ${st.streak || 0}d · ${st.total_correct || 0}/${st.total_attempted || 0}</span>
+        <div style="margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;">
+          <span>Web ID: <code>${esc(st.student_key)}</code></span>
+          <span>Telegram Sync: ${st.sync_code ? `<code style="color:var(--green);">${esc(st.sync_code)}</code>` : '<span class="muted">Not linked</span>'}</span>
+          ${st.tg_user_id ? `<span>TG User ID: <code>${esc(st.tg_user_id)}</code></span>` : ''}
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn-ghost btn-sm" onclick="navigator.clipboard?.writeText('${esc(st.student_key)}');toast('Web ID copied!','ok')">📋 Web</button>
+        ${st.sync_code ? `<button class="btn-ghost btn-sm" onclick="navigator.clipboard?.writeText('${esc(st.sync_code)}');toast('Telegram ID copied!','ok')">📋 TG</button>` : ''}
+      </div>
+    </div>`).join('') : '<div class="muted">සිසුන් හමු නොවුණි.</div>';
+
+  const tchs = d.teachers || [];
+  $('admTeacherList').innerHTML = tchs.length ? tchs.map(t => `
+    <div style="padding:7px 10px;border-bottom:1px solid var(--line);">
+      <strong>${esc(t.name)}</strong> <span class="muted">(${esc(t.email)})</span>
+      ${t.workspace_name ? `<div class="muted" style="font-size:12px;">${esc(t.workspace_name)}</div>` : ''}
+    </div>`).join('') : '<div class="muted">තවම ගුරුවරුන් නැහැ.</div>';
+}
+async function adminCreateInvite(){
+  const sec = adminKey(); if (!sec) return;
+  const btn = $('admGenInvBtn'); busy(btn, true, 'Generating…');
+  try{
+    const d = await apiJson('/api/admin/teacher-invites', { method: 'POST', headers: { 'X-Admin-Secret': sec }, json: { note: $('admInviteNote').value.trim() } });
+    $('admInviteNote').value = '';
+    const box = $('admNewInvBox');
+    box.hidden = false;
+    box.innerHTML = `✅ <strong>1-Time Code:</strong> <code style="font-size:15px;">${esc(d.invite.code)}</code> <button class="btn-ghost btn-sm" style="margin-left:8px;" onclick="navigator.clipboard?.writeText('${esc(d.invite.code)}');toast('Copied!','ok')">📋 Copy</button>`;
+    await loadAdminOverview();
+  }catch(err){ toast(err.message, 'err'); }
+  finally{ busy(btn, false); }
+}
+async function adminDeleteInvite(id){
+  const sec = adminKey(); if (!sec) return;
+  try{
+    await apiJson('/api/admin/teacher-invites/' + id, { method: 'DELETE', headers: { 'X-Admin-Secret': sec } });
+    await loadAdminOverview();
+    toast('Invite deleted', 'ok');
+  }catch(err){ toast(err.message, 'err'); }
 }
 
 function showTeacherAuth(){ $('tAuth').hidden = false; $('tDash').hidden = true; setAuthMode(T_MODE); }

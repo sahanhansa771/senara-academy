@@ -680,6 +680,17 @@ def _migrate_v4() -> None:
         reviewed_at TEXT DEFAULT ''
     )""")
     _exec("CREATE INDEX IF NOT EXISTS idx_tpr_teacher ON teacher_payment_requests (teacher_id, status)")
+    used_col = "BOOLEAN NOT NULL DEFAULT FALSE" if pg else "INTEGER NOT NULL DEFAULT 0"
+    _exec(f"""CREATE TABLE IF NOT EXISTS teacher_invites (
+        id {pk},
+        code TEXT UNIQUE NOT NULL,
+        note TEXT DEFAULT '',
+        used {used_col},
+        used_by_email TEXT DEFAULT '',
+        used_by_name TEXT DEFAULT '',
+        created_at {ts},
+        used_at TEXT DEFAULT ''
+    )""")
 
 
 def record_quiz_score(student_key: str, display_name: str, exam_level: str, subject: str,
@@ -1157,3 +1168,110 @@ def get_teacher_tutorial(tutorial_id: int):
 
 def delete_teacher_tutorial(tutorial_id: int, teacher_id: int):
     return _exec("DELETE FROM teacher_tutorials WHERE id = ? AND teacher_id = ?", (tutorial_id, teacher_id)) > 0
+
+
+# ---------------------------------------------------------------- Admin: 1-Time Teacher Invites & Student ID Lookup
+def _gen_invite_code() -> str:
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return "TCH-" + "".join(secrets.choice(alphabet) for _ in range(6))
+
+
+def create_teacher_invite(note: str = "") -> Dict[str, Any]:
+    code = _gen_invite_code()
+    _exec("INSERT INTO teacher_invites (code, note) VALUES (?, ?)", (code, (note or "").strip()[:120]))
+    row = _exec("SELECT * FROM teacher_invites WHERE code = ?", (code,), "one")
+    return dict(row) if row else {"code": code, "note": note, "used": False}
+
+
+def list_teacher_invites(limit: int = 80) -> List[Dict[str, Any]]:
+    rows = _exec("SELECT * FROM teacher_invites ORDER BY id DESC LIMIT ?", (int(limit),), "all") or []
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["used"] = bool(d.get("used"))
+        out.append(d)
+    return out
+
+
+def delete_teacher_invite(invite_id: int) -> bool:
+    if is_postgres():
+        return _exec("DELETE FROM teacher_invites WHERE id = ? AND used = FALSE", (int(invite_id),)) > 0
+    return _exec("DELETE FROM teacher_invites WHERE id = ? AND used = 0", (int(invite_id),)) > 0
+
+
+def has_unused_teacher_invite(code: str) -> bool:
+    c = (code or "").strip().upper()
+    if not c:
+        return False
+    if is_postgres():
+        row = _exec("SELECT id FROM teacher_invites WHERE UPPER(code) = ? AND used = FALSE", (c,), "one")
+    else:
+        row = _exec("SELECT id FROM teacher_invites WHERE UPPER(code) = ? AND used = 0", (c,), "one")
+    return bool(row)
+
+
+def consume_teacher_invite(code: str, email: str, name: str) -> bool:
+    c = (code or "").strip().upper()
+    if not c:
+        return False
+    now = _utc_now_iso()
+    if is_postgres():
+        n = _exec(
+            "UPDATE teacher_invites SET used = TRUE, used_by_email = ?, used_by_name = ?, used_at = ? WHERE UPPER(code) = ? AND used = FALSE",
+            ((email or "").strip().lower()[:140], (name or "").strip()[:100], now, c),
+        )
+    else:
+        n = _exec(
+            "UPDATE teacher_invites SET used = 1, used_by_email = ?, used_by_name = ?, used_at = ? WHERE UPPER(code) = ? AND used = 0",
+            ((email or "").strip().lower()[:140], (name or "").strip()[:100], now, c),
+        )
+    return n > 0
+
+
+def list_students_admin(q: str = "", limit: int = 120) -> List[Dict[str, Any]]:
+    qs = (q or "").strip().lower()
+    if qs:
+        like = f"%{qs}%"
+        rows = _exec(
+            """SELECT student_key, COALESCE(sync_code, '') AS sync_code, display_name, exam_level,
+                      is_pro, pro_until, total_correct, total_attempted, streak, last_day, created_at
+               FROM users
+               WHERE LOWER(student_key) LIKE ? OR LOWER(COALESCE(sync_code, '')) LIKE ? OR LOWER(display_name) LIKE ?
+               ORDER BY id DESC LIMIT ?""",
+            (like, like, like, int(limit)),
+            "all",
+        ) or []
+    else:
+        rows = _exec(
+            """SELECT student_key, COALESCE(sync_code, '') AS sync_code, display_name, exam_level,
+                      is_pro, pro_until, total_correct, total_attempted, streak, last_day, created_at
+               FROM users ORDER BY id DESC LIMIT ?""",
+            (int(limit),),
+            "all",
+        ) or []
+    tg_rows = _exec("SELECT DISTINCT UPPER(COALESCE(sync_code, '')) AS sc, tg_user_id FROM bot_feed WHERE COALESCE(sync_code, '') != '' AND COALESCE(tg_user_id, '') != ''", (), "all") or []
+    tg_map = {r["sc"]: r["tg_user_id"] for r in tg_rows if r.get("sc")}
+    out = []
+    for r in rows:
+        d = dict(r)
+        sc = (d.get("sync_code") or "").strip().upper()
+        d["sync_code"] = sc
+        d["tg_user_id"] = tg_map.get(sc, "")
+        d["is_pro"] = pro_active(d.get("is_pro"), d.get("pro_until"))
+        d["created_at"] = _ts(d.get("created_at"))
+        out.append(d)
+    return out
+
+
+def list_teachers_admin(limit: int = 100) -> List[Dict[str, Any]]:
+    rows = _exec(
+        "SELECT id, name, email, COALESCE(workspace_name, '') AS workspace_name, COALESCE(subjects, '[]') AS subjects, created_at FROM teachers ORDER BY id DESC LIMIT ?",
+        (int(limit),),
+        "all",
+    ) or []
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["created_at"] = _ts(d.get("created_at"))
+        out.append(d)
+    return out

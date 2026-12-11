@@ -25,15 +25,22 @@ load_dotenv()
 GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or "").strip()
 ADMIN_SECRET = (os.getenv("ADMIN_SECRET") or "").strip()
 TEACHER_SECRET = (os.getenv("TEACHER_SECRET") or "").strip()
-TEACHER_TOKEN_SECRET = (os.getenv("TEACHER_TOKEN_SECRET") or os.getenv("ADMIN_SECRET") or secrets.token_hex(32)).encode()
+TEACHER_INVITE_CODE = (os.getenv("TEACHER_INVITE_CODE") or "").strip()
+_raw_token_secret = (os.getenv("TEACHER_TOKEN_SECRET") or "").strip()
+if _raw_token_secret:
+    TEACHER_TOKEN_SECRET = _raw_token_secret.encode()
+elif ADMIN_SECRET:
+    TEACHER_TOKEN_SECRET = hashlib.sha256(f"senara-teacher-token:{ADMIN_SECRET}".encode()).digest()
+else:
+    TEACHER_TOKEN_SECRET = secrets.token_bytes(32)
 TG_BOT_TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
 TG_ADMIN_ID = (os.getenv("ADMIN_CHAT_ID") or "").strip()
 TG_STORAGE_CHANNEL = (os.getenv("TELEGRAM_STORAGE_CHANNEL_ID") or TG_ADMIN_ID).strip()
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
-# Optional invite code: when set, teacher sign-up needs it (share it only with teachers you trust).
-TEACHER_SIGNUP_CODE = TEACHER_SECRET
+# Prefer dedicated TEACHER_INVITE_CODE so sharing signup access never exposes TEACHER_SECRET.
+TEACHER_SIGNUP_CODE = TEACHER_INVITE_CODE or TEACHER_SECRET
 PRO_PRICE = (os.getenv("PRO_PRICE_LKR") or "490").strip()
 PAY_INSTRUCTIONS = (os.getenv("PAY_INSTRUCTIONS") or "").strip()
 MAX_WEB_VIDEO_MB = 20  # Telegram Bot API can only stream files up to 20 MB back
@@ -50,12 +57,26 @@ TUTORIAL_TYPES = {
 
 app = FastAPI(title="SENARA Academy API", version="4.0.0")
 
+_default_origins = [
+    "https://senara-academy.sahanhansa-771.workers.dev",
+    "https://senara-academy.onrender.com",
+    "https://localhost",
+    "http://localhost",
+    "capacitor://localhost",
+    "http://127.0.0.1:8000",
+    "http://localhost:8000",
+    "http://localhost:5173",
+]
+_extra_origins = [o.strip().rstrip("/") for o in (os.getenv("ALLOWED_ORIGINS") or "").split(",") if o.strip()]
+ALLOWED_ORIGINS = list(dict.fromkeys(_default_origins + _extra_origins))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=r"^https://([a-z0-9-]+\.)?senara-academy\.(sahanhansa-771\.workers\.dev|pages\.dev|onrender\.com)$",
     allow_credentials=False,  # auth uses Authorization headers, not cookies
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "X-Admin-Secret", "X-Teacher-Secret"],
 )
 
 db.init_db()
@@ -226,7 +247,7 @@ def health():
         "ok": True,
         "version": "4.0.0",
         "postgres": db.is_postgres(),
-        "teacher_code_required": bool(TEACHER_SIGNUP_CODE),
+        "teacher_code_required": True,
         "admin_configured": bool(ADMIN_SECRET),
         "gemini_configured": bool(GEMINI_API_KEY),
         "telegram_storage_ready": bool(TG_BOT_TOKEN and TG_STORAGE_CHANNEL),
@@ -436,8 +457,9 @@ class LessonAccessUpdate(BaseModel):
 @app.post("/api/teacher/signup")
 def teacher_signup(req: TeacherSignup, request: Request):
     _throttle(request, "signup", 8)
-    if TEACHER_SIGNUP_CODE and not hmac.compare_digest(req.invite_code.strip(), TEACHER_SIGNUP_CODE):
-        raise HTTPException(status_code=403, detail="Teacher invite code is incorrect. Ask the SENARA admin for the code.")
+    code = req.invite_code.strip()
+    if not db.has_unused_teacher_invite(code):
+        raise HTTPException(status_code=403, detail="Teacher invite code is invalid or already used. Ask the SENARA admin for a fresh 1-time code.")
     name, email, password = req.name.strip(), req.email.strip().lower(), req.password
     if len(name) < 2 or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
         raise HTTPException(status_code=400, detail="Enter a valid name and email address.")
@@ -445,6 +467,8 @@ def teacher_signup(req: TeacherSignup, request: Request):
         raise HTTPException(status_code=400, detail="Password must contain at least 10 characters.")
     if db.get_teacher_by_email(email):
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
+    if not db.consume_teacher_invite(code, email, name):
+        raise HTTPException(status_code=403, detail="Teacher invite code was already used. Ask the SENARA admin for a fresh 1-time code.")
     try: teacher = db.create_teacher(name, email, _password_hash(password))
     except Exception: raise HTTPException(status_code=409, detail="Could not create account. This email may already be registered.")
     return {"ok": True, "teacher": teacher, "token": _teacher_token(teacher["id"])}
@@ -1228,3 +1252,33 @@ def approve_pro(req_id: int, x_admin_secret: str = Header("")):
 
 if os.path.isdir(STATIC_DIR):
     app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
+
+
+class AdminInviteReq(BaseModel):
+    note: str = ""
+
+
+@app.get("/api/admin/overview")
+def admin_overview(q: str = "", x_admin_secret: str = Header("")):
+    _check_admin(x_admin_secret)
+    return {
+        "ok": True,
+        "students": db.list_students_admin(q=q, limit=150),
+        "invites": db.list_teacher_invites(limit=80),
+        "teachers": db.list_teachers_admin(limit=100),
+    }
+
+
+@app.post("/api/admin/teacher-invites")
+def admin_create_invite(req: AdminInviteReq, x_admin_secret: str = Header("")):
+    _check_admin(x_admin_secret)
+    inv = db.create_teacher_invite(req.note)
+    return {"ok": True, "invite": inv}
+
+
+@app.delete("/api/admin/teacher-invites/{invite_id}")
+def admin_delete_invite(invite_id: int, x_admin_secret: str = Header("")):
+    _check_admin(x_admin_secret)
+    if not db.delete_teacher_invite(invite_id):
+        raise HTTPException(status_code=404, detail="Unused invite not found")
+    return {"ok": True}
