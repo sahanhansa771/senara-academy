@@ -1087,18 +1087,20 @@ class TimingPrepareReq(BaseModel):
     paper_id: Optional[int] = None
     count: int = 10
     lang: str = "si"
+    force_new: bool = False
 
 
 @app.post("/api/timing/prepare")
 async def api_timing_prepare(req: TimingPrepareReq, request: Request):
-    _throttle(request, "timing_prepare", limit=20, window=600)
+    _throttle(request, "timing_prepare", limit=30, window=600)
     exam = (req.exam_level or "AL").strip().upper()
     if exam not in ("AL", "OL"):
         exam = "AL"
     subject = (req.subject or "Biology").strip()[:60]
     ptype = (req.paper_type or "MCQ").strip()
     count = max(1, min(int(req.count or 10), 25))
-    lang_label = "Sinhala (සිංහල)" if (req.lang or "si").lower().startswith("si") else "English"
+    lang_code = "si" if (req.lang or "si").lower().startswith("si") else "en"
+    lang_label = "Sinhala (සිංහල)" if lang_code == "si" else "English"
 
     default_sec = {
         ("AL", "MCQ"): 144,
@@ -1109,12 +1111,27 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
         ("OL", "Essay"): 1200,
     }.get((exam, ptype), 144 if "mcq" in ptype.lower() else 900)
 
+    pid = int(req.paper_id or 0) or None
+    cached: List[Dict[str, Any]] = []
+    if not req.force_new:
+        cached = db.get_timing_questions(exam, subject, ptype, lang_code, paper_id=pid, limit=count)
+        if len(cached) >= count:
+            lbl = (cached[0].get("source_label") or f"{exam} {subject} — {ptype} (Question Bank)")
+            return {
+                "source_label": lbl,
+                "mode": "bank",
+                "cached": True,
+                "default_sec": default_sec,
+                "questions": cached[:count],
+            }
+
+    needed = count if req.force_new else max(1, count - len(cached))
     pdf_bytes = None
-    source_label = f"{exam} {subject} — {ptype} (Past Paper Practice)"
-    if req.paper_id and PAST_PAPERS_API_URL:
+    source_label = f"{exam} {subject} — {ptype} (Past Paper Bank)"
+    if pid and PAST_PAPERS_API_URL:
         try:
             async with httpx.AsyncClient(timeout=45.0, follow_redirects=True) as client:
-                r = await client.get(f"{PAST_PAPERS_API_URL}/past-papers/{int(req.paper_id)}/download")
+                r = await client.get(f"{PAST_PAPERS_API_URL}/past-papers/{pid}/download")
                 if r.status_code == 200 and 1000 < len(r.content) <= 15 * 1024 * 1024:
                     pdf_bytes = r.content
                     cd = r.headers.get("content-disposition") or ""
@@ -1124,6 +1141,8 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
         except Exception:
             pdf_bytes = None
 
+    new_qs: List[Dict[str, Any]] = []
+    mode = "ai"
     if pdf_bytes:
         prompt = (
             f"You are analyzing a Sri Lankan {exam} {subject} Past Paper PDF.\n"
@@ -1140,28 +1159,43 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
         try:
             raw = await call_gemini(prompt, image_bytes=pdf_bytes, image_mime="application/pdf", json_mode=True, max_tokens=4096)
             data = _extract_json(raw)
-            qs = data.get("questions") or []
-            if qs:
-                return {"source_label": source_label, "mode": "pdf", "default_sec": default_sec, "questions": qs[:count]}
+            new_qs = data.get("questions") or []
+            if new_qs:
+                mode = "pdf"
+        except Exception:
+            new_qs = []
+
+    if not new_qs:
+        prompt = (
+            f"Generate {needed} authentic Sri Lankan GCE {exam} {subject} ({ptype}) past-paper-standard exam questions in {lang_label}.\n"
+            f"Make them realistic, syllabus-accurate, and formatted like real Sri Lankan Department of Examinations past papers.\n"
+            f"For each question return JSON object with:\n"
+            f"- q_num (int 1..{needed})\n"
+            f"- question (string; for Structured Essay or Essay include realistic sub-parts like (a), (b), (c) with marks)\n"
+            f"- options (array of 5 choices for AL MCQ or 4 choices for OL MCQ; empty [] for Structured Essay / Essay)\n"
+            f"- correct_index (0-based int for MCQ, -1 for Structured Essay / Essay)\n"
+            f"- marking_points (concise marking scheme / key answer points in {lang_label})\n"
+            f"- recommended_sec (int, realistic exam seconds per question, around {default_sec})\n"
+            f'Return STRICT JSON: {{"questions": [...]}}'
+        )
+        raw = await call_gemini(prompt, json_mode=True, max_tokens=4096)
+        data = _extract_json(raw)
+        new_qs = data.get("questions") or []
+
+    if new_qs:
+        try:
+            db.save_timing_questions(exam, subject, ptype, lang_code, pid, source_label, new_qs)
         except Exception:
             pass
 
-    prompt = (
-        f"Generate {count} authentic Sri Lankan GCE {exam} {subject} ({ptype}) past-paper-standard exam questions in {lang_label}.\n"
-        f"Make them realistic, syllabus-accurate, and formatted like real Sri Lankan Department of Examinations past papers.\n"
-        f"For each question return JSON object with:\n"
-        f"- q_num (int 1..{count})\n"
-        f"- question (string; for Structured Essay or Essay include realistic sub-parts like (a), (b), (c) with marks)\n"
-        f"- options (array of 5 choices for AL MCQ or 4 choices for OL MCQ; empty [] for Structured Essay / Essay)\n"
-        f"- correct_index (0-based int for MCQ, -1 for Structured Essay / Essay)\n"
-        f"- marking_points (concise marking scheme / key answer points in {lang_label})\n"
-        f"- recommended_sec (int, realistic exam seconds per question, around {default_sec})\n"
-        f'Return STRICT JSON: {{"questions": [...]}}'
-    )
-    raw = await call_gemini(prompt, json_mode=True, max_tokens=4096)
-    data = _extract_json(raw)
-    qs = data.get("questions") or []
-    return {"source_label": source_label, "mode": "ai", "default_sec": default_sec, "questions": qs[:count]}
+    combined = new_qs[:count] if req.force_new else (cached + new_qs)[:count]
+    return {
+        "source_label": source_label,
+        "mode": mode,
+        "cached": False,
+        "default_sec": default_sec,
+        "questions": combined,
+    }
 
 
 class BotLogReq(BaseModel):

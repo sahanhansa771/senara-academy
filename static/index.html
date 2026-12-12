@@ -3526,7 +3526,7 @@ async function startTimingTraining(){
       answers: new Array(qs.length).fill(-1),
       times: new Array(qs.length).fill(0),
       notes: new Array(qs.length).fill(''),
-      sourceLabel: data.source_label || `${TT_EXAM} ${subject}`,
+      sourceLabel: (data.source_label || `${TT_EXAM} ${subject}`) + (data.cached ? ' • ⚡ Bank' : ''),
       exam: TT_EXAM,
       subject,
       paperType,

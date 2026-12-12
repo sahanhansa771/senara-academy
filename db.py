@@ -704,6 +704,25 @@ def _migrate_v4() -> None:
         created_at {ts}
     )""")
     _exec("CREATE INDEX IF NOT EXISTS idx_pp_lvl_sub ON past_papers (exam_level, subject, year)")
+    _exec(f"""CREATE TABLE IF NOT EXISTS timing_question_bank (
+        id {pk},
+        cache_key TEXT NOT NULL,
+        exam_level TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        paper_type TEXT NOT NULL,
+        paper_id INTEGER DEFAULT 0,
+        lang TEXT NOT NULL DEFAULT 'si',
+        q_num INTEGER NOT NULL DEFAULT 1,
+        question TEXT NOT NULL,
+        options_json TEXT NOT NULL DEFAULT '[]',
+        correct_index INTEGER NOT NULL DEFAULT -1,
+        marking_points TEXT NOT NULL DEFAULT '',
+        recommended_sec INTEGER NOT NULL DEFAULT 144,
+        source_label TEXT NOT NULL DEFAULT '',
+        created_at {ts}
+    )""")
+    _exec("CREATE INDEX IF NOT EXISTS idx_tqb_lookup ON timing_question_bank (exam_level, subject, paper_type, lang, paper_id)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_tqb_key ON timing_question_bank (cache_key)")
 
 
 def record_quiz_score(student_key: str, display_name: str, exam_level: str, subject: str,
@@ -1353,3 +1372,89 @@ def list_past_papers(exam_level: str = "", subject: str = "", year: str = "", q:
 def get_past_paper_by_id(pid: int) -> Optional[Dict[str, Any]]:
     row = _exec("SELECT * FROM past_papers WHERE id = ?", (int(pid),), "one")
     return dict(row) if row else None
+
+
+def get_timing_questions(exam_level: str, subject: str, paper_type: str, lang: str = "si",
+                         paper_id: Optional[int] = None, limit: int = 25) -> List[Dict[str, Any]]:
+    pid = int(paper_id or 0)
+    if pid > 0:
+        rows = _exec(
+            "SELECT * FROM timing_question_bank WHERE paper_id = ? AND paper_type = ? AND lang = ? ORDER BY q_num ASC, id ASC LIMIT ?",
+            (pid, paper_type, lang, limit),
+            "all",
+        ) or []
+    else:
+        rows = _exec(
+            "SELECT * FROM timing_question_bank WHERE exam_level = ? AND subject = ? AND paper_type = ? AND lang = ? ORDER BY RANDOM() LIMIT ?",
+            (exam_level, subject, paper_type, lang, limit),
+            "all",
+        ) or []
+    out: List[Dict[str, Any]] = []
+    for r in rows:
+        try:
+            opts = json.loads(r.get("options_json") or "[]")
+            if not isinstance(opts, list):
+                opts = []
+        except Exception:
+            opts = []
+        out.append({
+            "id": r.get("id"),
+            "q_num": int(r.get("q_num") or (len(out) + 1)),
+            "question": r.get("question") or "",
+            "options": opts,
+            "correct_index": int(r.get("correct_index") if r.get("correct_index") is not None else -1),
+            "marking_points": r.get("marking_points") or "",
+            "recommended_sec": int(r.get("recommended_sec") or 144),
+            "source_label": r.get("source_label") or "",
+        })
+    return out
+
+
+def save_timing_questions(exam_level: str, subject: str, paper_type: str, lang: str,
+                          paper_id: Optional[int], source_label: str, questions: List[Dict[str, Any]]) -> int:
+    pid = int(paper_id or 0)
+    cache_key = f"pdf:{pid}:{paper_type}:{lang}" if pid > 0 else f"ai:{exam_level}:{subject}:{paper_type}:{lang}"
+    existing_rows = _exec(
+        "SELECT question FROM timing_question_bank WHERE cache_key = ?",
+        (cache_key,),
+        "all",
+    ) or []
+    seen = {((r.get("question") or "").strip()[:160].lower()) for r in existing_rows}
+    saved = 0
+    for idx, q in enumerate(questions or [], 1):
+        q_text = (q.get("question") or "").strip()
+        if not q_text:
+            continue
+        sig = q_text[:160].lower()
+        if sig in seen:
+            continue
+        seen.add(sig)
+        opts = q.get("options") if isinstance(q.get("options"), list) else []
+        try:
+            cidx = int(q.get("correct_index", -1))
+        except Exception:
+            cidx = -1
+        try:
+            rsec = int(q.get("recommended_sec", 144))
+        except Exception:
+            rsec = 144
+        _exec(
+            "INSERT INTO timing_question_bank (cache_key, exam_level, subject, paper_type, paper_id, lang, q_num, question, options_json, correct_index, marking_points, recommended_sec, source_label) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                cache_key,
+                exam_level,
+                subject,
+                paper_type,
+                pid,
+                lang,
+                int(q.get("q_num") or idx),
+                q_text,
+                json.dumps(opts, ensure_ascii=False),
+                cidx,
+                (q.get("marking_points") or "").strip(),
+                rsec,
+                (source_label or "").strip()[:180],
+            ),
+        )
+        saved += 1
+    return saved
