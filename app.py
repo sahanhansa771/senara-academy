@@ -1314,14 +1314,35 @@ async def api_list_past_papers(exam_level: str = "", subject: str = "", year: st
 @app.get("/api/past-papers/{pid}/download")
 async def api_download_past_paper(pid: int):
     if PAST_PAPERS_API_URL:
+        client = httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=15.0), follow_redirects=True)
         try:
-            async with httpx.AsyncClient(timeout=45) as client:
-                r = await client.get(f"{PAST_PAPERS_API_URL}/past-papers/{pid}/download")
-                if r.status_code == 200:
-                    cd = r.headers.get("content-disposition") or f'attachment; filename="past_paper_{pid}.pdf"'
-                    return Response(content=r.content, media_type="application/pdf", headers={"Content-Disposition": cd})
-        except Exception:
-            pass
+            req = client.build_request("GET", f"{PAST_PAPERS_API_URL}/past-papers/{pid}/download")
+            r = await client.send(req, stream=True)
+            if r.status_code != 200:
+                body = (await r.aread()).decode("utf-8", errors="ignore")[:300]
+                await r.aclose()
+                await client.aclose()
+                raise HTTPException(status_code=r.status_code if r.status_code in (400, 404, 502, 503) else 502, detail=f"Upstream error ({r.status_code}): {body}")
+            cd = r.headers.get("content-disposition") or f'attachment; filename="past_paper_{pid}.pdf"'
+            headers = {"Content-Disposition": cd}
+            cl = r.headers.get("content-length")
+            if cl:
+                headers["Content-Length"] = cl
+
+            async def _iter_pdf():
+                try:
+                    async for chunk in r.aiter_bytes(65536):
+                        yield chunk
+                finally:
+                    await r.aclose()
+                    await client.aclose()
+
+            return StreamingResponse(_iter_pdf(), media_type="application/pdf", headers=headers)
+        except HTTPException:
+            raise
+        except Exception as e:
+            await client.aclose()
+            raise HTTPException(status_code=502, detail=f"Past paper proxy error: {e}")
     row = db.get_past_paper_by_id(pid)
     if not row:
         raise HTTPException(status_code=404, detail="Past paper not found")
