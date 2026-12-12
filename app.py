@@ -1280,5 +1280,51 @@ def admin_delete_invite(invite_id: int, x_admin_secret: str = Header("")):
     return {"ok": True}
 
 
+
+@app.post("/api/bot/past-papers/sync")
+async def bot_sync_past_papers(req: Request, x_admin_secret: str = Header("")):
+    _check_admin(x_admin_secret)
+    body = await req.json()
+    items = body.get("papers") if isinstance(body, dict) else body
+    if isinstance(body, dict) and not items and body.get("file_id"):
+        items = [body]
+    if not isinstance(items, list):
+        raise HTTPException(status_code=400, detail="papers list required")
+    n = db.upsert_past_papers_batch(items)
+    return {"ok": True, "synced": n}
+
+
+@app.get("/api/past-papers")
+def api_list_past_papers(exam_level: str = "", subject: str = "", year: str = "", q: str = ""):
+    return db.list_past_papers(exam_level=exam_level, subject=subject, year=year, q=q)
+
+
+@app.get("/api/past-papers/{pid}/download")
+async def api_download_past_paper(pid: int):
+    row = db.get_past_paper_by_id(pid)
+    if not row:
+        raise HTTPException(status_code=404, detail="Past paper not found")
+    if not TG_BOT_TOKEN:
+        raise HTTPException(status_code=503, detail="TELEGRAM_BOT_TOKEN not configured")
+    async with httpx.AsyncClient(timeout=30) as client:
+        r1 = await client.get(f"https://api.telegram.org/bot{TG_BOT_TOKEN}/getFile", params={"file_id": row["file_id"]})
+        if r1.status_code != 200 or not r1.json().get("ok"):
+            raise HTTPException(status_code=502, detail="Could not resolve Telegram file")
+        fpath = (r1.json().get("result") or {}).get("file_path")
+        if not fpath:
+            raise HTTPException(status_code=404, detail="Telegram file path missing")
+        r2 = await client.get(f"https://api.telegram.org/file/bot{TG_BOT_TOKEN}/{fpath}")
+        if r2.status_code != 200:
+            raise HTTPException(status_code=502, detail="Failed to download PDF from Telegram")
+        dl_name = (row.get("file_name") or f"{row.get('title','Past_Paper')}.pdf").replace('"', "").strip()
+        if not dl_name.lower().endswith(".pdf"):
+            dl_name += ".pdf"
+        return Response(
+            content=r2.content,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{dl_name}"'},
+        )
+
+
 if os.path.isdir(STATIC_DIR):
     app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")

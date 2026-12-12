@@ -691,6 +691,19 @@ def _migrate_v4() -> None:
         created_at {ts},
         used_at TEXT DEFAULT ''
     )""")
+    _exec(f"""CREATE TABLE IF NOT EXISTS past_papers (
+        id {pk},
+        file_id TEXT NOT NULL,
+        file_unique_id TEXT UNIQUE NOT NULL,
+        exam_level TEXT NOT NULL DEFAULT 'AL',
+        subject TEXT NOT NULL DEFAULT 'Other',
+        year TEXT NOT NULL DEFAULT 'Other',
+        paper_type TEXT NOT NULL DEFAULT 'Past Paper',
+        title TEXT NOT NULL,
+        file_name TEXT NOT NULL DEFAULT '',
+        created_at {ts}
+    )""")
+    _exec("CREATE INDEX IF NOT EXISTS idx_pp_lvl_sub ON past_papers (exam_level, subject, year)")
 
 
 def record_quiz_score(student_key: str, display_name: str, exam_level: str, subject: str,
@@ -1275,3 +1288,68 @@ def list_teachers_admin(limit: int = 100) -> List[Dict[str, Any]]:
         d["created_at"] = _ts(d.get("created_at"))
         out.append(d)
     return out
+
+
+def upsert_past_papers_batch(items: List[Dict[str, Any]]) -> int:
+    n = 0
+    for it in items or []:
+        fuid = str(it.get("file_unique_id") or "").strip()[:128]
+        fid = str(it.get("file_id") or "").strip()[:256]
+        if not fuid or not fid:
+            continue
+        lvl = (str(it.get("exam_level") or "AL").strip().upper())[:10]
+        if lvl not in {"AL", "OL"}:
+            lvl = "AL"
+        sub = (str(it.get("subject") or "Other").strip())[:50] or "Other"
+        yr = (str(it.get("year") or "Other").strip())[:20] or "Other"
+        pt = (str(it.get("paper_type") or "Past Paper").strip())[:40] or "Past Paper"
+        title = (str(it.get("title") or it.get("file_name") or "Past Paper").strip())[:160]
+        fname = (str(it.get("file_name") or "").strip())[:200]
+        existing = _exec("SELECT id FROM past_papers WHERE file_unique_id = ?", (fuid,), "one")
+        if existing:
+            _exec(
+                "UPDATE past_papers SET file_id=?, exam_level=?, subject=?, year=?, paper_type=?, title=?, file_name=? WHERE file_unique_id=?",
+                (fid, lvl, sub, yr, pt, title, fname, fuid),
+            )
+        else:
+            _exec(
+                "INSERT INTO past_papers (file_id, file_unique_id, exam_level, subject, year, paper_type, title, file_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (fid, fuid, lvl, sub, yr, pt, title, fname),
+            )
+        n += 1
+    return n
+
+
+def list_past_papers(exam_level: str = "", subject: str = "", year: str = "", q: str = "", limit: int = 500) -> Dict[str, Any]:
+    wp = []
+    pr: List[Any] = []
+    if exam_level and exam_level.upper() in {"AL", "OL"}:
+        wp.append("UPPER(exam_level) = ?")
+        pr.append(exam_level.upper())
+    if subject and subject.upper() != "ALL":
+        wp.append("subject = ?")
+        pr.append(subject)
+    if year and year.upper() != "ALL":
+        wp.append("year = ?")
+        pr.append(year)
+    if q and q.strip():
+        like = f"%{q.strip().lower()}%"
+        wp.append("(LOWER(title) LIKE ? OR LOWER(subject) LIKE ? OR LOWER(year) LIKE ? OR LOWER(file_name) LIKE ?)")
+        pr.extend([like, like, like, like])
+    wsql = ("WHERE " + " AND ".join(wp)) if wp else ""
+    rows = _exec(
+        f"SELECT id, exam_level, subject, year, paper_type, title, file_name FROM past_papers {wsql} ORDER BY year DESC, subject ASC, id DESC LIMIT ?",
+        tuple(pr) + (int(limit),),
+        "all",
+    ) or []
+    # Also return distinct subjects & years for the current exam_level
+    sw = "WHERE UPPER(exam_level) = ?" if (exam_level and exam_level.upper() in {"AL", "OL"}) else ""
+    sp = (exam_level.upper(),) if sw else ()
+    subs = [r["subject"] for r in (_exec(f"SELECT DISTINCT subject FROM past_papers {sw} ORDER BY subject ASC", sp, "all") or [])]
+    yrs = [r["year"] for r in (_exec(f"SELECT DISTINCT year FROM past_papers {sw} ORDER BY year DESC", sp, "all") or [])]
+    return {"papers": [dict(r) for r in rows], "subjects": subs, "years": yrs}
+
+
+def get_past_paper_by_id(pid: int) -> Optional[Dict[str, Any]]:
+    row = _exec("SELECT * FROM past_papers WHERE id = ?", (int(pid),), "one")
+    return dict(row) if row else None

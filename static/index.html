@@ -537,7 +537,7 @@
   </div>
   <button class="nav-btn active" data-view="home" onclick="go('home')"><span class="ico">☀️</span><span data-i18n="nav_home">අද</span></button>
   <button class="nav-btn" data-view="quiz" onclick="go('quiz')"><span class="ico">⚡</span><span data-i18n="nav_quiz">ප්‍රශ්න</span></button>
-  <button class="nav-btn" data-view="cards" onclick="go('cards')"><span class="ico">🃏</span><span data-i18n="nav_cards">කාඩ්</span></button>
+  <button class="nav-btn" data-view="papers" onclick="go('papers')"><span class="ico">📄</span><span data-i18n="nav_papers">ප්‍රශ්න පත්‍ර</span></button>
   <button class="nav-btn" data-view="lessons" onclick="go('lessons')"><span class="ico">🎬</span><span data-i18n="nav_lessons">පාඩම්</span></button>
   <button class="nav-btn" data-view="desk" onclick="go('desk')"><span class="ico">📖</span><span data-i18n="nav_desk">මේසය</span></button>
   <button class="nav-btn" data-view="plan" onclick="go('plan')"><span class="ico">📅</span><span data-i18n="nav_plan">සැලැස්ම</span></button>
@@ -676,16 +676,25 @@
   </section>
 
   <!-- FLASHCARDS VIEW -->
-  <section id="view-cards" class="view">
+  <section id="view-papers" class="view">
     <div class="panel">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <div><h3 style="margin:0;">🃏 Revision Flashcards</h3><div id="fcTopicLbl" style="font-size:13px; color:var(--muted);">Card එක click කරලා පිළිතුර බලන්න</div></div>
-        <div style="display:flex; gap:8px;">
-          <button class="btn-ghost" onclick="loadOfflineCards()">⚡ Instant Deck</button>
-          <button class="btn-accent" onclick="loadAiCards()">🤖 AI අලුත් Cards</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div>
+          <h3 style="margin:0;">📄 Past Papers &amp; Marking Schemes</h3>
+          <div id="ppCountLbl" style="font-size:13px; color:var(--muted);">විභාගය සහ විෂය තෝරා PDF download කරගන්න</div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;" id="ppLvlSeg">
+          <button class="lang-pill active" data-pplvl="AL" onclick="setPpExam('AL')">🎓 A/L</button>
+          <button class="lang-pill" data-pplvl="OL" onclick="setPpExam('OL')">📘 O/L</button>
+          <button class="lang-pill" data-pplvl="" onclick="setPpExam('')">All</button>
         </div>
       </div>
-      <div id="fcArea"></div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:14px;">
+        <select id="ppSubFilter" onchange="loadPastPapers()"><option value="">📚 සියලුම විෂයයන්</option></select>
+        <select id="ppYearFilter" onchange="loadPastPapers()"><option value="">📅 සියලුම වසර</option></select>
+        <input id="ppSearchIn" placeholder="🔍 සොයන්න (වසර / විෂය / Paper)..." oninput="clearTimeout(window._ppT);window._ppT=setTimeout(loadPastPapers,250)">
+      </div>
+      <div id="ppList" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px;"></div>
     </div>
   </section>
 
@@ -1113,8 +1122,8 @@ let pomoSec = 1500, pomoTimer = null;
 
 const ICONS = { biology:'🧬', physics:'⚛️', chemistry:'🧪', 'combined-maths':'∑', 'ol-science':'🔬', 'ol-maths':'📐' };
 const I18N = {
-  si: { nav_home:'අද', nav_quiz:'ප්‍රශ්න', nav_cards:'කාඩ්', nav_desk:'මේසය', nav_plan:'සැලැස්ම', nav_grader:'ලකුණු', nav_top:'ප්‍රගතිය', nav_lessons:'පාඩම්', nav_teacher:'ගුරු', slip_kicker:'අද රාත්‍රියේ ස්ලිප්', slip_title:'අද ප්‍රශ්න 5', slip_desc:'මිශ්‍ර ප්‍රශ්න පහක් — ක්ෂණික offline බැංකුවෙන් හෝ AI වලින්. අවසානයේ WhatsApp Score Card එකක්!', slip_btn:'අද පත්‍රය අරඹන්න', pick_sub:'විෂයක් තෝරා ක්ෂණිකව පුහුණු වන්න (Offline Bank + AI)' },
-  en: { nav_home:'Today', nav_quiz:'Quiz', nav_cards:'Cards', nav_desk:'Desk', nav_plan:'Plan', nav_grader:'Grader', nav_top:'Progress', nav_lessons:'Lessons', nav_teacher:'Teacher', slip_kicker:"Tonight's Slip", slip_title:'Daily 5 Questions', slip_desc:'Five mixed exam questions from the instant offline bank or live AI — with a shareable Score Card.', slip_btn:'Start Daily Slip', pick_sub:'Choose a subject to practice instantly (Offline Bank + AI)' }
+  si: { nav_home:'අද', nav_quiz:'ප්‍රශ්න', nav_papers:'ප්‍රශ්න පත්‍ර', nav_desk:'මේසය', nav_plan:'සැලැස්ම', nav_grader:'ලකුණු', nav_top:'ප්‍රගතිය', nav_lessons:'පාඩම්', nav_teacher:'ගුරු', slip_kicker:'අද රාත්‍රියේ ස්ලිප්', slip_title:'අද ප්‍රශ්න 5', slip_desc:'මිශ්‍ර ප්‍රශ්න පහක් — ක්ෂණික offline බැංකුවෙන් හෝ AI වලින්. අවසානයේ WhatsApp Score Card එකක්!', slip_btn:'අද පත්‍රය අරඹන්න', pick_sub:'විෂයක් තෝරා ක්ෂණිකව පුහුණු වන්න (Offline Bank + AI)' },
+  en: { nav_home:'Today', nav_quiz:'Quiz', nav_papers:'Past Papers', nav_desk:'Desk', nav_plan:'Plan', nav_grader:'Grader', nav_top:'Progress', nav_lessons:'Lessons', nav_teacher:'Teacher', slip_kicker:"Tonight's Slip", slip_title:'Daily 5 Questions', slip_desc:'Five mixed exam questions from the instant offline bank or live AI — with a shareable Score Card.', slip_btn:'Start Daily Slip', pick_sub:'Choose a subject to practice instantly (Offline Bank + AI)' }
 };
 
 function apiUrl(p){ return (API_BASE || '').replace(/\/$/, '') + p; }
@@ -1137,6 +1146,7 @@ function setLang(l){
 }
 
 function go(name){
+  if (name === 'cards') name = 'papers';
   const view = document.getElementById('view-' + name);
   if (!view) return;
   if (name === 'teacher' && $('navTeacher').hidden) revealTeacher();
@@ -1146,7 +1156,7 @@ function go(name){
   try{ history.replaceState(null, '', name === 'home' ? location.pathname + location.search : '#' + name); }catch(_){}
   window.scrollTo({ top: 0 });
   if (name === 'top') loadTop();
-  if (name === 'cards' && !FC_LIST.length) loadOfflineCards();
+  if (name === 'papers') loadPastPapers();
   if (FEED_TIMER){ clearInterval(FEED_TIMER); FEED_TIMER = null; }
   if (name === 'desk') { renderFacts(); loadBotFeed(); FEED_TIMER = setInterval(() => loadBotFeed(true), 8000); }
   if (name === 'lessons'){ if (!window._openingTeacherCard && $('lesTeacher')) $('lesTeacher').value = ''; window._openingTeacherCard = false; loadLessons(); }
@@ -3142,6 +3152,75 @@ async function boot(){
 })();
 
 boot();
+
+let PP_EXAM = '';
+let PP_INITED = false;
+
+function setPpExam(lvl){
+  PP_EXAM = lvl;
+  document.querySelectorAll('#ppLvlSeg [data-pplvl]').forEach(b => b.classList.toggle('active', b.dataset.pplvl === lvl));
+  if ($('ppSubFilter')) $('ppSubFilter').value = '';
+  if ($('ppYearFilter')) $('ppYearFilter').value = '';
+  loadPastPapers();
+}
+
+async function loadPastPapers(){
+  const list = $('ppList');
+  if (!list) return;
+  if (!PP_INITED){
+    PP_INITED = true;
+    PP_EXAM = (typeof EXAM !== 'undefined' && (EXAM === 'AL' || EXAM === 'OL')) ? EXAM : 'AL';
+    document.querySelectorAll('#ppLvlSeg [data-pplvl]').forEach(b => b.classList.toggle('active', b.dataset.pplvl === PP_EXAM));
+  }
+  const subEl = $('ppSubFilter'), yrEl = $('ppYearFilter'), qEl = $('ppSearchIn');
+  const curSub = subEl ? subEl.value : '';
+  const curYr = yrEl ? yrEl.value : '';
+  const q = qEl ? qEl.value.trim() : '';
+  list.innerHTML = '<div style="color:var(--muted); padding:16px;">⏳ Past Papers load වෙමින් පවතී...</div>';
+  try{
+    const qs = new URLSearchParams();
+    if (PP_EXAM) qs.set('exam_level', PP_EXAM);
+    if (curSub) qs.set('subject', curSub);
+    if (curYr) qs.set('year', curYr);
+    if (q) qs.set('q', q);
+    const data = await apiJson('/api/past-papers?' + qs.toString());
+    if (subEl && Array.isArray(data.subjects)){
+      subEl.innerHTML = '<option value="">📚 සියලුම විෂයයන්</option>' + data.subjects.map(x => `<option value="${escHtml(x)}">${escHtml(x)}</option>`).join('');
+      subEl.value = data.subjects.includes(curSub) ? curSub : '';
+    }
+    if (yrEl && Array.isArray(data.years)){
+      yrEl.innerHTML = '<option value="">📅 සියලුම වසර</option>' + data.years.map(x => `<option value="${escHtml(x)}">${escHtml(x)}</option>`).join('');
+      yrEl.value = data.years.includes(curYr) ? curYr : '';
+    }
+    const papers = data.papers || [];
+    if ($('ppCountLbl')) $('ppCountLbl').textContent = `📄 Past Papers ${papers.length}ක් හමුවිය — කෙලින්ම PDF download කරගන්න`;
+    if (!papers.length){
+      list.innerHTML = '<div style="color:var(--muted); padding:18px; grid-column:1/-1;">මෙම filter එකට Past Papers නොමැත.</div>';
+      return;
+    }
+    list.innerHTML = papers.map(p => {
+      const dlUrl = apiUrl('/api/past-papers/' + p.id + '/download');
+      const isMs = /marking/i.test(p.paper_type || '') || /marking/i.test(p.title || '');
+      return `
+        <div style="background:rgba(255,255,255,.03); border:1px solid var(--border); border-radius:14px; padding:14px; display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+          <div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+              <span style="font-size:11px; font-weight:700; padding:3px 8px; border-radius:999px; background:rgba(249,115,22,.16); color:#fb923c;">${escHtml(p.exam_level)}</span>
+              <span style="font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px; background:rgba(255,255,255,.07); color:var(--text);">${escHtml(p.subject)}</span>
+              <span style="font-size:11px; padding:3px 8px; border-radius:999px; background:rgba(56,189,248,.14); color:#7dd3fc;">${escHtml(p.year)}</span>
+              ${isMs ? '<span style="font-size:11px; padding:3px 8px; border-radius:999px; background:rgba(34,197,94,.16); color:#86efac;">Marking</span>' : ''}
+            </div>
+            <div style="font-weight:700; font-size:14.5px; line-height:1.35;">${escHtml(p.title || p.file_name)}</div>
+          </div>
+          <a class="btn-accent" href="${dlUrl}" target="_blank" rel="noopener" style="text-align:center; text-decoration:none; padding:9px 12px; font-size:13px;">⬇️ Download PDF</a>
+        </div>
+      `;
+    }).join('');
+  }catch(err){
+    list.innerHTML = `<div style="color:#fca5a5; padding:16px;">⚠️ ${escHtml(err.message || 'Load failed')}</div>`;
+  }
+}
+
 </script>
 </body>
 </html>
