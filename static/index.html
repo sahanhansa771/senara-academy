@@ -3153,6 +3153,10 @@ async function boot(){
 
 boot();
 
+function escHtml(s){
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
 let PP_EXAM = '';
 let PP_INITED = false;
 
@@ -3200,7 +3204,12 @@ async function loadPastPapers(){
     }
     list.innerHTML = papers.map(p => {
       const dlUrl = apiUrl('/api/past-papers/' + p.id + '/download');
-      const isMs = /marking/i.test(p.paper_type || '') || /marking/i.test(p.title || '');
+      const rawTitle = (p.title || '').trim();
+      const cleanFile = (p.file_name || '').replace(/\.pdf$/i, '').trim();
+      const dispTitle = (!rawTitle || /share|bot|@|යාළුවන්|තවත්/i.test(rawTitle))
+        ? (cleanFile || `${p.year || ''} ${p.subject || ''} ${p.paper_type || ''}`.trim())
+        : rawTitle;
+      const isMs = /marking/i.test(p.paper_type || '') || /marking/i.test(dispTitle) || /marking/i.test(p.file_name || '');
       return `
         <div style="background:rgba(255,255,255,.03); border:1px solid var(--border); border-radius:14px; padding:14px; display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
           <div>
@@ -3210,14 +3219,15 @@ async function loadPastPapers(){
               <span style="font-size:11px; padding:3px 8px; border-radius:999px; background:rgba(56,189,248,.14); color:#7dd3fc;">${escHtml(p.year)}</span>
               ${isMs ? '<span style="font-size:11px; padding:3px 8px; border-radius:999px; background:rgba(34,197,94,.16); color:#86efac;">Marking</span>' : ''}
             </div>
-            <div style="font-weight:700; font-size:14.5px; line-height:1.35;">${escHtml(p.title || p.file_name)}</div>
+            <div style="font-weight:700; font-size:14.5px; line-height:1.35;">${escHtml(dispTitle)}</div>
           </div>
           <a class="btn-accent" href="${dlUrl}" target="_blank" rel="noopener" style="text-align:center; text-decoration:none; padding:9px 12px; font-size:13px;">⬇️ Download PDF</a>
         </div>
       `;
     }).join('');
   }catch(err){
-    list.innerHTML = `<div style="color:#fca5a5; padding:16px;">⚠️ ${escHtml(err.message || 'Load failed')}</div>`;
+    const msg = escHtml(err && err.message ? err.message : String(err || 'Load failed'));
+    list.innerHTML = `<div style="color:#fca5a5; padding:16px;">⚠️ ${msg}</div>`;
   }
 }
 
