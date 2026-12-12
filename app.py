@@ -1088,6 +1088,8 @@ class TimingPrepareReq(BaseModel):
     count: int = 10
     lang: str = "si"
     force_new: bool = False
+    batch_size: Optional[int] = None
+    start_num: int = 1
 
 
 def _sl_paper_spec(exam: str, subject: str, ptype: str, req_count: int):
@@ -1145,7 +1147,7 @@ def _sl_paper_spec(exam: str, subject: str, ptype: str, req_count: int):
 
 @app.post("/api/timing/prepare")
 async def api_timing_prepare(req: TimingPrepareReq, request: Request):
-    _throttle(request, "timing_prepare", limit=30, window=600)
+    _throttle(request, "timing_prepare", limit=60, window=600)
     exam = (req.exam_level or "AL").strip().upper()
     if exam not in ("AL", "OL"):
         exam = "AL"
@@ -1154,10 +1156,12 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
     count, default_sec, spec_text = _sl_paper_spec(exam, subject, ptype, int(req.count or 10))
     lang_code = "si" if (req.lang or "si").lower().startswith("si") else "en"
     lang_label = "Sinhala (සිංහල)" if lang_code == "si" else "English"
+    start_num = max(1, int(req.start_num or 1))
+    batch_size = max(1, min(int(req.batch_size), 15)) if req.batch_size else count
 
     pid = int(req.paper_id or 0) or None
     cached: List[Dict[str, Any]] = []
-    if not req.force_new:
+    if start_num == 1 and not req.force_new:
         cached = db.get_timing_questions(exam, subject, ptype, lang_code, paper_id=pid, limit=count)
         if len(cached) >= count:
             lbl = (cached[0].get("source_label") or f"{exam} {subject} — {ptype} (Question Bank)")
@@ -1165,14 +1169,29 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
                 "source_label": lbl,
                 "mode": "bank",
                 "cached": True,
+                "has_more": False,
+                "total_target": count,
                 "default_sec": default_sec,
                 "questions": cached[:count],
             }
+        if len(cached) >= batch_size:
+            lbl = (cached[0].get("source_label") or f"{exam} {subject} — {ptype} (Question Bank)")
+            return {
+                "source_label": lbl,
+                "mode": "bank",
+                "cached": True,
+                "has_more": len(cached) < count,
+                "total_target": count,
+                "default_sec": default_sec,
+                "questions": cached[:batch_size],
+            }
 
-    needed = count if req.force_new else max(1, count - len(cached))
+    target_this_call = min(batch_size, max(1, count - start_num + 1))
+    needed = max(1, target_this_call - len(cached)) if start_num == 1 else target_this_call
+
     pdf_bytes = None
     source_label = f"{exam} {subject} — {ptype}"
-    if pid and PAST_PAPERS_API_URL:
+    if pid and PAST_PAPERS_API_URL and start_num == 1:
         try:
             async with httpx.AsyncClient(timeout=45.0, follow_redirects=True) as client:
                 r = await client.get(f"{PAST_PAPERS_API_URL}/past-papers/{pid}/download")
@@ -1211,39 +1230,23 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
             new_qs = []
 
     if not new_qs:
-        # Generate in batches of up to 15 so 40/50 MCQ requests never truncate JSON
-        batch_sizes = []
-        rem = needed
-        while rem > 0:
-            take = min(rem, 15)
-            batch_sizes.append(take)
-            rem -= take
-
-        start_num = 1
-        for b_sz in batch_sizes:
-            prompt = (
-                f"Generate {b_sz} authentic Sri Lankan GCE {exam} {subject} questions in {lang_label}, starting at question number {start_num}.\n"
-                f"Paper Format Specification: {spec_text}\n"
-                f"For each question return JSON object with:\n"
-                f"- q_num (int)\n"
-                f"- section (string matching the paper section)\n"
-                f"- question (string; for Structured/Essay include realistic sub-parts like (a), (b), (c) with marks)\n"
-                f"- options (array of 5 choices for AL MCQ, 4 choices for OL MCQ, or [] for Structured/Essay/Maths Paper I & II)\n"
-                f"- correct_index (0-based int for MCQ, -1 otherwise)\n"
-                f"- marking_points (concise marking scheme / final answer in {lang_label})\n"
-                f"- recommended_sec (int, realistic seconds per question)\n"
-                f'Return STRICT JSON: {{"questions": [...]}}'
-            )
-            try:
-                raw = await call_gemini(prompt, json_mode=True, max_tokens=8192)
-                data = _extract_json(raw)
-                chunk = data.get("questions") or []
-                new_qs.extend(chunk)
-                start_num += len(chunk)
-            except Exception:
-                if not new_qs:
-                    raise
-                break
+        cur_start = start_num + len(cached) if start_num == 1 else start_num
+        prompt = (
+            f"Generate {needed} authentic Sri Lankan GCE {exam} {subject} questions in {lang_label}, starting at question number {cur_start} (out of {count}).\n"
+            f"Paper Format Specification: {spec_text}\n"
+            f"For each question return JSON object with:\n"
+            f"- q_num (int)\n"
+            f"- section (string matching the paper section)\n"
+            f"- question (string; for Structured/Essay include realistic sub-parts like (a), (b), (c) with marks)\n"
+            f"- options (array of 5 choices for AL MCQ, 4 choices for OL MCQ, or [] for Structured/Essay/Maths Paper I & II)\n"
+            f"- correct_index (0-based int for MCQ, -1 otherwise)\n"
+            f"- marking_points (concise marking scheme / final answer in {lang_label})\n"
+            f"- recommended_sec (int, realistic seconds per question)\n"
+            f'Return STRICT JSON: {{"questions": [...]}}'
+        )
+        raw = await call_gemini(prompt, json_mode=True, max_tokens=4096)
+        data = _extract_json(raw)
+        new_qs = data.get("questions") or []
 
     if new_qs:
         try:
@@ -1251,11 +1254,14 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
         except Exception:
             pass
 
-    combined = new_qs[:count] if req.force_new else (cached + new_qs)[:count]
+    combined = (cached + new_qs)[:target_this_call] if (start_num == 1 and not req.force_new) else new_qs
+    total_so_far = len(combined) if start_num == 1 else (start_num - 1 + len(combined))
     return {
         "source_label": source_label,
         "mode": mode,
         "cached": False,
+        "has_more": (mode != "pdf") and (total_so_far < count) and len(combined) > 0,
+        "total_target": count,
         "default_sec": default_sec,
         "questions": combined,
     }

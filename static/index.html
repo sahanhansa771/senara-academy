@@ -3542,19 +3542,23 @@ async function startTimingTraining(){
   const paperIdRaw = $('ttPaperSource') ? $('ttPaperSource').value : '';
   const count = parseInt(($('ttCount') && $('ttCount').value) || '10', 10) || 10;
   const secPerQ = Math.max(15, parseInt(($('ttSecPerQ') && $('ttSecPerQ').value) || '144', 10) || 144);
+  const lang = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'si';
 
   if (btn) btn.disabled = true;
-  if (msg) msg.innerHTML = '⏳ Past papers විශ්ලේෂණය කරමින් ප්‍රශ්න සූදානම් කරයි (50-Q papers සඳහා තත්පර 15-25ක් ගත විය හැක)...';
+  if (msg) msg.innerHTML = '⏳ පළමු ප්‍රශ්න කිහිපය ඉක්මනින් සූදානම් කරයි...';
   if ($('ttSummaryPanel')) $('ttSummaryPanel').style.display = 'none';
 
   try{
+    const initialBatch = count > 5 ? 5 : count;
     const payload = {
       exam_level: TT_EXAM,
       subject,
       paper_type: paperType,
       paper_id: paperIdRaw ? parseInt(paperIdRaw, 10) : null,
       count,
-      lang: (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'si'
+      batch_size: initialBatch,
+      start_num: 1,
+      lang
     };
     const data = await apiJson('/api/timing/prepare', {
       method: 'POST',
@@ -3566,6 +3570,8 @@ async function startTimingTraining(){
 
     const usePerQSec = TT_MIXED_TYPES.includes(paperType);
     const firstSec = (usePerQSec && qs[0].recommended_sec) ? parseInt(qs[0].recommended_sec, 10) : secPerQ;
+    const targetCount = data.total_target || count;
+    const hasMore = Boolean(data.has_more) && qs.length < targetCount;
 
     TT_STATE = {
       questions: qs,
@@ -3584,6 +3590,13 @@ async function startTimingTraining(){
       exam: TT_EXAM,
       subject,
       paperType,
+      paperId: paperIdRaw ? parseInt(paperIdRaw, 10) : null,
+      lang,
+      targetCount,
+      hasMore,
+      prefetching: false,
+      exited: false,
+      waitingNext: false,
       usePerQSec,
       advancing: false
     };
@@ -3601,10 +3614,71 @@ async function startTimingTraining(){
     }
     ttRenderQuestion();
     ttStartTick();
+    if (hasMore) ttPrefetchLoop();
   }catch(err){
     if (msg) msg.innerHTML = `<span style="color:#fca5a5;">⚠️ ${escHtml(err && err.message ? err.message : 'Failed to prepare')}</span>`;
   }finally{
     if (btn) btn.disabled = false;
+  }
+}
+
+async function ttPrefetchLoop(){
+  const s = TT_STATE;
+  if (s.prefetching || s.exited) return;
+  s.prefetching = true;
+  while (!s.exited && s.questions.length < s.targetCount){
+    try{
+      const nextStart = s.questions.length + 1;
+      const bSize = Math.min(10, s.targetCount - s.questions.length);
+      const data = await apiJson('/api/timing/prepare', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          exam_level: s.exam,
+          subject: s.subject,
+          paper_type: s.paperType,
+          paper_id: s.paperId,
+          count: s.targetCount,
+          batch_size: bSize,
+          start_num: nextStart,
+          lang: s.lang,
+          force_new: true
+        })
+      });
+      if (s.exited) break;
+      const more = data.questions || [];
+      if (!more.length) break;
+      for (const q of more){
+        if (s.questions.length >= s.targetCount) break;
+        s.questions.push(q);
+        s.answers.push(-1);
+        s.times.push(0);
+        s.notes.push('');
+      }
+      ttRenderDots();
+      if ($('ttSrcBadge')) $('ttSrcBadge').textContent = s.sourceLabel + (s.questions.length < s.targetCount ? ` • ⏳ ${s.questions.length}/${s.targetCount}` : '');
+      if (s.waitingNext && s.idx < s.questions.length - 1){
+        s.waitingNext = false;
+        s.paused = false;
+        s.idx += 1;
+        ttRenderQuestion();
+      }
+    }catch(_){
+      break;
+    }
+  }
+  s.prefetching = false;
+  s.hasMore = false;
+  if ($('ttSrcBadge')) $('ttSrcBadge').textContent = s.sourceLabel;
+  if (s.waitingNext){
+    s.waitingNext = false;
+    s.paused = false;
+    if (s.idx < s.questions.length - 1){
+      s.idx += 1;
+      ttRenderQuestion();
+    } else {
+      ttFinishSession();
+    }
   }
 }
 
@@ -3616,12 +3690,13 @@ function ttRenderQuestion(){
   s.leftSec = s.secPerQ;
   s.advancing = false;
 
-  if ($('ttQBadge')) $('ttQBadge').textContent = `Q ${s.idx + 1} / ${s.questions.length}`;
+  const totalDisp = Math.max(s.questions.length, s.targetCount || s.questions.length);
+  if ($('ttQBadge')) $('ttQBadge').textContent = `Q ${s.idx + 1} / ${totalDisp}`;
   const secTag = q.section ? ` • ${q.section}` : '';
   if ($('ttMetaBadge')) $('ttMetaBadge').textContent = `${s.exam} ${s.subject} • ${s.paperType}${secTag}`;
-  if ($('ttSrcBadge')) $('ttSrcBadge').textContent = s.sourceLabel;
+  if ($('ttSrcBadge')) $('ttSrcBadge').textContent = s.sourceLabel + (s.prefetching ? ` • ⏳ ${s.questions.length}/${totalDisp}` : '');
   if ($('ttAutoNotice')) $('ttAutoNotice').textContent = '';
-  if ($('ttNextBtn')) $('ttNextBtn').textContent = (s.idx === s.questions.length - 1) ? '🏁 අවසන් කරන්න (Finish)' : '⏭️ ඊළඟ ප්‍රශ්නය';
+  if ($('ttNextBtn')) $('ttNextBtn').textContent = (s.idx === totalDisp - 1) ? '🏁 අවසන් කරන්න (Finish)' : '⏭️ ඊළඟ ප්‍රශ්නය';
 
   if ($('ttQText')) $('ttQText').textContent = q.question || '';
   const optWrap = $('ttOptions');
@@ -3672,13 +3747,18 @@ function ttRenderQuestionKeepTimer(){
 function ttRenderDots(){
   const wrap = $('ttDots');
   if (!wrap) return;
-  wrap.innerHTML = TT_STATE.questions.map((_, i) => {
+  const totalDisp = Math.max(TT_STATE.questions.length, TT_STATE.targetCount || TT_STATE.questions.length);
+  let htmlOut = '';
+  for (let i = 0; i < totalDisp; i++){
+    const loaded = i < TT_STATE.questions.length;
     const cur = i === TT_STATE.idx;
-    const ans = TT_STATE.answers[i] !== -1 || (TT_STATE.notes[i] || '').trim().length > 0;
-    const bg = cur ? '#f97316' : (ans ? 'rgba(34,197,94,.28)' : 'rgba(255,255,255,.08)');
-    const col = cur ? '#090b0f' : (ans ? '#86efac' : '#9ca3af');
-    return `<span style="width:28px; height:28px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; background:${bg}; color:${col};">${i+1}</span>`;
-  }).join('');
+    const ans = loaded && (TT_STATE.answers[i] !== -1 || (TT_STATE.notes[i] || '').trim().length > 0);
+    const bg = cur ? '#f97316' : (ans ? 'rgba(34,197,94,.28)' : (loaded ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.03)'));
+    const col = cur ? '#090b0f' : (ans ? '#86efac' : (loaded ? '#9ca3af' : '#4b5563'));
+    const bdr = loaded ? 'none' : '1px dashed rgba(255,255,255,.12)';
+    htmlOut += `<span style="width:28px; height:28px; border-radius:8px; border:${bdr}; display:inline-flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; background:${bg}; color:${col};">${i+1}</span>`;
+  }
+  wrap.innerHTML = htmlOut;
 }
 
 function ttUpdateClockUI(){
@@ -3758,6 +3838,10 @@ function ttNextQuestion(fromTimeout){
     if (s.idx < s.questions.length - 1){
       s.idx += 1;
       ttRenderQuestion();
+    } else if (s.prefetching && s.questions.length < s.targetCount){
+      s.waitingNext = true;
+      s.paused = true;
+      if ($('ttAutoNotice')) $('ttAutoNotice').textContent = '⏳ ඊළඟ ප්‍රශ්නය සූදානම් වෙමින් පවතී...';
     } else {
       ttFinishSession();
     }
@@ -3772,6 +3856,7 @@ function ttNextQuestion(fromTimeout){
 }
 
 function ttExitArena(showPartial){
+  TT_STATE.exited = true;
   clearInterval(TT_STATE.timerId);
   const arena = $('ttArena');
   document.body.classList.remove('tt-open');
