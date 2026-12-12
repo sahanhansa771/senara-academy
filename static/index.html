@@ -525,6 +525,11 @@
   @media (prefers-reduced-motion: reduce) {
     .home-aurora span, #view-home .paper-card::after, .live-dot, #greetName { animation: none !important; }
   }
+
+#ttArena { scrollbar-width: none; -ms-overflow-style: none; }
+#ttArena::-webkit-scrollbar { display: none; width: 0; height: 0; }
+body.tt-open { overflow: hidden !important; }
+
 </style>
 </head>
 <body>
@@ -768,7 +773,7 @@
 
   <!-- FULLSCREEN PAPER TIMING ARENA -->
   <div id="ttArena" style="display:none; position:fixed; inset:0; z-index:9999; background:#090b0f; color:#f3f4f6; overflow:auto;">
-    <div style="max-width:1280px; margin:0 auto; min-height:100vh; padding:20px; display:grid; grid-template-columns:1fr 310px; gap:20px; align-items:start;" id="ttArenaGrid">
+    <div style="max-width:1280px; margin:0 auto; min-height:100%; padding:18px 20px; box-sizing:border-box; display:grid; grid-template-columns:1fr 310px; gap:20px; align-items:start;" id="ttArenaGrid">
       <!-- MAIN QUESTION AREA -->
       <div style="background:#11151d; border:1px solid rgba(255,255,255,.09); border-radius:18px; padding:24px; min-height:78vh; display:flex; flex-direction:column; justify-content:space-between;">
         <div>
@@ -3586,6 +3591,7 @@ async function startTimingTraining(){
 
     const arena = $('ttArena');
     if (arena){
+      document.body.classList.add('tt-open');
       arena.style.display = 'block';
       const grid = $('ttArenaGrid');
       if (grid) grid.style.gridTemplateColumns = window.innerWidth < 860 ? '1fr' : '1fr 310px';
@@ -3768,6 +3774,7 @@ function ttNextQuestion(fromTimeout){
 function ttExitArena(showPartial){
   clearInterval(TT_STATE.timerId);
   const arena = $('ttArena');
+  document.body.classList.remove('tt-open');
   if (arena) arena.style.display = 'none';
   if (document.fullscreenElement && document.exitFullscreen){
     document.exitFullscreen().catch(() => {});
