@@ -12,7 +12,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from urllib.parse import quote
@@ -1504,6 +1504,19 @@ async def api_download_past_paper(pid: int):
                 body = (await r.aread()).decode("utf-8", errors="ignore")[:300]
                 await r.aclose()
                 await client.aclose()
+                if "400" in body or "bad request" in body.lower() or "too big" in body.lower():
+                    html_msg = """<!doctype html><html lang="si"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Download via Telegram — SENARA Academy</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0e14;color:#f3f4f6;font-family:system-ui,-apple-system,sans-serif;padding:20px;}
+.card{max-width:460px;background:#11151d;border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:28px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.5);}
+.btn{display:inline-block;margin-top:18px;background:#f97316;color:#090b0f;font-weight:800;padding:12px 22px;border-radius:12px;text-decoration:none;font-size:15px;}</style></head>
+<body><div class="card">
+<div style="font-size:42px;margin-bottom:10px;">📄</div>
+<h2 style="margin:0 0 10px;font-size:20px;">මෙම PDF එක 20 MB ට වඩා විශාලයි</h2>
+<p style="color:#9ca3af;font-size:14.5px;line-height:1.6;margin:0;">Telegram Bot API සීමාව (20 MB) නිසා මෙම විශාල PDF ගොනුව Web එකෙන් කෙලින්ම download කළ නොහැක.<br><br>කරුණාකර අපගේ <b>@SenaraALOLStudyBot</b> Telegram Bot හරහා මෙම Past Paper එක කෙලින්ම download කරගන්න.</p>
+<a class="btn" href="https://t.me/SenaraALOLStudyBot" target="_blank" rel="noopener">✈️ Telegram එකෙන් Download කරන්න</a>
+</div></body></html>"""
+                    return HTMLResponse(content=html_msg, status_code=413)
                 raise HTTPException(status_code=r.status_code if r.status_code in (400, 404, 502, 503) else 502, detail=f"Upstream error ({r.status_code}): {body}")
             cd = r.headers.get("content-disposition") or f'attachment; filename="past_paper_{pid}.pdf"'
             headers = {"Content-Disposition": cd}
