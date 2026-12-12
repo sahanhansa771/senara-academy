@@ -34,6 +34,7 @@ elif ADMIN_SECRET:
 else:
     TEACHER_TOKEN_SECRET = secrets.token_bytes(32)
 TG_BOT_TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
+PAST_PAPERS_API_URL = (os.getenv("PAST_PAPERS_API_URL") or "http://20.189.123.138:8088").strip().rstrip("/")
 TG_ADMIN_ID = (os.getenv("ADMIN_CHAT_ID") or "").strip()
 TG_STORAGE_CHANNEL = (os.getenv("TELEGRAM_STORAGE_CHANNEL_ID") or TG_ADMIN_ID).strip()
 
@@ -1295,12 +1296,32 @@ async def bot_sync_past_papers(req: Request, x_admin_secret: str = Header("")):
 
 
 @app.get("/api/past-papers")
-def api_list_past_papers(exam_level: str = "", subject: str = "", year: str = "", q: str = ""):
+async def api_list_past_papers(exam_level: str = "", subject: str = "", year: str = "", q: str = ""):
+    if PAST_PAPERS_API_URL:
+        try:
+            async with httpx.AsyncClient(timeout=12) as client:
+                r = await client.get(
+                    f"{PAST_PAPERS_API_URL}/past-papers",
+                    params={"exam_level": exam_level, "subject": subject, "year": year, "q": q},
+                )
+                if r.status_code == 200:
+                    return r.json()
+        except Exception:
+            pass
     return db.list_past_papers(exam_level=exam_level, subject=subject, year=year, q=q)
 
 
 @app.get("/api/past-papers/{pid}/download")
 async def api_download_past_paper(pid: int):
+    if PAST_PAPERS_API_URL:
+        try:
+            async with httpx.AsyncClient(timeout=45) as client:
+                r = await client.get(f"{PAST_PAPERS_API_URL}/past-papers/{pid}/download")
+                if r.status_code == 200:
+                    cd = r.headers.get("content-disposition") or f'attachment; filename="past_paper_{pid}.pdf"'
+                    return Response(content=r.content, media_type="application/pdf", headers={"Content-Disposition": cd})
+        except Exception:
+            pass
     row = db.get_past_paper_by_id(pid)
     if not row:
         raise HTTPException(status_code=404, detail="Past paper not found")
