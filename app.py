@@ -214,6 +214,7 @@ class QuizReq(BaseModel):
     subject: str = "Physics"
     topic: str = "යාන්ත්‍ර විද්‍යාව (Mechanics)"
     count: int = 5
+    lang: str = "si"
 
 
 class SubmitReq(BaseModel):
@@ -231,6 +232,7 @@ class PlanReq(BaseModel):
     subjects: str = "Biology, Physics, Chemistry"
     exam_date: str = "2026-08-10"
     weak_areas: str = ""
+    lang: str = "si"
 
 
 class TutorReq(BaseModel):
@@ -264,23 +266,32 @@ def get_subjects():
 @app.post("/api/quiz/generate")
 async def generate_quiz(req: QuizReq):
     n_opts = 5 if req.exam_level.upper() == "AL" else 4
+    is_en = (req.lang or "si").lower().startswith("en")
+    if is_en:
+        lang_rule = "1. Write EVERYTHING in clear, syllabus-accurate Sri Lankan English-medium textbook English. Use clean Unicode math (e.g. H₂SO₄, vₛ, 10⁻³, ΔH, λ) — NO raw LaTeX."
+        exp_rule = '4. Include a crisp 1-2 sentence English "explanation" for each question.'
+        q_ph, exp_ph = "English question", "Short English explanation"
+    else:
+        lang_rule = "1. Write EVERYTHING in authentic Sri Lankan textbook Sinhala (නිල පෙළපොත් සිංහල). Use clean Unicode math (e.g. H₂SO₄, vₛ, 10⁻³, ΔH, λ) — NO raw LaTeX."
+        exp_rule = '4. Include a crisp 1-2 sentence Sinhala "explanation" for each question.'
+        q_ph, exp_ph = "සිංහල ප්‍රශ්නය", "කෙටි සිංහල පැහැදිලි කිරීම"
     prompt = f"""You are a senior Sri Lankan Department of Examinations {req.exam_level} {req.subject} paper setter.
 Topic: "{req.topic}"
 Create EXACTLY {min(max(req.count, 3), 10)} distinct, exam-grade MCQs strictly inside this topic.
 RULES:
-1. Write EVERYTHING in authentic Sri Lankan textbook Sinhala (නිල පෙළපොත් සිංහල). Use clean Unicode math (e.g. H₂SO₄, vₛ, 10⁻³, ΔH, λ) — NO raw LaTeX.
+{lang_rule}
 2. Each question MUST have EXACTLY {n_opts} distinct options.
 3. "correct_index" is 0-based integer (0 to {n_opts - 1}).
-4. Include a crisp 1-2 sentence Sinhala "explanation" for each question.
+{exp_rule}
 
 Return ONLY valid JSON:
 {{
   "questions": [
     {{
-      "question": "සිංහල ප්‍රශ්නය",
+      "question": "{q_ph}",
       "options": ["opt1", "opt2", "opt3", "opt4"{', "opt5"' if n_opts == 5 else ''}],
       "correct_index": 0,
-      "explanation": "කෙටි සිංහල පැහැදිලි කිරීම"
+      "explanation": "{exp_ph}"
     }}
   ]
 }}"""

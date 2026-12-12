@@ -702,7 +702,7 @@ body.tt-open .sidebar, body.tt-open .mob-nav, body.tt-open nav { display: none !
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
         <div>
           <h3 style="margin:0;">📄 Past Papers &amp; Marking Schemes</h3>
-          <div id="ppCountLbl" style="font-size:13px; color:var(--muted);">විභාගය සහ විෂය තෝරා PDF download කරගන්න</div>
+          <div id="ppCountLbl" style="font-size:13px; color:var(--muted);" data-i18n="pp_sub">විභාගය සහ විෂය තෝරා PDF download කරගන්න</div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;" id="ppLvlSeg">
           <button class="lang-pill active" data-pplvl="AL" onclick="setPpExam('AL')">🎓 A/L</button>
@@ -711,8 +711,8 @@ body.tt-open .sidebar, body.tt-open .mob-nav, body.tt-open nav { display: none !
         </div>
       </div>
       <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:14px;">
-        <select id="ppSubFilter" onchange="loadPastPapers()"><option value="">📚 සියලුම විෂයයන්</option></select>
-        <select id="ppYearFilter" onchange="loadPastPapers()"><option value="">📅 සියලුම වසර</option></select>
+        <select id="ppSubFilter" onchange="loadPastPapers()"><option value="">📚 All Subjects</option></select>
+        <select id="ppYearFilter" onchange="loadPastPapers()"><option value="">📅 All Years</option></select>
         <input id="ppSearchIn" placeholder="🔍 සොයන්න (වසර / විෂය / Paper)..." oninput="clearTimeout(window._ppT);window._ppT=setTimeout(loadPastPapers,250)">
       </div>
       <div id="ppList" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px;"></div>
@@ -751,8 +751,8 @@ body.tt-open .sidebar, body.tt-open .mob-nav, body.tt-open nav { display: none !
     <div class="panel" style="margin-bottom:14px;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
         <div>
-          <h3 style="margin:0;">⏱️ Paper Timing Training (Exam Simulator)</h3>
-          <div style="font-size:13px; color:var(--muted);">විභාගය, විෂය සහ Paper වර්ගය තෝරා Fullscreen කාල පුහුණුව අරඹන්න</div>
+          <h3 style="margin:0;" data-i18n="tt_title">⏱️ Paper Timing Training (Exam Simulator)</h3>
+          <div style="font-size:13px; color:var(--muted);" data-i18n="tt_sub">විභාගය, විෂය සහ Paper වර්ගය තෝරා Fullscreen කාල පුහුණුව අරඹන්න</div>
         </div>
         <div style="display:flex; gap:6px;" id="ttExamSeg">
           <button class="lang-pill active" data-ttexam="AL" onclick="setTtExam('AL')">🎓 A/L</button>
@@ -762,11 +762,11 @@ body.tt-open .sidebar, body.tt-open .mob-nav, body.tt-open nav { display: none !
 
       <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:14px;">
         <div>
-          <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:5px;">📚 විෂය (Subject)</label>
+          <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:5px;" data-i18n="tt_lbl_sub">📚 විෂය (Subject)</label>
           <select id="ttSubject" onchange="onTtConfigChange()"></select>
         </div>
         <div>
-          <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:5px;">📝 Paper වර්ගය (Type)</label>
+          <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:5px;" data-i18n="tt_lbl_type">📝 Paper වර්ගය (Type)</label>
           <select id="ttPaperType" onchange="onTtTypeChange()">
             <option value="MCQ">MCQ (බහුවරණ)</option>
             <option value="Structured Essay">Structured Essay (ව්‍යුහගත රචනා)</option>
@@ -774,13 +774,13 @@ body.tt-open .sidebar, body.tt-open .mob-nav, body.tt-open nav { display: none !
           </select>
         </div>
         <div>
-          <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:5px;">📄 Past Paper (Optional)</label>
+          <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:5px;" data-i18n="tt_lbl_paper">📄 Past Paper (Optional)</label>
           <select id="ttPaperSource">
             <option value="">✨ AI Past-Paper Analysis (Auto)</option>
           </select>
         </div>
         <div>
-          <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:5px;">🔢 ප්‍රශ්න ගණන (Questions)</label>
+          <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:5px;" data-i18n="tt_lbl_cnt">🔢 ප්‍රශ්න ගණන (Questions)</label>
           <select id="ttCount">
             <option value="5">5 Questions (Quick)</option>
             <option value="7">7 Questions (Essay)</option>
@@ -794,7 +794,7 @@ body.tt-open .sidebar, body.tt-open .mob-nav, body.tt-open nav { display: none !
           </select>
         </div>
         <div>
-          <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:5px;">⏱️ ප්‍රශ්නයකට කාලය (Seconds)</label>
+          <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:5px;" data-i18n="tt_lbl_sec">⏱️ ප්‍රශ්නයකට කාලය (Seconds)</label>
           <input id="ttSecPerQ" type="number" min="15" max="3600" value="144">
         </div>
       </div>
@@ -804,7 +804,7 @@ body.tt-open .sidebar, body.tt-open .mob-nav, body.tt-open nav { display: none !
           🎯 <b>A/L MCQ Timing:</b> ප්‍රශ්න 50ට පැය 2 = ප්‍රශ්නයකට <b>2m 24s (144s)</b>. කාලය අවසන් වූ විගස ඊළඟ ප්‍රශ්නයට ස්වයංක්‍රීයව මාරු වේ.
         </div>
         <button id="ttStartBtn" class="btn-accent" onclick="startTimingTraining()" style="padding:11px 20px; font-size:14px;">
-          🚀 Fullscreen Training අරඹන්න
+          <span data-i18n="tt_start">🚀 Fullscreen Training අරඹන්න</span>
         </button>
       </div>
       <div id="ttStatusMsg" style="font-size:13px; color:var(--muted);"></div>
@@ -830,14 +830,14 @@ body.tt-open .sidebar, body.tt-open .mob-nav, body.tt-open nav { display: none !
           <div id="ttPauseOverlay" style="display:none; text-align:center; padding:60px 20px;">
             <div style="font-size:44px; margin-bottom:10px;">⏸️</div>
             <div style="font-size:22px; font-weight:700; margin-bottom:6px;">Training Paused</div>
-            <div style="color:#9ca3af; font-size:14px;">දිගටම කරගෙන යාමට Side Panel එකේ <b>Resume</b> click කරන්න.</div>
+            <div style="color:#9ca3af; font-size:14px;" data-i18n="tt_paused_sub">දිගටම කරගෙන යාමට Side Panel එකේ Resume click කරන්න.</div>
           </div>
 
           <div id="ttQBody">
             <div id="ttQText" style="font-size:19px; line-height:1.65; font-weight:500; white-space:pre-wrap; margin-bottom:22px;"></div>
             <div id="ttOptions" style="display:flex; flex-direction:column; gap:10px;"></div>
             <div id="ttScratchWrap" style="display:none; margin-top:14px;">
-              <label style="display:block; font-size:12px; color:#9ca3af; margin-bottom:6px;">✍️ ඔබේ පිළිතුරු සටහන් (Key Points / Rough Work):</label>
+              <label style="display:block; font-size:12px; color:#9ca3af; margin-bottom:6px;" data-i18n="tt_scratch_lbl">✍️ ඔබේ පිළිතුරු සටහන් (Key Points / Rough Work):</label>
               <textarea id="ttScratch" rows="7" placeholder="මෙතන කෙටි සටහන් හෝ පිළිතුර ලියන්න..." style="width:100%; background:#0b0e14; color:#f3f4f6; border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:12px; font-size:15px; line-height:1.5; resize:vertical;"></textarea>
             </div>
           </div>
@@ -869,7 +869,7 @@ body.tt-open .sidebar, body.tt-open .mob-nav, body.tt-open nav { display: none !
         </div>
 
         <div>
-          <div style="font-size:12px; color:#9ca3af; margin-bottom:8px;">ප්‍රශ්න ප්‍රගතිය (Progress)</div>
+          <div style="font-size:12px; color:#9ca3af; margin-bottom:8px;" data-i18n="tt_prog_lbl">ප්‍රශ්න ප්‍රගතිය (Progress)</div>
           <div id="ttDots" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
         </div>
 
@@ -1306,9 +1306,28 @@ let FC_LIST = [], FC_IDX = 0, FC_FLIPPED = false;
 let pomoSec = 1500, pomoTimer = null;
 
 const ICONS = { biology:'🧬', physics:'⚛️', chemistry:'🧪', 'combined-maths':'∑', 'ol-science':'🔬', 'ol-maths':'📐' };
+function tt(si, en){ return (typeof LANG !== 'undefined' && LANG === 'en') ? en : si; }
 const I18N = {
-  si: { nav_home:'අද', nav_quiz:'ප්‍රශ්න', nav_papers:'ප්‍රශ්න පත්‍ර', nav_timer:'කාල පුහුණුව', nav_desk:'මේසය', nav_plan:'සැලැස්ම', nav_grader:'ලකුණු', nav_top:'ප්‍රගතිය', nav_lessons:'පාඩම්', nav_teacher:'ගුරු', slip_kicker:'අද රාත්‍රියේ ස්ලිප්', slip_title:'අද ප්‍රශ්න 5', slip_desc:'මිශ්‍ර ප්‍රශ්න පහක් — ක්ෂණික offline බැංකුවෙන් හෝ AI වලින්. අවසානයේ WhatsApp Score Card එකක්!', slip_btn:'අද පත්‍රය අරඹන්න', pick_sub:'විෂයක් තෝරා ක්ෂණිකව පුහුණු වන්න (Offline Bank + AI)' },
-  en: { nav_home:'Today', nav_quiz:'Quiz', nav_papers:'Past Papers', nav_timer:'Paper Timer', nav_desk:'Desk', nav_plan:'Plan', nav_grader:'Grader', nav_top:'Progress', nav_lessons:'Lessons', nav_teacher:'Teacher', slip_kicker:"Tonight's Slip", slip_title:'Daily 5 Questions', slip_desc:'Five mixed exam questions from the instant offline bank or live AI — with a shareable Score Card.', slip_btn:'Start Daily Slip', pick_sub:'Choose a subject to practice instantly (Offline Bank + AI)' }
+  si: {
+    greet_sub:'සුභ දවසක්',
+    nav_home:'අද', nav_quiz:'ප්‍රශ්න', nav_papers:'ප්‍රශ්න පත්‍ර', nav_timer:'කාල පුහුණුව', nav_desk:'මේසය', nav_plan:'සැලැස්ම', nav_grader:'ලකුණු', nav_top:'ප්‍රගතිය', nav_lessons:'පාඩම්', nav_teacher:'ගුරු',
+    slip_kicker:'අද රාත්‍රියේ ස්ලිප්', slip_title:'අද ප්‍රශ්න 5', slip_desc:'මිශ්‍ර ප්‍රශ්න පහක් — ක්ෂණික offline බැංකුවෙන් හෝ AI වලින්. අවසානයේ WhatsApp Score Card එකක්!', slip_btn:'අද පත්‍රය අරඹන්න', pick_sub:'විෂයක් තෝරා ක්ෂණිකව පුහුණු වන්න (Offline Bank + AI)',
+    pp_sub:'විභාගය සහ විෂය තෝරා PDF download කරගන්න',
+    tt_title:'⏱️ Paper Timing Training (Exam Simulator)', tt_sub:'විභාගය, විෂය සහ Paper වර්ගය තෝරා Fullscreen කාල පුහුණුව අරඹන්න',
+    tt_lbl_sub:'📚 විෂය (Subject)', tt_lbl_type:'📝 Paper වර්ගය (Type)', tt_lbl_paper:'📄 Past Paper (Optional)', tt_lbl_cnt:'🔢 ප්‍රශ්න ගණන (Questions)', tt_lbl_sec:'⏱️ ප්‍රශ්නයකට කාලය (Seconds)',
+    tt_start:'🚀 Fullscreen Training අරඹන්න', tt_scratch_lbl:'✍️ ඔබේ පිළිතුරු සටහන් (Key Points / Rough Work):',
+    tt_paused_sub:'දිගටම කරගෙන යාමට Side Panel එකේ Resume click කරන්න.', tt_prog_lbl:'ප්‍රශ්න ප්‍රගතිය (Progress)'
+  },
+  en: {
+    greet_sub:'Good Day',
+    nav_home:'Today', nav_quiz:'Quiz', nav_papers:'Past Papers', nav_timer:'Paper Timer', nav_desk:'Desk', nav_plan:'Plan', nav_grader:'Grader', nav_top:'Progress', nav_lessons:'Lessons', nav_teacher:'Teacher',
+    slip_kicker:"Tonight's Slip", slip_title:'Daily 5 Questions', slip_desc:'Five mixed exam questions from the instant offline bank or live AI — with a shareable Score Card.', slip_btn:'Start Daily Slip', pick_sub:'Choose a subject to practice instantly (Offline Bank + AI)',
+    pp_sub:'Select exam and subject to open or download Past Paper PDFs',
+    tt_title:'⏱️ Paper Timing Training (Exam Simulator)', tt_sub:'Choose exam, subject and paper type to start fullscreen timed practice',
+    tt_lbl_sub:'📚 Subject', tt_lbl_type:'📝 Paper Type', tt_lbl_paper:'📄 Past Paper (Optional)', tt_lbl_cnt:'🔢 Question Count', tt_lbl_sec:'⏱️ Seconds per Question',
+    tt_start:'🚀 Start Fullscreen Training', tt_scratch_lbl:'✍️ Your Answer Notes (Key Points / Rough Work):',
+    tt_paused_sub:'Click Resume in the side panel to continue.', tt_prog_lbl:'Question Progress'
+  }
 };
 
 function apiUrl(p){ return (API_BASE || '').replace(/\/$/, '') + p; }
@@ -1326,8 +1345,14 @@ function setLang(l){
     const k = el.getAttribute('data-i18n');
     if (I18N[l][k]) el.textContent = I18N[l][k];
   });
+  if ($('ppSearchIn')) $('ppSearchIn').placeholder = l === 'en' ? '🔍 Search (Year / Subject / Paper)...' : '🔍 සොයන්න (වසර / විෂය / Paper)...';
+  if ($('ttScratch')) $('ttScratch').placeholder = l === 'en' ? 'Write your key points or rough work here...' : 'මෙතන කෙටි සටහන් හෝ පිළිතුර ලියන්න...';
   renderHomeSubjects();
   renderFacts();
+  if (typeof fillSubTopics === 'function') try{ fillSubTopics(); }catch(_){}
+  if ($('view-papers') && $('view-papers').classList.contains('active')) loadPastPapers();
+  if ($('view-timer') && $('view-timer').classList.contains('active')){ populateTtPaperTypes(); }
+  if (ACTIVE_QS && ACTIVE_QS.length && Q_IDX < ACTIVE_QS.length && $('view-quiz') && $('view-quiz').classList.contains('active')) renderQ();
 }
 
 function go(name){
@@ -1448,45 +1473,57 @@ function pickUnseen(pool, count){
   return picked;
 }
 
-function startDailySlip(){
+async function startDailySlip(){
   const lvl = document.getElementById('lvlSel').value;
+  const hasSi = s => /[\u0D80-\u0DFF]/.test(String(s || ''));
   const liveAll = LIVE_BANK.filter(x => (x.exam_level||'').toUpperCase() === lvl.toUpperCase()).map(x => {
     const subObj = BANK.find(s => s.level === lvl && s.name.toLowerCase() === (x.subject||'').toLowerCase());
     return { question: (x.branch ? `[${x.branch}] ` : '') + x.prompt, options: x.options, correct_index: x.answer, explanation: x.why, subId: subObj ? subObj.id : '' };
   });
-  const all = [...liveAll, ...levelSubjects().flatMap(s => s.topics.flatMap(t => (t.questions||[]).map(q => ({ question: q.prompt, options: q.options, correct_index: q.answer, explanation: q.why, subId: s.id }))))];
-  if (!all.length) return;
-  ACTIVE_QS = pickUnseen(all, 5); Q_IDX = 0; SCORE = 0;
+  let all = [...liveAll, ...levelSubjects().flatMap(s => s.topics.flatMap(t => (t.questions||[]).map(q => ({ question: q.prompt, options: q.options, correct_index: q.answer, explanation: q.why, subId: s.id }))))];
+  if (LANG === 'en') all = all.filter(q => !hasSi(q.question));
   go('quiz', document.querySelectorAll('.nav-btn')[1]);
   document.getElementById('scoreArea').style.display = 'none';
-  document.getElementById('qStatus').textContent = '⚡ අද මිශ්‍ර ප්‍රශ්න 5 (Instant Bank)';
+  if (all.length < 5){
+    await startAiQuiz();
+    return;
+  }
+  ACTIVE_QS = pickUnseen(all, 5); Q_IDX = 0; SCORE = 0;
+  document.getElementById('qStatus').textContent = tt('⚡ අද මිශ්‍ර ප්‍රශ්න 5 (Instant Bank)', '⚡ Daily 5 Mixed Questions (Instant Bank)');
   renderQ();
 }
 
-function startInstantBankQuiz(){
+async function startInstantBankQuiz(){
   const { sub, top } = getSelectedSubTopic();
   if (!sub) return;
+  const hasSi = s => /[\u0D80-\u0DFF]/.test(String(s || ''));
   const extra = LIVE_BANK.filter(x => x.subject.toLowerCase() === sub.name.toLowerCase() && (!top || (x.topic || '').toLowerCase().includes(top.name.toLowerCase()) || (top.nameSi || '').toLowerCase().includes((x.topic || '').toLowerCase()))).map(x => ({ question: (x.branch ? `[${x.branch}] ` : '') + x.prompt, options: x.options, correct_index: x.answer, explanation: x.why, subId: sub.id }));
   let pool = [...extra, ...(top && top.questions ? top.questions : []).map(q => ({ question: q.prompt, options: q.options, correct_index: q.answer, explanation: q.why, subId: sub.id }))];
   if (pool.length < 5){
     const more = sub.topics.flatMap(t => (t.questions||[]).map(q => ({ question: q.prompt, options: q.options, correct_index: q.answer, explanation: q.why, subId: sub.id })));
     pool = [...pool, ...more.filter(m => !pool.some(p => p.question === m.question))];
   }
+  if (LANG === 'en') pool = pool.filter(q => !hasSi(q.question));
+  if (pool.length < 5){
+    await startAiQuiz();
+    return;
+  }
   ACTIVE_QS = pickUnseen(pool, 5); Q_IDX = 0; SCORE = 0;
   document.getElementById('scoreArea').style.display = 'none';
-  document.getElementById('qStatus').textContent = '⚡ ක්ෂණික Offline Bank (0ms)';
+  document.getElementById('qStatus').textContent = tt('⚡ ක්ෂණික Offline Bank (0ms)', '⚡ Instant Bank (0ms)');
   renderQ();
 }
 
 async function startAiQuiz(){
   const { sub, top } = getSelectedSubTopic();
   const st = document.getElementById('qStatus');
-  st.textContent = '🤖 AI අලුත් ප්‍රශ්න 5 සකසමින් පවතී...';
+  st.textContent = tt('🤖 AI අලුත් ප්‍රශ්න 5 සකසමින් පවතී...', '🤖 Generating 5 fresh English questions with AI...');
   document.getElementById('scoreArea').style.display = 'none';
   try{
+    const topicName = LANG === 'en' ? (top ? (top.name || top.nameSi) : 'General') : (top ? (top.nameSi || top.name) : 'General');
     const r = await fetch(apiUrl('/api/quiz/generate'), {
       method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ exam_level: lvlSel.value, subject: sub ? sub.name : 'Physics', topic: top ? top.nameSi : 'General', count: 5 })
+      body: JSON.stringify({ exam_level: lvlSel.value, subject: sub ? sub.name : 'Physics', topic: topicName, count: 5, lang: LANG })
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || 'AI busy');
@@ -1496,7 +1533,7 @@ async function startAiQuiz(){
       const added = newQs.map(q => ({
         exam_level: lvlSel.value,
         subject: sub.name,
-        topic: top ? top.nameSi : 'General',
+        topic: topicName,
         branch: 'User AI Quiz',
         prompt: q.question,
         options: q.options,
@@ -1508,16 +1545,16 @@ async function startAiQuiz(){
       renderHomeSubjects();
       refreshLiveBank();
     }
-    st.textContent = '✨ Live AI ප්‍රශ්න (Bank එකටත් save වුණා)';
+    st.textContent = tt('✨ Live AI ප්‍රශ්න (Bank එකටත් save වුණා)', '✨ Live AI Questions (Saved to Bank)');
     renderQ();
-  }catch(e){ st.textContent = '⚠️ ' + e.message + ' — Offline Bank පාවිච්චි කරන්න!'; }
+  }catch(e){ st.textContent = '⚠️ ' + e.message; }
 }
 
 function renderQ(){
   const area = document.getElementById('quizArea');
   if (Q_IDX >= ACTIVE_QS.length){ finishQuiz(); return; }
   const q = ACTIVE_QS[Q_IDX];
-  area.innerHTML = `<div class="q-card"><div class="quiz-progress"><i style="width:${Math.round(Q_IDX / ACTIVE_QS.length * 100)}%"></i></div><div style="display:flex;justify-content:space-between;color:var(--accent);font-size:13px;font-weight:700;"><span>ප්‍රශ්නය ${Q_IDX+1} / ${ACTIVE_QS.length}</span><span>ලකුණු: ${SCORE}</span></div><div style="margin:10px 0;font-size:16px;font-weight:600;line-height:1.6;">${q.question}</div>${q.options.map((o,i)=>`<button class="opt" onclick="pickOpt(${i}, this)">${i+1}. ${o}</button>`).join('')}<div id="qExp"></div></div>`;
+  area.innerHTML = `<div class="q-card"><div class="quiz-progress"><i style="width:${Math.round(Q_IDX / ACTIVE_QS.length * 100)}%"></i></div><div style="display:flex;justify-content:space-between;color:var(--accent);font-size:13px;font-weight:700;"><span>${tt('ප්‍රශ්නය','Question')} ${Q_IDX+1} / ${ACTIVE_QS.length}</span><span>${tt('ලකුණු:','Score:')} ${SCORE}</span></div><div style="margin:10px 0;font-size:16px;font-weight:600;line-height:1.6;">${q.question}</div>${q.options.map((o,i)=>`<button class="opt" onclick="pickOpt(${i}, this)">${i+1}. ${o}</button>`).join('')}<div id="qExp"></div></div>`;
 }
 
 function pickOpt(i, btn){
@@ -3366,7 +3403,7 @@ async function loadPastPapers(){
   const curSub = subEl ? subEl.value : '';
   const curYr = yrEl ? yrEl.value : '';
   const q = qEl ? qEl.value.trim() : '';
-  list.innerHTML = '<div style="color:var(--muted); padding:16px;">⏳ Past Papers load වෙමින් පවතී...</div>';
+  list.innerHTML = `<div style="color:var(--muted); padding:16px;">${tt('⏳ Past Papers load වෙමින් පවතී...','⏳ Loading Past Papers...')}</div>`;
   try{
     const qs = new URLSearchParams();
     if (PP_EXAM) qs.set('exam_level', PP_EXAM);
@@ -3375,17 +3412,17 @@ async function loadPastPapers(){
     if (q) qs.set('q', q);
     const data = await apiJson('/api/past-papers?' + qs.toString());
     if (subEl && Array.isArray(data.subjects)){
-      subEl.innerHTML = '<option value="">📚 සියලුම විෂයයන්</option>' + data.subjects.map(x => `<option value="${escHtml(x)}">${escHtml(x)}</option>`).join('');
+      subEl.innerHTML = `<option value="">📚 ${tt('සියලුම විෂයයන්','All Subjects')}</option>` + data.subjects.map(x => `<option value="${escHtml(x)}">${escHtml(x)}</option>`).join('');
       subEl.value = data.subjects.includes(curSub) ? curSub : '';
     }
     if (yrEl && Array.isArray(data.years)){
-      yrEl.innerHTML = '<option value="">📅 සියලුම වසර</option>' + data.years.map(x => `<option value="${escHtml(x)}">${escHtml(x)}</option>`).join('');
+      yrEl.innerHTML = `<option value="">📅 ${tt('සියලුම වසර','All Years')}</option>` + data.years.map(x => `<option value="${escHtml(x)}">${escHtml(x)}</option>`).join('');
       yrEl.value = data.years.includes(curYr) ? curYr : '';
     }
     const papers = data.papers || [];
-    if ($('ppCountLbl')) $('ppCountLbl').textContent = `📄 Past Papers ${papers.length}ක් හමුවිය — කෙලින්ම PDF download කරගන්න`;
+    if ($('ppCountLbl')) $('ppCountLbl').textContent = tt(`📄 Past Papers ${papers.length}ක් හමුවිය — කෙලින්ම PDF බලන්න / download කරගන්න`, `📄 Found ${papers.length} Past Papers — Open or download PDF`);
     if (!papers.length){
-      list.innerHTML = '<div style="color:var(--muted); padding:18px; grid-column:1/-1;">මෙම filter එකට Past Papers නොමැත.</div>';
+      list.innerHTML = `<div style="color:var(--muted); padding:18px; grid-column:1/-1;">${tt('මෙම filter එකට Past Papers නොමැත.','No Past Papers found for this filter.')}</div>`;
       return;
     }
     window._PP_CACHE = window._PP_CACHE || {};
@@ -3529,7 +3566,7 @@ function onTtTypeChange(){
     if ($('ttSecPerQ')) $('ttSecPerQ').value = spec.sec;
     if ($('ttCount')) $('ttCount').value = String(spec.cnt);
     if ($('ttPresetHint')){
-      $('ttPresetHint').innerHTML = `🎯 <b>${escHtml(TT_EXAM)} ${escHtml(sub)}:</b> ${escHtml(spec.hint)} කාලය අවසන් වූ විගස ඊළඟ ප්‍රශ්නයට ස්වයංක්‍රීයව මාරු වේ.`;
+      $('ttPresetHint').innerHTML = `🎯 <b>${escHtml(TT_EXAM)} ${escHtml(sub)}:</b> ${escHtml(spec.hint)} ${tt('කාලය අවසන් වූ විගස ඊළඟ ප්‍රශ්නයට ස්වයංක්‍රීයව මාරු වේ.', 'Auto-advances to the next question when time runs out.')}`;
     }
   }
   loadTtPastPaperOptions();
@@ -3589,7 +3626,7 @@ async function startTimingTraining(){
   const lang = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'si';
 
   if (btn) btn.disabled = true;
-  if (msg) msg.innerHTML = '⏳ පළමු ප්‍රශ්න කිහිපය ඉක්මනින් සූදානම් කරයි...';
+  if (msg) msg.innerHTML = tt('⏳ පළමු ප්‍රශ්න කිහිපය ඉක්මනින් සූදානම් කරයි...', '⏳ Preparing first questions...');
   if ($('ttSummaryPanel')) $('ttSummaryPanel').style.display = 'none';
 
   try{
@@ -3741,7 +3778,7 @@ function ttRenderQuestion(){
   if ($('ttMetaBadge')) $('ttMetaBadge').textContent = `${s.exam} ${s.subject} • ${s.paperType}${secTag}`;
   if ($('ttSrcBadge')) $('ttSrcBadge').textContent = s.sourceLabel + (s.prefetching ? ` • ⏳ ${s.questions.length}/${totalDisp}` : '');
   if ($('ttAutoNotice')) $('ttAutoNotice').textContent = '';
-  if ($('ttNextBtn')) $('ttNextBtn').textContent = (s.idx === totalDisp - 1) ? '🏁 අවසන් කරන්න (Finish)' : '⏭️ ඊළඟ ප්‍රශ්නය';
+  if ($('ttNextBtn')) $('ttNextBtn').textContent = (s.idx === totalDisp - 1) ? tt('🏁 අවසන් කරන්න (Finish)', '🏁 Finish') : tt('⏭️ ඊළඟ ප්‍රශ්නය', '⏭️ Next Question');
 
   if ($('ttQText')) $('ttQText').textContent = q.question || '';
   const optWrap = $('ttOptions');
@@ -3820,19 +3857,19 @@ function ttUpdateClockUI(){
   if (s.leftSec <= 10){
     if (clk) clk.style.color = '#ef4444';
     if (bar) bar.style.background = '#ef4444';
-    if (rem) { rem.style.background = 'rgba(239,68,68,.16)'; rem.style.borderColor = 'rgba(239,68,68,.4)'; rem.style.color = '#fca5a5'; rem.textContent = `🚨 තත්පර ${s.leftSec}යි ඉතිරි!`; }
+    if (rem) { rem.style.background = 'rgba(239,68,68,.16)'; rem.style.borderColor = 'rgba(239,68,68,.4)'; rem.style.color = '#fca5a5'; rem.textContent = tt(`🚨 තත්පර ${s.leftSec}යි ඉතිරි!`, `🚨 ${s.leftSec}s left!`); }
   } else if (s.leftSec <= 30){
     if (clk) clk.style.color = '#f59e0b';
     if (bar) bar.style.background = '#f59e0b';
-    if (rem) { rem.style.background = 'rgba(245,158,11,.14)'; rem.style.borderColor = 'rgba(245,158,11,.35)'; rem.style.color = '#fcd34d'; rem.textContent = '⚠️ කාලය ඉවර වෙන්න ළඟයි!'; }
+    if (rem) { rem.style.background = 'rgba(245,158,11,.14)'; rem.style.borderColor = 'rgba(245,158,11,.35)'; rem.style.color = '#fcd34d'; rem.textContent = tt('⚠️ කාලය ඉවර වෙන්න ළඟයි!', '⚠️ Time almost up!'); }
   } else if (s.leftSec <= Math.floor(s.secPerQ / 2)){
     if (clk) clk.style.color = '#f97316';
     if (bar) bar.style.background = '#f97316';
-    if (rem) { rem.style.background = 'rgba(249,115,22,.12)'; rem.style.borderColor = 'rgba(249,115,22,.3)'; rem.style.color = '#fdba74'; rem.textContent = '⏳ අඩක් කාලය අවසන්!'; }
+    if (rem) { rem.style.background = 'rgba(249,115,22,.12)'; rem.style.borderColor = 'rgba(249,115,22,.3)'; rem.style.color = '#fdba74'; rem.textContent = tt('⏳ අඩක් කාලය අවසන්!', '⏳ Half time elapsed!'); }
   } else {
     if (clk) clk.style.color = '#f97316';
     if (bar) bar.style.background = '#f97316';
-    if (rem) { rem.style.background = 'rgba(255,255,255,.04)'; rem.style.borderColor = 'rgba(255,255,255,.08)'; rem.style.color = '#d1d5db'; rem.textContent = '🟢 කාලය තුළ පිළිතුරු සපයන්න'; }
+    if (rem) { rem.style.background = 'rgba(255,255,255,.04)'; rem.style.borderColor = 'rgba(255,255,255,.08)'; rem.style.color = '#d1d5db'; rem.textContent = tt('🟢 කාලය තුළ පිළිතුරු සපයන්න', '🟢 Answer within time'); }
   }
 }
 
@@ -3886,14 +3923,14 @@ function ttNextQuestion(fromTimeout){
     } else if (s.prefetching && s.questions.length < s.targetCount){
       s.waitingNext = true;
       s.paused = true;
-      if ($('ttAutoNotice')) $('ttAutoNotice').textContent = '⏳ ඊළඟ ප්‍රශ්නය සූදානම් වෙමින් පවතී...';
+      if ($('ttAutoNotice')) $('ttAutoNotice').textContent = tt('⏳ ඊළඟ ප්‍රශ්නය සූදානම් වෙමින් පවතී...', '⏳ Preparing next question...');
     } else {
       ttFinishSession();
     }
   };
   if (fromTimeout){
     s.advancing = true;
-    if ($('ttAutoNotice')) $('ttAutoNotice').textContent = '⏰ කාලය අවසන්! ඊළඟ ප්‍රශ්නයට මාරු වේ...';
+    if ($('ttAutoNotice')) $('ttAutoNotice').textContent = tt('⏰ කාලය අවසන්! ඊළඟ ප්‍රශ්නයට මාරු වේ...', "⏰ Time's up! Moving to next question...");
     setTimeout(goNext, 1100);
   } else {
     goNext();
@@ -4017,7 +4054,7 @@ function ttRenderSummary(partial){
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button class="lang-pill active" onclick="ttDownloadTempPdf()" style="padding:10px 14px; font-weight:700;">📄 Download Paper + Answers (PDF)</button>
-        <button class="btn-accent" onclick="startTimingTraining()">🔁 නැවත පුහුණු වන්න</button>
+        <button class="btn-accent" onclick="startTimingTraining()">🔁 ${tt('නැවත පුහුණු වන්න', 'Practice Again')}</button>
       </div>
     </div>
     ${rows}
@@ -4057,7 +4094,7 @@ async function openPdfViewer(pid, title, fileName){
   if (frame) frame.style.display = 'none';
   if (msgBox) msgBox.style.display = 'none';
   if (loader) loader.style.display = 'block';
-  if (loadTxt) loadTxt.textContent = '⏳ PDF load වෙමින් පවතී...';
+  if (loadTxt) loadTxt.textContent = tt('⏳ PDF load වෙමින් පවතී...', '⏳ Loading PDF...');
   if (progBar) progBar.style.width = '12%';
   if (modal){ modal.style.display = 'flex'; document.body.classList.add('tt-open'); }
 
@@ -4098,10 +4135,10 @@ async function openPdfViewer(pid, title, fileName){
         if (total > 0){
           const pct = Math.min(99, Math.round((received / total) * 100));
           const totMb = (total / (1024 * 1024)).toFixed(2);
-          if (loadTxt) loadTxt.textContent = `⏳ PDF load වෙමින් පවතී... ${pct}% (${mb} / ${totMb} MB)`;
+          if (loadTxt) loadTxt.textContent = `${tt('⏳ PDF load වෙමින් පවතී...', '⏳ Loading PDF...')} ${pct}% (${mb} / ${totMb} MB)`;
           if (progBar) progBar.style.width = pct + '%';
         } else {
-          if (loadTxt) loadTxt.textContent = `⏳ PDF load වෙමින් පවතී... (${mb} MB)`;
+          if (loadTxt) loadTxt.textContent = `${tt('⏳ PDF load වෙමින් පවතී...', '⏳ Loading PDF...')} (${mb} MB)`;
           if (progBar) progBar.style.width = Math.min(90, 20 + Math.round(received / 100000)) + '%';
         }
       }
