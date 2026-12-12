@@ -3388,6 +3388,7 @@ async function loadPastPapers(){
       list.innerHTML = '<div style="color:var(--muted); padding:18px; grid-column:1/-1;">මෙම filter එකට Past Papers නොමැත.</div>';
       return;
     }
+    window._PP_CACHE = window._PP_CACHE || {};
     list.innerHTML = papers.map(p => {
       const dlUrl = apiUrl('/api/past-papers/' + p.id + '/download');
       const rawTitle = (p.title || '').trim();
@@ -3396,6 +3397,7 @@ async function loadPastPapers(){
         ? (cleanFile || `${p.year || ''} ${p.subject || ''} ${p.paper_type || ''}`.trim())
         : rawTitle;
       const isMs = /marking/i.test(p.paper_type || '') || /marking/i.test(dispTitle) || /marking/i.test(p.file_name || '');
+      window._PP_CACHE[p.id] = { title: dispTitle, file_name: p.file_name || (dispTitle + '.pdf') };
       return `
         <div style="background:rgba(255,255,255,.03); border:1px solid var(--border); border-radius:14px; padding:14px; display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
           <div>
@@ -3407,7 +3409,7 @@ async function loadPastPapers(){
             </div>
             <div style="font-weight:700; font-size:14.5px; line-height:1.35;">${escHtml(dispTitle)}</div>
           </div>
-          <button class="btn-accent" onclick="openPdfViewer(${p.id}, ${JSON.stringify(dispTitle)}, ${JSON.stringify(p.file_name || (dispTitle + '.pdf'))})" style="text-align:center; padding:9px 12px; font-size:13px; width:100%;">👁️ Open / Download PDF</button>
+          <button class="btn-accent" onclick="openPdfViewer(${p.id})" style="text-align:center; padding:9px 12px; font-size:13px; width:100%;">👁️ Open / Download PDF</button>
         </div>
       `;
     }).join('');
@@ -4038,6 +4040,9 @@ function closePdfViewer(){
 
 async function openPdfViewer(pid, title, fileName){
   closePdfViewer();
+  const cachedMeta = (window._PP_CACHE && window._PP_CACHE[pid]) || {};
+  title = title || cachedMeta.title || ('Past Paper ' + pid);
+  fileName = fileName || cachedMeta.file_name || (title + '.pdf');
   const modal = $('ppViewerModal');
   const loader = $('ppViewerLoader');
   const loadTxt = $('ppViewerLoadText');
