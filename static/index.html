@@ -531,6 +531,20 @@
 body.tt-open { overflow: hidden !important; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
+
+body.tt-open .sidebar, body.tt-open .mob-nav, body.tt-open nav { display: none !important; }
+#ttArena { z-index: 99999 !important; }
+#ttArenaAside { position: sticky; top: 20px; }
+@media (max-width: 860px) {
+  #ttArenaGrid { grid-template-columns: 1fr !important; padding: 10px 12px 24px !important; gap: 12px !important; }
+  #ttArenaAside { position: static !important; order: -1; padding: 14px !important; gap: 10px !important; }
+  #ttArenaMain { min-height: auto !important; padding: 16px !important; }
+  #ttClock { font-size: 34px !important; }
+  #ttQText { font-size: 16.5px !important; margin-bottom: 14px !important; }
+  #ttDots { flex-wrap: nowrap !important; overflow-x: auto !important; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  #ttDots > span { flex: 0 0 auto; }
+}
+
 </style>
 </head>
 <body>
@@ -803,7 +817,7 @@ body.tt-open { overflow: hidden !important; }
   <div id="ttArena" style="display:none; position:fixed; inset:0; z-index:9999; background:#090b0f; color:#f3f4f6; overflow:auto;">
     <div style="max-width:1280px; margin:0 auto; min-height:100%; padding:18px 20px; box-sizing:border-box; display:grid; grid-template-columns:1fr 310px; gap:20px; align-items:start;" id="ttArenaGrid">
       <!-- MAIN QUESTION AREA -->
-      <div style="background:#11151d; border:1px solid rgba(255,255,255,.09); border-radius:18px; padding:24px; min-height:78vh; display:flex; flex-direction:column; justify-content:space-between;">
+      <div id="ttArenaMain" style="background:#11151d; border:1px solid rgba(255,255,255,.09); border-radius:18px; padding:24px; min-height:78vh; display:flex; flex-direction:column; justify-content:space-between;">
         <div>
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:18px; padding-bottom:12px; border-bottom:1px solid rgba(255,255,255,.08);">
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -836,7 +850,7 @@ body.tt-open { overflow: hidden !important; }
       </div>
 
       <!-- SIDE PANEL: TIMER + REMINDER + PAUSE -->
-      <aside style="background:#11151d; border:1px solid rgba(255,255,255,.09); border-radius:18px; padding:20px; position:sticky; top:20px; display:flex; flex-direction:column; gap:14px;">
+      <aside id="ttArenaAside" style="background:#11151d; border:1px solid rgba(255,255,255,.09); border-radius:18px; padding:20px; display:flex; flex-direction:column; gap:14px;">
         <div style="text-align:center;">
           <div style="font-size:12px; color:#9ca3af; text-transform:uppercase; letter-spacing:.08em; margin-bottom:6px;">⏱️ Question Timer</div>
           <div id="ttClock" style="font-size:46px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:1px; color:#f97316;">02:24</div>
@@ -3631,6 +3645,7 @@ async function startTimingTraining(){
     if (msg) msg.textContent = '';
 
     const arena = $('ttArena');
+    if (arena && arena.parentElement !== document.body) document.body.appendChild(arena);
     if (arena){
       document.body.classList.add('tt-open');
       arena.style.display = 'block';
@@ -4014,6 +4029,7 @@ function closePdfViewer(){
   if (_ppAbort){ try{ _ppAbort.abort(); }catch(_){} _ppAbort = null; }
   if (_ppBlobUrl){ URL.revokeObjectURL(_ppBlobUrl); _ppBlobUrl = null; }
   const modal = $('ppViewerModal');
+  if (modal && modal.parentElement !== document.body) document.body.appendChild(modal);
   const frame = $('ppViewerFrame');
   if (frame) frame.src = 'about:blank';
   if (modal) modal.style.display = 'none';
