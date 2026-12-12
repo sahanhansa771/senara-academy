@@ -741,6 +741,7 @@ body.tt-open .sidebar, body.tt-open .mob-nav, body.tt-open nav { display: none !
           <div id="ppViewerProgBar" style="height:100%; width:15%; background:#f97316; transition:width .25s;"></div>
         </div>
       </div>
+      <div id="ppViewerPages" style="display:none; width:100%; height:100%; overflow-y:auto; padding:14px; box-sizing:border-box; text-align:center; background:#181c24;"></div>
       <iframe id="ppViewerFrame" style="display:none; width:100%; height:100%; border:none; background:#1f2937;"></iframe>
       <div id="ppViewerMsg" style="display:none; text-align:center; padding:28px; max-width:460px;"></div>
     </div>
@@ -3959,9 +3960,23 @@ function ttFinishSession(){
   }catch(_){}
 }
 
-function ttDownloadTempPdf(){
+function _loadScriptOnce(src){
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`script[src="${src}"]`)){ resolve(); return; }
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('Script load failed'));
+    document.head.appendChild(s);
+  });
+}
+
+async function ttDownloadTempPdf(btnEl){
   const s = TT_STATE;
   if (!s.questions || !s.questions.length) return;
+  const origTxt = btnEl ? btnEl.textContent : '';
+  if (btnEl){ btnEl.disabled = true; btnEl.textContent = tt('⏳ PDF සකසමින්...', '⏳ Generating PDF...'); }
+
   const letters = ['A', 'B', 'C', 'D', 'E'];
   let mcqTotal = 0, mcqRight = 0;
   const qBlocks = s.questions.map((q, i) => {
@@ -3972,50 +3987,62 @@ function ttDownloadTempPdf(){
       mcqTotal++;
       const ua = s.answers[i];
       if (ua === q.correct_index) mcqRight++;
-      userAnsText = ua >= 0 ? `${letters[ua] || (ua+1)}. ${escHtml(q.options[ua] || '')}` : 'Not answered';
+      userAnsText = ua >= 0 ? `${letters[ua] || (ua+1)}. ${escHtml(q.options[ua] || '')}` : tt('පිළිතුරු දී නැත', 'Not answered');
       rightAnsText = q.correct_index >= 0 ? `${letters[q.correct_index] || (q.correct_index+1)}. ${escHtml(q.options[q.correct_index] || '')}` : '';
     } else {
       userAnsText = (s.notes[i] || '').trim() ? escHtml(s.notes[i]) : '—';
     }
-    const optsHtml = hasOpts ? '<ol type="A" style="margin:6px 0 8px 20px;">' + q.options.map(o => `<li style="margin:2px 0;">${escHtml(o)}</li>`).join('') + '</ol>' : '';
+    const optsHtml = hasOpts ? '<ol type="A" style="margin:6px 0 8px 20px; padding-left:14px;">' + q.options.map(o => `<li style="margin:2px 0;">${escHtml(o)}</li>`).join('') + '</ol>' : '';
     return `
-      <div style="border:1px solid #d1d5db; border-radius:8px; padding:12px 14px; margin-bottom:12px; break-inside:avoid;">
-        <div style="display:flex; justify-content:space-between; font-size:12px; color:#4b5563; margin-bottom:6px;">
+      <div style="border:1px solid #d1d5db; border-radius:8px; padding:10px 12px; margin-bottom:10px; page-break-inside:avoid; background:#fff;">
+        <div style="display:flex; justify-content:space-between; font-size:11.5px; color:#4b5563; margin-bottom:5px;">
           <span><b>Question ${i+1}</b>${q.section ? ' • ' + escHtml(q.section) : ''}</span>
           <span>Time: ${ttFmtTime(s.times[i] || 0)}</span>
         </div>
-        <div style="font-size:14px; font-weight:600; white-space:pre-wrap; margin-bottom:6px;">${escHtml(q.question || '')}</div>
+        <div style="font-size:13.5px; font-weight:600; white-space:pre-wrap; margin-bottom:5px; color:#111827;">${escHtml(q.question || '')}</div>
         ${optsHtml}
-        <div style="font-size:12.5px; background:#f9fafb; padding:8px 10px; border-radius:6px; margin-top:6px;">
-          <div><b>Your Answer:</b> <span style="white-space:pre-wrap;">${userAnsText}</span></div>
-          ${rightAnsText ? `<div style="color:#15803d; margin-top:3px;"><b>Correct Answer:</b> ${rightAnsText}</div>` : ''}
+        <div style="font-size:12px; background:#f3f4f6; padding:7px 9px; border-radius:6px; margin-top:5px; color:#111827;">
+          <div><b>${tt('ඔබේ පිළිතුර:', 'Your Answer:')}</b> <span style="white-space:pre-wrap;">${userAnsText}</span></div>
+          ${rightAnsText ? `<div style="color:#15803d; margin-top:3px;"><b>${tt('නිවැරදි පිළිතුර:', 'Correct Answer:')}</b> ${rightAnsText}</div>` : ''}
           ${q.marking_points ? `<div style="color:#374151; margin-top:3px;"><b>Marking Key:</b> ${escHtml(q.marking_points)}</div>` : ''}
         </div>
       </div>`;
   }).join('');
 
-  const w = window.open('', '_blank', 'width=900,height=750');
-  if (!w){ alert('Popup blocked! Please allow popups to save your temporary PDF.'); return; }
-  const docTitle = `SENARA_${s.exam}_${s.subject}_${s.paperType}`.replace(/[^a-zA-Z0-9_-]+/g, '_');
-  w.document.open();
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escHtml(docTitle)}</title>
-    <style>
-      @page { size: A4; margin: 14mm; }
-      body { font-family: "Noto Sans Sinhala", "Iskoola Pota", system-ui, -apple-system, sans-serif; color:#111827; margin:0; padding:18px; line-height:1.5; }
-      @media print { .no-print { display:none !important; } body { padding:0; } }
-    </style></head><body>
-    <div class="no-print" style="background:#fff7ed; border:1px solid #fdba74; padding:10px 14px; border-radius:8px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
-      <span style="font-size:13px;">📄 <b>Temporary PDF:</b> Save as PDF තෝරා download කරගන්න (Server එකේ save නොවේ).</span>
-      <button onclick="window.print()" style="background:#f97316; color:#fff; border:none; padding:8px 14px; border-radius:6px; font-weight:700; cursor:pointer;">⬇️ Save as PDF</button>
-    </div>
-    <div style="border-bottom:2px solid #f97316; padding-bottom:10px; margin-bottom:16px;">
-      <h2 style="margin:0 0 4px;">SENARA Academy — Practice Paper &amp; Answers</h2>
-      <div style="font-size:13px; color:#4b5563;">${escHtml(s.exam)} ${escHtml(s.subject)} • ${escHtml(s.paperType)} • Total Time: <b>${ttFmtTime(s.totalElapsed)}</b>${mcqTotal ? ` • Score: <b>${mcqRight}/${mcqTotal}</b>` : ''}</div>
+  const fileName = `SENARA_${s.exam}_${s.subject}_${s.paperType}`.replace(/[^a-zA-Z0-9_-]+/g, '_') + '.pdf';
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'width:760px; background:#ffffff; color:#111827; padding:18px; font-family:"Noto Sans Sinhala","Iskoola Pota",system-ui,sans-serif; line-height:1.45;';
+  wrap.innerHTML = `
+    <div style="border-bottom:2px solid #f97316; padding-bottom:8px; margin-bottom:14px;">
+      <h2 style="margin:0 0 4px; font-size:18px; color:#111827;">SENARA Academy — Practice Paper &amp; Answers</h2>
+      <div style="font-size:12.5px; color:#4b5563;">${escHtml(s.exam)} ${escHtml(s.subject)} • ${escHtml(s.paperType)} • Total Time: <b>${ttFmtTime(s.totalElapsed)}</b>${mcqTotal ? ` • Score: <b>${mcqRight}/${mcqTotal}</b>` : ''}</div>
     </div>
     ${qBlocks}
-    <script>setTimeout(function(){ window.print(); }, 350);<\/script>
-  </body></html>`);
-  w.document.close();
+  `;
+
+  try{
+    await _loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js');
+    if (window.html2pdf){
+      await window.html2pdf().set({
+        margin: 8,
+        filename: fileName,
+        image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      }).from(wrap).save();
+      return;
+    }
+  }catch(_){}
+  finally{
+    if (btnEl){ btnEl.disabled = false; btnEl.textContent = origTxt; }
+  }
+
+  // Fallback if offline
+  const htmlBlob = new Blob(['<!doctype html><html><head><meta charset="utf-8"><title>' + escHtml(fileName) + '</title></head><body>' + wrap.innerHTML + '</body></html>'], { type: 'text/html' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(htmlBlob);
+  a.download = fileName.replace(/\.pdf$/i, '.html');
+  a.click();
 }
 
 function ttRenderSummary(partial){
@@ -4053,7 +4080,7 @@ function ttRenderSummary(partial){
         <div style="font-size:13px; color:var(--muted);">${escHtml(s.sourceLabel)} • මුළු කාලය: <b>${ttFmtTime(s.totalElapsed)}</b>${mcqTotal ? ` • MCQ Score: <b>${mcqRight}/${mcqTotal}</b>` : ''}</div>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="lang-pill active" onclick="ttDownloadTempPdf()" style="padding:10px 14px; font-weight:700;">📄 Download Paper + Answers (PDF)</button>
+        <button class="lang-pill active" onclick="ttDownloadTempPdf(this)" style="padding:10px 14px; font-weight:700;">📄 Download Paper + Answers (PDF)</button>
         <button class="btn-accent" onclick="startTimingTraining()">🔁 ${tt('නැවත පුහුණු වන්න', 'Practice Again')}</button>
       </div>
     </div>
@@ -4068,9 +4095,10 @@ function closePdfViewer(){
   if (_ppAbort){ try{ _ppAbort.abort(); }catch(_){} _ppAbort = null; }
   if (_ppBlobUrl){ URL.revokeObjectURL(_ppBlobUrl); _ppBlobUrl = null; }
   const modal = $('ppViewerModal');
-  if (modal && modal.parentElement !== document.body) document.body.appendChild(modal);
   const frame = $('ppViewerFrame');
+  const pages = $('ppViewerPages');
   if (frame) frame.src = 'about:blank';
+  if (pages){ pages.innerHTML = ''; pages.style.display = 'none'; }
   if (modal) modal.style.display = 'none';
   document.body.classList.remove('tt-open');
 }
@@ -4080,11 +4108,14 @@ async function openPdfViewer(pid, title, fileName){
   const cachedMeta = (window._PP_CACHE && window._PP_CACHE[pid]) || {};
   title = title || cachedMeta.title || ('Past Paper ' + pid);
   fileName = fileName || cachedMeta.file_name || (title + '.pdf');
+
   const modal = $('ppViewerModal');
+  if (modal && modal.parentElement !== document.body) document.body.appendChild(modal);
   const loader = $('ppViewerLoader');
   const loadTxt = $('ppViewerLoadText');
   const progBar = $('ppViewerProgBar');
   const frame = $('ppViewerFrame');
+  const pages = $('ppViewerPages');
   const msgBox = $('ppViewerMsg');
   const dlBtn = $('ppViewerDlBtn');
   const titleEl = $('ppViewerTitle');
@@ -4092,6 +4123,7 @@ async function openPdfViewer(pid, title, fileName){
   if (titleEl) titleEl.textContent = title || fileName || 'Past Paper.pdf';
   if (dlBtn) dlBtn.style.display = 'none';
   if (frame) frame.style.display = 'none';
+  if (pages){ pages.innerHTML = ''; pages.style.display = 'none'; }
   if (msgBox) msgBox.style.display = 'none';
   if (loader) loader.style.display = 'block';
   if (loadTxt) loadTxt.textContent = tt('⏳ PDF load වෙමින් පවතී...', '⏳ Loading PDF...');
@@ -4110,16 +4142,14 @@ async function openPdfViewer(pid, title, fileName){
         msgBox.style.display = 'block';
         msgBox.innerHTML = `
           <div style="font-size:40px; margin-bottom:10px;">📄</div>
-          <h3 style="margin:0 0 8px;">මෙම PDF එක 20 MB ට වඩා විශාලයි</h3>
-          <p style="color:#9ca3af; font-size:14px; line-height:1.6;">Telegram Bot API සීමාව (20 MB) නිසා මෙය Web එකෙන් කෙලින්ම load කළ නොහැක. කරුණාකර Telegram Bot හරහා download කරගන්න.</p>
-          <a class="btn-accent" href="https://t.me/SenaraALOLStudyBot" target="_blank" rel="noopener" style="display:inline-block; margin-top:12px; text-decoration:none; padding:11px 20px;">✈️ @SenaraALOLStudyBot වෙතින් Download කරන්න</a>
+          <h3 style="margin:0 0 8px;">${tt('මෙම PDF එක 20 MB ට වඩා විශාලයි','This PDF is larger than 20 MB')}</h3>
+          <p style="color:#9ca3af; font-size:14px; line-height:1.6;">${tt('Telegram Bot API සීමාව (20 MB) නිසා මෙය Web එකෙන් කෙලින්ම load කළ නොහැක. කරුණාකර Telegram Bot හරහා download කරගන්න.','Due to Telegram Bot API limit (20 MB), please download this large PDF directly from our Telegram Bot.')}</p>
+          <a class="btn-accent" href="https://t.me/SenaraALOLStudyBot" target="_blank" rel="noopener" style="display:inline-block; margin-top:12px; text-decoration:none; padding:11px 20px;">✈️ ${tt('@SenaraALOLStudyBot වෙතින් Download කරන්න','Download via @SenaraALOLStudyBot')}</a>
         `;
       }
       return;
     }
-    if (!res.ok){
-      throw new Error('HTTP ' + res.status);
-    }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
 
     const total = parseInt(res.headers.get('Content-Length') || '0', 10) || 0;
     let received = 0;
@@ -4152,13 +4182,47 @@ async function openPdfViewer(pid, title, fileName){
     const blob = new Blob(chunks, { type: 'application/pdf' });
     _ppBlobUrl = URL.createObjectURL(blob);
 
+    let dlName = (fileName || title || 'Past_Paper').trim();
+    if (!dlName.toLowerCase().endsWith('.pdf')) dlName += '.pdf';
     if (dlBtn){
-      let dlName = (fileName || title || 'Past_Paper').trim();
-      if (!dlName.toLowerCase().endsWith('.pdf')) dlName += '.pdf';
       dlBtn.href = _ppBlobUrl;
       dlBtn.download = dlName;
       dlBtn.style.display = 'inline-block';
     }
+
+    // Render with PDF.js canvas so it works on BOTH Android/iOS phones and Desktop!
+    try{
+      if (loadTxt) loadTxt.textContent = tt('📄 පිටු සකසමින් පවතී...', '📄 Rendering PDF pages...');
+      await _loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+      if (window.pdfjsLib){
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const ab = await blob.arrayBuffer();
+        const pdfDoc = await window.pdfjsLib.getDocument({ data: ab }).promise;
+        if (ctrl.signal.aborted) return;
+        if (loader) loader.style.display = 'none';
+        if (pages){
+          pages.style.display = 'block';
+          const containerW = Math.min(860, Math.max(300, window.innerWidth - 36));
+          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          for (let pNum = 1; pNum <= pdfDoc.numPages; pNum++){
+            if (ctrl.signal.aborted) return;
+            const page = await pdfDoc.getPage(pNum);
+            const vp1 = page.getViewport({ scale: 1 });
+            const scale = containerW / vp1.width;
+            const vp = page.getViewport({ scale: scale * dpr });
+            const canvas = document.createElement('canvas');
+            canvas.width = vp.width;
+            canvas.height = vp.height;
+            canvas.style.cssText = `width:${Math.round(vp.width/dpr)}px; max-width:100%; height:auto; display:block; margin:0 auto 14px; border-radius:8px; box-shadow:0 4px 20px rgba(0,0,0,.45); background:#fff;`;
+            pages.appendChild(canvas);
+            await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+          }
+          return;
+        }
+      }
+    }catch(_){}
+
+    // Fallback to iframe on desktop if PDF.js unavailable
     if (loader) loader.style.display = 'none';
     if (frame){
       frame.src = _ppBlobUrl + '#toolbar=1';
@@ -4169,11 +4233,10 @@ async function openPdfViewer(pid, title, fileName){
     if (loader) loader.style.display = 'none';
     if (msgBox){
       msgBox.style.display = 'block';
-      msgBox.innerHTML = `<div style="color:#fca5a5; font-size:14px;">⚠️ PDF load කිරීමට නොහැකි විය: ${escHtml(err && err.message ? err.message : 'Error')}</div>`;
+      msgBox.innerHTML = `<div style="color:#fca5a5; font-size:14px;">⚠️ ${tt('PDF load කිරීමට නොහැකි විය:','Failed to load PDF:')} ${escHtml(err && err.message ? err.message : 'Error')}</div>`;
     }
   }
 }
-
 </script>
 </body>
 </html>
