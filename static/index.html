@@ -735,11 +735,15 @@
         <div>
           <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:5px;">🔢 ප්‍රශ්න ගණන (Questions)</label>
           <select id="ttCount">
-            <option value="5">5 Questions</option>
+            <option value="5">5 Questions (Quick)</option>
+            <option value="7">7 Questions (Essay)</option>
+            <option value="9">9 Questions (O/L Sci II)</option>
             <option value="10" selected>10 Questions</option>
-            <option value="15">15 Questions</option>
+            <option value="12">12 Questions (Full Paper II)</option>
             <option value="20">20 Questions</option>
-            <option value="4">4 Questions (Structured/Essay)</option>
+            <option value="30">30 Questions (O/L Maths I)</option>
+            <option value="40">40 Questions (O/L MCQ)</option>
+            <option value="50">50 Questions (A/L MCQ)</option>
           </select>
         </div>
         <div>
@@ -3370,10 +3374,7 @@ async function loadPastPapers(){
 // ===== PAPER TIMING TRAINING =====
 const TT_AL_SUBJECTS = ['Biology', 'Physics', 'Chemistry'];
 const TT_OL_SUBJECTS = ['Science', 'Mathematics', 'History', 'English', 'Buddhism', 'Sinhala', 'ICT', 'Commerce'];
-const TT_DEFAULTS = {
-  AL: { 'MCQ': 144, 'Structured Essay': 900, 'Essay': 1800 },
-  OL: { 'MCQ': 90, 'Structured Essay': 600, 'Essay': 1200 }
-};
+const TT_MIXED_TYPES = ['Full Paper II', 'Science Paper II (Part A + Part B)', 'Maths Paper I', 'Maths Paper II'];
 
 let TT_EXAM = 'AL';
 let TT_INITED = false;
@@ -3393,8 +3394,39 @@ let TT_STATE = {
   exam: 'AL',
   subject: 'Biology',
   paperType: 'MCQ',
+  usePerQSec: false,
   advancing: false
 };
+
+function getTtPaperTypes(exam, subject){
+  const sub = (subject || '').toLowerCase();
+  if (exam === 'AL'){
+    return [
+      { v: 'MCQ', label: 'Paper I — 50 MCQs (2 Hours • 5 Options)', sec: 144, cnt: 50, hint: 'A/L Paper I: ප්‍රශ්න 50ට පැය 2 (ප්‍රශ්නයකට 2m 24s).' },
+      { v: 'Structured Essay', label: 'Paper II Part A — 5 Structured Essay (1 Hour)', sec: 720, cnt: 5, hint: 'A/L Paper II Part A: ව්‍යුහගත රචනා 5 (ප්‍රශ්නයකට 12m).' },
+      { v: 'Essay', label: 'Paper II Part B — 7 Essay (2 Hours)', sec: 1020, cnt: 7, hint: 'A/L Paper II Part B: රචනා ප්‍රශ්න 7 (පැය 2).' },
+      { v: 'Full Paper II', label: 'Paper II Full — 5 Structured + 7 Essay (3 Hours)', sec: 900, cnt: 12, hint: 'A/L Full Paper II: පැය 3 (Structured 5 + Essay 7).' }
+    ];
+  }
+  if (sub === 'science'){
+    return [
+      { v: 'MCQ', label: 'Paper I — 40 MCQs (1 Hour • 4 Options)', sec: 90, cnt: 40, hint: 'O/L Science Paper I: ප්‍රශ්න 40ට පැය 1 (4 options • 90s/Q).' },
+      { v: 'Science Paper II (Part A + Part B)', label: 'Paper II — Part A (4 Structured) + Part B (5 Essay, Choose 3)', sec: 800, cnt: 9, hint: 'O/L Science Paper II: Part A (Structured 4) සහ Part B (Essay 5න් 3ක්).' },
+      { v: 'Structured Essay', label: 'Part A — 4 Structured Essay', sec: 675, cnt: 4, hint: 'O/L Science Part A: ව්‍යුහගත රචනා 4.' },
+      { v: 'Essay', label: 'Part B — 5 Essay (Choose 3)', sec: 900, cnt: 5, hint: 'O/L Science Part B: රචනා 5න් 3කට පිළිතුරු.' }
+    ];
+  }
+  if (sub === 'mathematics' || sub === 'maths'){
+    return [
+      { v: 'Maths Paper I', label: 'Paper I — Part A (25 Short) + Part B (5 Structured) • 2 Hours', sec: 240, cnt: 30, hint: 'O/L Maths Paper I (පැය 2): Part A කෙටි ප්‍රශ්න 25 + Part B ව්‍යුහගත 5.' },
+      { v: 'Maths Paper II', label: 'Paper II — Part A (6 Choose 5) + Part B (6 Choose 5) • 3 Hours', sec: 900, cnt: 12, hint: 'O/L Maths Paper II (පැය 3): Part A (6න් 5) + Part B (6න් 5).' }
+    ];
+  }
+  return [
+    { v: 'MCQ', label: 'Paper I — 40 MCQs (1 Hour • 4 Options)', sec: 90, cnt: 40, hint: 'O/L Paper I: ප්‍රශ්න 40ට පැය 1 (වරණ 4 • 90s/Q).' },
+    { v: 'Essay', label: 'Paper II — 7 Essay Questions (Answer 5 • 2 Hours)', sec: 1020, cnt: 7, hint: 'O/L Paper II: රචනා ප්‍රශ්න 7න් 5කට පිළිතුරු සපයන්න.' }
+  ];
+}
 
 function initTimingTab(){
   if (!TT_INITED){
@@ -3403,14 +3435,14 @@ function initTimingTab(){
   }
   document.querySelectorAll('#ttExamSeg [data-ttexam]').forEach(b => b.classList.toggle('active', b.dataset.ttexam === TT_EXAM));
   populateTtSubjects();
-  onTtTypeChange();
+  populateTtPaperTypes();
 }
 
 function setTtExam(lvl){
   TT_EXAM = lvl;
   document.querySelectorAll('#ttExamSeg [data-ttexam]').forEach(b => b.classList.toggle('active', b.dataset.ttexam === lvl));
   populateTtSubjects();
-  onTtTypeChange();
+  populateTtPaperTypes();
 }
 
 function populateTtSubjects(){
@@ -3423,20 +3455,33 @@ function populateTtSubjects(){
   loadTtPastPaperOptions();
 }
 
+function populateTtPaperTypes(){
+  const sel = $('ttPaperType');
+  const sub = $('ttSubject') ? $('ttSubject').value : 'Biology';
+  if (!sel) return;
+  const prev = sel.value;
+  const opts = getTtPaperTypes(TT_EXAM, sub);
+  sel.innerHTML = opts.map(o => `<option value="${escHtml(o.v)}">${escHtml(o.label)}</option>`).join('');
+  if (opts.some(o => o.v === prev)) sel.value = prev;
+  onTtTypeChange();
+}
+
 function onTtConfigChange(){
+  populateTtPaperTypes();
   loadTtPastPaperOptions();
 }
 
 function onTtTypeChange(){
+  const sub = $('ttSubject') ? $('ttSubject').value : 'Biology';
   const ptype = $('ttPaperType') ? $('ttPaperType').value : 'MCQ';
-  const sec = (TT_DEFAULTS[TT_EXAM] && TT_DEFAULTS[TT_EXAM][ptype]) || 144;
-  if ($('ttSecPerQ')) $('ttSecPerQ').value = sec;
-  if ($('ttCount')){
-    $('ttCount').value = (ptype === 'MCQ') ? '10' : '4';
-  }
-  const mins = (sec / 60).toFixed(sec % 60 === 0 ? 0 : 1);
-  if ($('ttPresetHint')){
-    $('ttPresetHint').innerHTML = `🎯 <b>${escHtml(TT_EXAM)} ${escHtml(ptype)} Timing:</b> ප්‍රශ්නයකට <b>${mins} min (${sec}s)</b>. කාලය අවසන් වූ විගස ඊළඟ ප්‍රශ්නයට ස්වයංක්‍රීයව මාරු වේ.`;
+  const opts = getTtPaperTypes(TT_EXAM, sub);
+  const spec = opts.find(o => o.v === ptype) || opts[0];
+  if (spec){
+    if ($('ttSecPerQ')) $('ttSecPerQ').value = spec.sec;
+    if ($('ttCount')) $('ttCount').value = String(spec.cnt);
+    if ($('ttPresetHint')){
+      $('ttPresetHint').innerHTML = `🎯 <b>${escHtml(TT_EXAM)} ${escHtml(sub)}:</b> ${escHtml(spec.hint)} කාලය අවසන් වූ විගස ඊළඟ ප්‍රශ්නයට ස්වයංක්‍රීයව මාරු වේ.`;
+    }
   }
   loadTtPastPaperOptions();
 }
@@ -3494,7 +3539,7 @@ async function startTimingTraining(){
   const secPerQ = Math.max(15, parseInt(($('ttSecPerQ') && $('ttSecPerQ').value) || '144', 10) || 144);
 
   if (btn) btn.disabled = true;
-  if (msg) msg.innerHTML = '⏳ Past papers විශ්ලේෂණය කරමින් ප්‍රශ්න සූදානම් කරයි...';
+  if (msg) msg.innerHTML = '⏳ Past papers විශ්ලේෂණය කරමින් ප්‍රශ්න සූදානම් කරයි (50-Q papers සඳහා තත්පර 15-25ක් ගත විය හැක)...';
   if ($('ttSummaryPanel')) $('ttSummaryPanel').style.display = 'none';
 
   try{
@@ -3514,11 +3559,15 @@ async function startTimingTraining(){
     const qs = data.questions || [];
     if (!qs.length) throw new Error('ප්‍රශ්න ලබාගැනීමට නොහැකි විය.');
 
+    const usePerQSec = TT_MIXED_TYPES.includes(paperType);
+    const firstSec = (usePerQSec && qs[0].recommended_sec) ? parseInt(qs[0].recommended_sec, 10) : secPerQ;
+
     TT_STATE = {
       questions: qs,
       idx: 0,
-      secPerQ,
-      leftSec: secPerQ,
+      secPerQ: firstSec,
+      baseSecPerQ: secPerQ,
+      leftSec: firstSec,
       totalElapsed: 0,
       paused: false,
       muted: TT_STATE.muted,
@@ -3530,6 +3579,7 @@ async function startTimingTraining(){
       exam: TT_EXAM,
       subject,
       paperType,
+      usePerQSec,
       advancing: false
     };
     if (msg) msg.textContent = '';
@@ -3556,11 +3606,13 @@ function ttRenderQuestion(){
   const s = TT_STATE;
   const q = s.questions[s.idx];
   if (!q) return;
+  s.secPerQ = (s.usePerQSec && q.recommended_sec) ? Math.max(15, parseInt(q.recommended_sec, 10)) : (s.baseSecPerQ || s.secPerQ);
   s.leftSec = s.secPerQ;
   s.advancing = false;
 
   if ($('ttQBadge')) $('ttQBadge').textContent = `Q ${s.idx + 1} / ${s.questions.length}`;
-  if ($('ttMetaBadge')) $('ttMetaBadge').textContent = `${s.exam} ${s.subject} • ${s.paperType}`;
+  const secTag = q.section ? ` • ${q.section}` : '';
+  if ($('ttMetaBadge')) $('ttMetaBadge').textContent = `${s.exam} ${s.subject} • ${s.paperType}${secTag}`;
   if ($('ttSrcBadge')) $('ttSrcBadge').textContent = s.sourceLabel;
   if ($('ttAutoNotice')) $('ttAutoNotice').textContent = '';
   if ($('ttNextBtn')) $('ttNextBtn').textContent = (s.idx === s.questions.length - 1) ? '🏁 අවසන් කරන්න (Finish)' : '⏭️ ඊළඟ ප්‍රශ්නය';
@@ -3733,6 +3785,65 @@ function ttFinishSession(){
   }catch(_){}
 }
 
+function ttDownloadTempPdf(){
+  const s = TT_STATE;
+  if (!s.questions || !s.questions.length) return;
+  const letters = ['A', 'B', 'C', 'D', 'E'];
+  let mcqTotal = 0, mcqRight = 0;
+  const qBlocks = s.questions.map((q, i) => {
+    const hasOpts = Array.isArray(q.options) && q.options.length > 0;
+    let userAnsText = '';
+    let rightAnsText = '';
+    if (hasOpts){
+      mcqTotal++;
+      const ua = s.answers[i];
+      if (ua === q.correct_index) mcqRight++;
+      userAnsText = ua >= 0 ? `${letters[ua] || (ua+1)}. ${escHtml(q.options[ua] || '')}` : 'Not answered';
+      rightAnsText = q.correct_index >= 0 ? `${letters[q.correct_index] || (q.correct_index+1)}. ${escHtml(q.options[q.correct_index] || '')}` : '';
+    } else {
+      userAnsText = (s.notes[i] || '').trim() ? escHtml(s.notes[i]) : '—';
+    }
+    const optsHtml = hasOpts ? '<ol type="A" style="margin:6px 0 8px 20px;">' + q.options.map(o => `<li style="margin:2px 0;">${escHtml(o)}</li>`).join('') + '</ol>' : '';
+    return `
+      <div style="border:1px solid #d1d5db; border-radius:8px; padding:12px 14px; margin-bottom:12px; break-inside:avoid;">
+        <div style="display:flex; justify-content:space-between; font-size:12px; color:#4b5563; margin-bottom:6px;">
+          <span><b>Question ${i+1}</b>${q.section ? ' • ' + escHtml(q.section) : ''}</span>
+          <span>Time: ${ttFmtTime(s.times[i] || 0)}</span>
+        </div>
+        <div style="font-size:14px; font-weight:600; white-space:pre-wrap; margin-bottom:6px;">${escHtml(q.question || '')}</div>
+        ${optsHtml}
+        <div style="font-size:12.5px; background:#f9fafb; padding:8px 10px; border-radius:6px; margin-top:6px;">
+          <div><b>Your Answer:</b> <span style="white-space:pre-wrap;">${userAnsText}</span></div>
+          ${rightAnsText ? `<div style="color:#15803d; margin-top:3px;"><b>Correct Answer:</b> ${rightAnsText}</div>` : ''}
+          ${q.marking_points ? `<div style="color:#374151; margin-top:3px;"><b>Marking Key:</b> ${escHtml(q.marking_points)}</div>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+
+  const w = window.open('', '_blank', 'width=900,height=750');
+  if (!w){ alert('Popup blocked! Please allow popups to save your temporary PDF.'); return; }
+  const docTitle = `SENARA_${s.exam}_${s.subject}_${s.paperType}`.replace(/[^a-zA-Z0-9_-]+/g, '_');
+  w.document.open();
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escHtml(docTitle)}</title>
+    <style>
+      @page { size: A4; margin: 14mm; }
+      body { font-family: "Noto Sans Sinhala", "Iskoola Pota", system-ui, -apple-system, sans-serif; color:#111827; margin:0; padding:18px; line-height:1.5; }
+      @media print { .no-print { display:none !important; } body { padding:0; } }
+    </style></head><body>
+    <div class="no-print" style="background:#fff7ed; border:1px solid #fdba74; padding:10px 14px; border-radius:8px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:13px;">📄 <b>Temporary PDF:</b> Save as PDF තෝරා download කරගන්න (Server එකේ save නොවේ).</span>
+      <button onclick="window.print()" style="background:#f97316; color:#fff; border:none; padding:8px 14px; border-radius:6px; font-weight:700; cursor:pointer;">⬇️ Save as PDF</button>
+    </div>
+    <div style="border-bottom:2px solid #f97316; padding-bottom:10px; margin-bottom:16px;">
+      <h2 style="margin:0 0 4px;">SENARA Academy — Practice Paper &amp; Answers</h2>
+      <div style="font-size:13px; color:#4b5563;">${escHtml(s.exam)} ${escHtml(s.subject)} • ${escHtml(s.paperType)} • Total Time: <b>${ttFmtTime(s.totalElapsed)}</b>${mcqTotal ? ` • Score: <b>${mcqRight}/${mcqTotal}</b>` : ''}</div>
+    </div>
+    ${qBlocks}
+    <script>setTimeout(function(){ window.print(); }, 350);<\/script>
+  </body></html>`);
+  w.document.close();
+}
+
 function ttRenderSummary(partial){
   const s = TT_STATE;
   const panel = $('ttSummaryPanel');
@@ -3751,7 +3862,7 @@ function ttRenderSummary(partial){
     const ansInfo = hasOpts && q.correct_index >= 0 ? `Correct: <b>${letters[q.correct_index] || (q.correct_index+1)}</b>` : '';
     return `<div style="padding:12px; border:1px solid var(--border); border-radius:12px; background:rgba(255,255,255,.02); margin-bottom:10px;">
       <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-        <b>Q${i+1} • ${status}</b>
+        <b>Q${i+1}${q.section ? ' • ' + escHtml(q.section) : ''} • ${status}</b>
         <span style="font-size:12px; color:var(--muted);">⏱️ ${ttFmtTime(s.times[i] || 0)}</span>
       </div>
       <div style="font-size:13.5px; margin-bottom:6px; white-space:pre-wrap;">${escHtml((q.question || '').slice(0, 260))}${(q.question || '').length > 260 ? '...' : ''}</div>
@@ -3767,12 +3878,14 @@ function ttRenderSummary(partial){
         <h3 style="margin:0;">${partial ? '⏹️ Training Stopped' : '🏆 Paper Timing Training Completed!'}</h3>
         <div style="font-size:13px; color:var(--muted);">${escHtml(s.sourceLabel)} • මුළු කාලය: <b>${ttFmtTime(s.totalElapsed)}</b>${mcqTotal ? ` • MCQ Score: <b>${mcqRight}/${mcqTotal}</b>` : ''}</div>
       </div>
-      <button class="btn-accent" onclick="startTimingTraining()">🔁 නැවත පුහුණු වන්න</button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="lang-pill active" onclick="ttDownloadTempPdf()" style="padding:10px 14px; font-weight:700;">📄 Download Paper + Answers (PDF)</button>
+        <button class="btn-accent" onclick="startTimingTraining()">🔁 නැවත පුහුණු වන්න</button>
+      </div>
     </div>
     ${rows}
   `;
 }
-
 </script>
 </body>
 </html>

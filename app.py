@@ -1090,6 +1090,59 @@ class TimingPrepareReq(BaseModel):
     force_new: bool = False
 
 
+def _sl_paper_spec(exam: str, subject: str, ptype: str, req_count: int):
+    sub_l = subject.lower()
+    pt_l = ptype.lower()
+    if exam == "AL":
+        if "full paper ii" in pt_l:
+            return (
+                12, 900,
+                "Sri Lankan GCE A/L Paper II (3 Hours): Generate EXACTLY 12 questions — "
+                "first 5 questions with section='Part A - Structured Essay (Compulsory)' (recommended_sec=720 each, 100 marks each), "
+                "followed by 7 questions with section='Part B - Essay (Choose 4)' (recommended_sec=1020 each)."
+            )
+        if "structured" in pt_l:
+            cnt = min(max(req_count, 1), 10)
+            return (cnt, 720, f"Sri Lankan GCE A/L Paper II Part A (Structured Essay): Generate {cnt} authentic structured questions with sub-parts (a),(b),(c), section='Part A - Structured Essay', recommended_sec=720.")
+        if "essay" in pt_l:
+            cnt = min(max(req_count, 1), 10)
+            return (cnt, 1020, f"Sri Lankan GCE A/L Paper II Part B (Essay): Generate {cnt} authentic A/L Essay questions, section='Part B - Essay', recommended_sec=1020.")
+        cnt = min(max(req_count, 1), 50)
+        return (cnt, 144, f"Sri Lankan GCE A/L Paper I (MCQ, 50 Qs / 2 Hours): Generate {cnt} authentic A/L MCQs with EXACTLY 5 options (A-E), section='Paper I - MCQ', recommended_sec=144.")
+    else:
+        if "maths paper ii" in pt_l or ("math" in sub_l and "paper ii" in pt_l):
+            return (
+                12, 900,
+                "Sri Lankan GCE O/L Mathematics Paper II (3 Hours): Generate EXACTLY 12 questions — "
+                "6 questions with section='Part A (Answer 5 of 6)' (10 marks each, recommended_sec=900) and "
+                "6 questions with section='Part B (Answer 5 of 6)' (10 marks each, recommended_sec=900). Use options=[] and correct_index=-1."
+            )
+        if "maths paper i" in pt_l or ("math" in sub_l and "paper i" in pt_l):
+            cnt = min(max(req_count, 1), 30)
+            return (
+                cnt, 240,
+                f"Sri Lankan GCE O/L Mathematics Paper I (2 Hours): Generate {cnt} questions split into "
+                "Part A (short 2-mark problems, section='Part A - Short Questions', recommended_sec=140) and "
+                "Part B (5 longer 10-mark structured problems, section='Part B - Structured Problems', recommended_sec=600). "
+                "Use options=[] and correct_index=-1."
+            )
+        if "science paper ii" in pt_l or ("science" in sub_l and "paper ii" in pt_l):
+            return (
+                9, 800,
+                "Sri Lankan GCE O/L Science Paper II (3 Hours): Generate EXACTLY 9 questions — "
+                "4 compulsory structured questions with section='Part A - Structured Essay (Compulsory)' (recommended_sec=675) and "
+                "5 essay questions with section='Part B - Essay (Answer 3 of 5)' (recommended_sec=900). Use options=[] and correct_index=-1."
+            )
+        if "structured" in pt_l:
+            cnt = min(max(req_count, 1), 10)
+            return (cnt, 675, f"Sri Lankan GCE O/L Part A Structured Essay: Generate {cnt} authentic structured questions, section='Part A - Structured Essay', recommended_sec=675.")
+        if "essay" in pt_l:
+            cnt = min(max(req_count, 1), 10)
+            return (cnt, 1020, f"Sri Lankan GCE O/L Paper II Essay (7 Questions, Answer 5): Generate {cnt} authentic essay questions, section='Paper II - Essay (Answer 5 of 7)', recommended_sec=1020.")
+        cnt = min(max(req_count, 1), 40)
+        return (cnt, 90, f"Sri Lankan GCE O/L Paper I (40 MCQs / 1 Hour): Generate {cnt} authentic O/L MCQs with EXACTLY 4 options (A-D), section='Paper I - MCQ', recommended_sec=90.")
+
+
 @app.post("/api/timing/prepare")
 async def api_timing_prepare(req: TimingPrepareReq, request: Request):
     _throttle(request, "timing_prepare", limit=30, window=600)
@@ -1098,18 +1151,9 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
         exam = "AL"
     subject = (req.subject or "Biology").strip()[:60]
     ptype = (req.paper_type or "MCQ").strip()
-    count = max(1, min(int(req.count or 10), 25))
+    count, default_sec, spec_text = _sl_paper_spec(exam, subject, ptype, int(req.count or 10))
     lang_code = "si" if (req.lang or "si").lower().startswith("si") else "en"
     lang_label = "Sinhala (සිංහල)" if lang_code == "si" else "English"
-
-    default_sec = {
-        ("AL", "MCQ"): 144,
-        ("AL", "Structured Essay"): 900,
-        ("AL", "Essay"): 1800,
-        ("OL", "MCQ"): 90,
-        ("OL", "Structured Essay"): 600,
-        ("OL", "Essay"): 1200,
-    }.get((exam, ptype), 144 if "mcq" in ptype.lower() else 900)
 
     pid = int(req.paper_id or 0) or None
     cached: List[Dict[str, Any]] = []
@@ -1127,7 +1171,7 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
 
     needed = count if req.force_new else max(1, count - len(cached))
     pdf_bytes = None
-    source_label = f"{exam} {subject} — {ptype} (Past Paper Bank)"
+    source_label = f"{exam} {subject} — {ptype}"
     if pid and PAST_PAPERS_API_URL:
         try:
             async with httpx.AsyncClient(timeout=45.0, follow_redirects=True) as client:
@@ -1149,15 +1193,16 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
             f"Extract up to {count} real {ptype} questions from this PDF (skip cover page/instructions).\n"
             f"For each question return JSON object with:\n"
             f"- q_num (int)\n"
+            f"- section (string, e.g. 'Paper I - MCQ' or 'Part A - Structured' or 'Part B - Essay')\n"
             f"- question (string, include full stem and any (a),(b),(c) sub-parts cleanly)\n"
-            f"- options (array of strings for MCQ, or [] for Structured Essay / Essay)\n"
+            f"- options (array of strings for MCQ, or [] for Structured/Essay)\n"
             f"- correct_index (0-based int for MCQ if determinable, else -1)\n"
             f"- marking_points (concise string of key answer/marking scheme points in {lang_label})\n"
             f"- recommended_sec (int, realistic Sri Lankan exam time in seconds, default {default_sec})\n"
             f'Return STRICT JSON: {{"questions": [...]}}'
         )
         try:
-            raw = await call_gemini(prompt, image_bytes=pdf_bytes, image_mime="application/pdf", json_mode=True, max_tokens=4096)
+            raw = await call_gemini(prompt, image_bytes=pdf_bytes, image_mime="application/pdf", json_mode=True, max_tokens=8192)
             data = _extract_json(raw)
             new_qs = data.get("questions") or []
             if new_qs:
@@ -1166,21 +1211,39 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
             new_qs = []
 
     if not new_qs:
-        prompt = (
-            f"Generate {needed} authentic Sri Lankan GCE {exam} {subject} ({ptype}) past-paper-standard exam questions in {lang_label}.\n"
-            f"Make them realistic, syllabus-accurate, and formatted like real Sri Lankan Department of Examinations past papers.\n"
-            f"For each question return JSON object with:\n"
-            f"- q_num (int 1..{needed})\n"
-            f"- question (string; for Structured Essay or Essay include realistic sub-parts like (a), (b), (c) with marks)\n"
-            f"- options (array of 5 choices for AL MCQ or 4 choices for OL MCQ; empty [] for Structured Essay / Essay)\n"
-            f"- correct_index (0-based int for MCQ, -1 for Structured Essay / Essay)\n"
-            f"- marking_points (concise marking scheme / key answer points in {lang_label})\n"
-            f"- recommended_sec (int, realistic exam seconds per question, around {default_sec})\n"
-            f'Return STRICT JSON: {{"questions": [...]}}'
-        )
-        raw = await call_gemini(prompt, json_mode=True, max_tokens=4096)
-        data = _extract_json(raw)
-        new_qs = data.get("questions") or []
+        # Generate in batches of up to 15 so 40/50 MCQ requests never truncate JSON
+        batch_sizes = []
+        rem = needed
+        while rem > 0:
+            take = min(rem, 15)
+            batch_sizes.append(take)
+            rem -= take
+
+        start_num = 1
+        for b_sz in batch_sizes:
+            prompt = (
+                f"Generate {b_sz} authentic Sri Lankan GCE {exam} {subject} questions in {lang_label}, starting at question number {start_num}.\n"
+                f"Paper Format Specification: {spec_text}\n"
+                f"For each question return JSON object with:\n"
+                f"- q_num (int)\n"
+                f"- section (string matching the paper section)\n"
+                f"- question (string; for Structured/Essay include realistic sub-parts like (a), (b), (c) with marks)\n"
+                f"- options (array of 5 choices for AL MCQ, 4 choices for OL MCQ, or [] for Structured/Essay/Maths Paper I & II)\n"
+                f"- correct_index (0-based int for MCQ, -1 otherwise)\n"
+                f"- marking_points (concise marking scheme / final answer in {lang_label})\n"
+                f"- recommended_sec (int, realistic seconds per question)\n"
+                f'Return STRICT JSON: {{"questions": [...]}}'
+            )
+            try:
+                raw = await call_gemini(prompt, json_mode=True, max_tokens=8192)
+                data = _extract_json(raw)
+                chunk = data.get("questions") or []
+                new_qs.extend(chunk)
+                start_num += len(chunk)
+            except Exception:
+                if not new_qs:
+                    raise
+                break
 
     if new_qs:
         try:
