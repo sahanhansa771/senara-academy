@@ -22,7 +22,8 @@
   body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Noto Sans Sinhala', 'Plus Jakarta Sans', sans-serif; min-height: 100vh; display: flex; }
 
   /* Sidebar */
-  aside { width: 235px; background: var(--sidebar); border-right: 1px solid var(--line); padding: 22px 14px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; position: sticky; top: 0; height: 100vh; }
+  aside { width: 235px; background: var(--sidebar); border-right: 1px solid var(--line); padding: 18px 14px; display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
+  aside::-webkit-scrollbar { display: none; }
   .brand { display: flex; align-items: center; gap: 11px; padding: 6px 10px 18px; }
   .brand-mark { width: 34px; height: 34px; border-radius: 9px; background: var(--accent); color: #16110c; font-weight: 800; font-size: 18px; display: grid; place-items: center; font-family: 'Fraunces', serif; }
   .brand-name { font-family: 'Fraunces', serif; font-size: 17px; font-weight: 700; line-height: 1.1; }
@@ -532,7 +533,7 @@ body.tt-open { overflow: hidden !important; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
-body.tt-open .sidebar, body.tt-open .mob-nav, body.tt-open nav { display: none !important; }
+body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav, body.tt-open nav { display: none !important; }
 #ttArena { z-index: 99999 !important; }
 #ttArenaAside { position: sticky; top: 20px; }
 @media (max-width: 860px) {
