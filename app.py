@@ -1365,6 +1365,8 @@ class HarvestReq(BaseModel):
 def bank_harvest(req: HarvestReq, x_admin_secret: str = Header("")):
     if not ADMIN_SECRET or x_admin_secret.strip() != ADMIN_SECRET:
         raise HTTPException(status_code=403, detail="Forbidden")
+    if (req.exam_level or "").strip().upper() != "AL":
+        return {"ok": True, "saved": 0, "skipped": "AL only", "total_harvested": db.count_harvested_mcqs()}
     saved = db.save_harvested_mcqs(req.exam_level, req.subject, req.topic, req.branch, req.questions)
     return {"ok": True, "saved": saved, "total_harvested": db.count_harvested_mcqs()}
 
