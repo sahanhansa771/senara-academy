@@ -530,6 +530,7 @@
 #ttArena::-webkit-scrollbar { display: none; width: 0; height: 0; }
 body.tt-open { overflow: hidden !important; }
 
+@keyframes spin { to { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
@@ -703,6 +704,33 @@ body.tt-open { overflow: hidden !important; }
       <div id="ppList" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px;"></div>
     </div>
   </section>
+
+
+  <!-- IN-APP PDF VIEWER MODAL -->
+  <div id="ppViewerModal" style="display:none; position:fixed; inset:0; z-index:9998; background:rgba(7,9,13,.96); flex-direction:column;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 18px; background:#11151d; border-bottom:1px solid rgba(255,255,255,.1); flex-wrap:wrap;">
+      <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+        <span style="font-size:20px;">📄</span>
+        <span id="ppViewerTitle" style="font-weight:700; font-size:15px; color:#f3f4f6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:52vw;">Past Paper.pdf</span>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <a id="ppViewerDlBtn" href="#" download="past_paper.pdf" class="btn-accent" style="display:none; text-decoration:none; padding:8px 14px; font-size:13px;">⬇️ Download PDF</a>
+        <button onclick="closePdfViewer()" style="padding:8px 14px; border-radius:10px; border:1px solid rgba(255,255,255,.15); background:rgba(255,255,255,.06); color:#f3f4f6; font-weight:700; cursor:pointer;">✖️ Close</button>
+      </div>
+    </div>
+
+    <div id="ppViewerBody" style="flex:1; position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden;">
+      <div id="ppViewerLoader" style="text-align:center; padding:30px; max-width:420px;">
+        <div style="width:42px; height:42px; border:3px solid rgba(249,115,22,.25); border-top-color:#f97316; border-radius:50%; margin:0 auto 14px; animation:spin 0.9s linear infinite;"></div>
+        <div id="ppViewerLoadText" style="font-size:15px; font-weight:600; color:#f3f4f6; margin-bottom:10px;">⏳ PDF load වෙමින් පවතී...</div>
+        <div style="height:7px; width:260px; max-width:80vw; margin:0 auto; background:rgba(255,255,255,.08); border-radius:999px; overflow:hidden;">
+          <div id="ppViewerProgBar" style="height:100%; width:15%; background:#f97316; transition:width .25s;"></div>
+        </div>
+      </div>
+      <iframe id="ppViewerFrame" style="display:none; width:100%; height:100%; border:none; background:#1f2937;"></iframe>
+      <div id="ppViewerMsg" style="display:none; text-align:center; padding:28px; max-width:460px;"></div>
+    </div>
+  </div>
 
   <!-- PAPER TIMING TRAINING VIEW -->
   <section id="view-timer" class="view">
@@ -3365,7 +3393,7 @@ async function loadPastPapers(){
             </div>
             <div style="font-weight:700; font-size:14.5px; line-height:1.35;">${escHtml(dispTitle)}</div>
           </div>
-          <a class="btn-accent" href="${dlUrl}" target="_blank" rel="noopener" style="text-align:center; text-decoration:none; padding:9px 12px; font-size:13px;">⬇️ Download PDF</a>
+          <button class="btn-accent" onclick="openPdfViewer(${p.id}, ${JSON.stringify(dispTitle)}, ${JSON.stringify(p.file_name || (dispTitle + '.pdf'))})" style="text-align:center; padding:9px 12px; font-size:13px; width:100%;">👁️ Open / Download PDF</button>
         </div>
       `;
     }).join('');
@@ -3978,6 +4006,116 @@ function ttRenderSummary(partial){
     ${rows}
   `;
 }
+
+let _ppBlobUrl = null;
+let _ppAbort = null;
+
+function closePdfViewer(){
+  if (_ppAbort){ try{ _ppAbort.abort(); }catch(_){} _ppAbort = null; }
+  if (_ppBlobUrl){ URL.revokeObjectURL(_ppBlobUrl); _ppBlobUrl = null; }
+  const modal = $('ppViewerModal');
+  const frame = $('ppViewerFrame');
+  if (frame) frame.src = 'about:blank';
+  if (modal) modal.style.display = 'none';
+  document.body.classList.remove('tt-open');
+}
+
+async function openPdfViewer(pid, title, fileName){
+  closePdfViewer();
+  const modal = $('ppViewerModal');
+  const loader = $('ppViewerLoader');
+  const loadTxt = $('ppViewerLoadText');
+  const progBar = $('ppViewerProgBar');
+  const frame = $('ppViewerFrame');
+  const msgBox = $('ppViewerMsg');
+  const dlBtn = $('ppViewerDlBtn');
+  const titleEl = $('ppViewerTitle');
+
+  if (titleEl) titleEl.textContent = title || fileName || 'Past Paper.pdf';
+  if (dlBtn) dlBtn.style.display = 'none';
+  if (frame) frame.style.display = 'none';
+  if (msgBox) msgBox.style.display = 'none';
+  if (loader) loader.style.display = 'block';
+  if (loadTxt) loadTxt.textContent = '⏳ PDF load වෙමින් පවතී...';
+  if (progBar) progBar.style.width = '12%';
+  if (modal){ modal.style.display = 'flex'; document.body.classList.add('tt-open'); }
+
+  const url = apiUrl('/api/past-papers/' + pid + '/download');
+  const ctrl = new AbortController();
+  _ppAbort = ctrl;
+
+  try{
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (res.status === 413){
+      if (loader) loader.style.display = 'none';
+      if (msgBox){
+        msgBox.style.display = 'block';
+        msgBox.innerHTML = `
+          <div style="font-size:40px; margin-bottom:10px;">📄</div>
+          <h3 style="margin:0 0 8px;">මෙම PDF එක 20 MB ට වඩා විශාලයි</h3>
+          <p style="color:#9ca3af; font-size:14px; line-height:1.6;">Telegram Bot API සීමාව (20 MB) නිසා මෙය Web එකෙන් කෙලින්ම load කළ නොහැක. කරුණාකර Telegram Bot හරහා download කරගන්න.</p>
+          <a class="btn-accent" href="https://t.me/SenaraALOLStudyBot" target="_blank" rel="noopener" style="display:inline-block; margin-top:12px; text-decoration:none; padding:11px 20px;">✈️ @SenaraALOLStudyBot වෙතින් Download කරන්න</a>
+        `;
+      }
+      return;
+    }
+    if (!res.ok){
+      throw new Error('HTTP ' + res.status);
+    }
+
+    const total = parseInt(res.headers.get('Content-Length') || '0', 10) || 0;
+    let received = 0;
+    const chunks = [];
+    if (res.body && res.body.getReader){
+      const reader = res.body.getReader();
+      while (true){
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        received += value.length;
+        const mb = (received / (1024 * 1024)).toFixed(2);
+        if (total > 0){
+          const pct = Math.min(99, Math.round((received / total) * 100));
+          const totMb = (total / (1024 * 1024)).toFixed(2);
+          if (loadTxt) loadTxt.textContent = `⏳ PDF load වෙමින් පවතී... ${pct}% (${mb} / ${totMb} MB)`;
+          if (progBar) progBar.style.width = pct + '%';
+        } else {
+          if (loadTxt) loadTxt.textContent = `⏳ PDF load වෙමින් පවතී... (${mb} MB)`;
+          if (progBar) progBar.style.width = Math.min(90, 20 + Math.round(received / 100000)) + '%';
+        }
+      }
+    } else {
+      const buf = await res.arrayBuffer();
+      chunks.push(new Uint8Array(buf));
+    }
+
+    if (ctrl.signal.aborted) return;
+    if (progBar) progBar.style.width = '100%';
+    const blob = new Blob(chunks, { type: 'application/pdf' });
+    _ppBlobUrl = URL.createObjectURL(blob);
+
+    if (dlBtn){
+      let dlName = (fileName || title || 'Past_Paper').trim();
+      if (!dlName.toLowerCase().endsWith('.pdf')) dlName += '.pdf';
+      dlBtn.href = _ppBlobUrl;
+      dlBtn.download = dlName;
+      dlBtn.style.display = 'inline-block';
+    }
+    if (loader) loader.style.display = 'none';
+    if (frame){
+      frame.src = _ppBlobUrl + '#toolbar=1';
+      frame.style.display = 'block';
+    }
+  }catch(err){
+    if (err && err.name === 'AbortError') return;
+    if (loader) loader.style.display = 'none';
+    if (msgBox){
+      msgBox.style.display = 'block';
+      msgBox.innerHTML = `<div style="color:#fca5a5; font-size:14px;">⚠️ PDF load කිරීමට නොහැකි විය: ${escHtml(err && err.message ? err.message : 'Error')}</div>`;
+    }
+  }
+}
+
 </script>
 </body>
 </html>

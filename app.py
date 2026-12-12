@@ -78,6 +78,7 @@ app.add_middleware(
     allow_credentials=False,  # auth uses Authorization headers, not cookies
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-Admin-Secret", "X-Teacher-Secret"],
+    expose_headers=["Content-Length", "Content-Disposition"],
 )
 
 db.init_db()
