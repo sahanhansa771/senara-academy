@@ -1360,7 +1360,119 @@ function setLang(l){
   if ($('view-papers') && $('view-papers').classList.contains('active')) loadPastPapers();
   if ($('view-timer') && $('view-timer').classList.contains('active')){ populateTtPaperTypes(); }
   if (ACTIVE_QS && ACTIVE_QS.length && Q_IDX < ACTIVE_QS.length && $('view-quiz') && $('view-quiz').classList.contains('active')) renderQ();
+  if (l === 'en') scheduleLiveTranslate();
+  else restoreOrigSinhala();
 }
+
+const _TR_CACHE_KEY = 'senara_en_tr_cache_v1';
+let _TR_CACHE = {};
+try{ _TR_CACHE = JSON.parse(localStorage.getItem(_TR_CACHE_KEY) || '{}') || {}; }catch(_){ _TR_CACHE = {}; }
+const _ORIG_TEXT_NODES = new WeakMap();
+const _ORIG_PH_ATTRS = new WeakMap();
+let _trTimer = null;
+let _trBusy = false;
+
+function _hasSinhala(s){ return /[\u0D80-\u0DFF]/.test(String(s || '')); }
+
+function restoreOrigSinhala(){
+  const roots = [document.querySelector('main'), $('ttArena'), $('ppViewerModal')].filter(Boolean);
+  for (const root of roots){
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = walker.nextNode())){
+      if (_ORIG_TEXT_NODES.has(n)) n.nodeValue = _ORIG_TEXT_NODES.get(n);
+    }
+    root.querySelectorAll('[placeholder]').forEach(el => {
+      if (_ORIG_PH_ATTRS.has(el)) el.setAttribute('placeholder', _ORIG_PH_ATTRS.get(el));
+    });
+  }
+}
+
+function scheduleLiveTranslate(){
+  if (typeof LANG === 'undefined' || LANG !== 'en') return;
+  clearTimeout(_trTimer);
+  _trTimer = setTimeout(runLiveTranslate, 180);
+}
+
+async function runLiveTranslate(){
+  if (typeof LANG === 'undefined' || LANG !== 'en' || _trBusy) return;
+  const roots = [document.querySelector('main'), $('ttArena'), $('ppViewerModal')].filter(Boolean);
+  const textNodes = [];
+  const phEls = [];
+  const toFetch = new Set();
+
+  for (const root of roots){
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = walker.nextNode())){
+      const p = n.parentElement;
+      if (!p) continue;
+      const tag = p.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'CODE' || tag === 'PRE') continue;
+      if (p.closest('[data-lang="si"]')) continue;
+      const val = n.nodeValue;
+      if (!_hasSinhala(val)) continue;
+      const key = val.trim();
+      if (!key) continue;
+      if (!_ORIG_TEXT_NODES.has(n)) _ORIG_TEXT_NODES.set(n, val);
+      if (_TR_CACHE[key]){
+        n.nodeValue = val.replace(key, _TR_CACHE[key]);
+      } else {
+        textNodes.push({ n, val, key });
+        toFetch.add(key);
+      }
+    }
+    root.querySelectorAll('[placeholder]').forEach(el => {
+      const ph = el.getAttribute('placeholder') || '';
+      if (!_hasSinhala(ph)) return;
+      if (!_ORIG_PH_ATTRS.has(el)) _ORIG_PH_ATTRS.set(el, ph);
+      if (_TR_CACHE[ph]) el.setAttribute('placeholder', _TR_CACHE[ph]);
+      else { phEls.push({ el, ph }); toFetch.add(ph); }
+    });
+  }
+
+  const batch = Array.from(toFetch).slice(0, 35);
+  if (!batch.length) return;
+  _trBusy = true;
+  try{
+    const data = await apiJson('/api/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ texts: batch, target: 'en' })
+    });
+    const trs = data.translations || [];
+    batch.forEach((orig, idx) => {
+      if (trs[idx] && trs[idx].trim()) _TR_CACHE[orig] = trs[idx].trim();
+    });
+    try{
+      const keys = Object.keys(_TR_CACHE);
+      if (keys.length > 500){
+        for (const k of keys.slice(0, keys.length - 400)) delete _TR_CACHE[k];
+      }
+      localStorage.setItem(_TR_CACHE_KEY, JSON.stringify(_TR_CACHE));
+    }catch(_){}
+    for (const item of textNodes){
+      if (_TR_CACHE[item.key]) item.n.nodeValue = item.val.replace(item.key, _TR_CACHE[item.key]);
+    }
+    for (const item of phEls){
+      if (_TR_CACHE[item.ph]) item.el.setAttribute('placeholder', _TR_CACHE[item.ph]);
+    }
+  }catch(_){}
+  finally{
+    _trBusy = false;
+    if (toFetch.size > 35 && LANG === 'en') scheduleLiveTranslate();
+  }
+}
+
+(function initTranslateObserver(){
+  const obs = new MutationObserver(() => {
+    if (typeof LANG !== 'undefined' && LANG === 'en') scheduleLiveTranslate();
+  });
+  const mainEl = document.querySelector('main');
+  if (mainEl) obs.observe(mainEl, { childList: true, subtree: true, characterData: true });
+  if ($('ttArena')) obs.observe($('ttArena'), { childList: true, subtree: true, characterData: true });
+  if ($('ppViewerModal')) obs.observe($('ppViewerModal'), { childList: true, subtree: true, characterData: true });
+})();
 
 function go(name){
   if (name === 'cards') name = 'papers';
@@ -1685,7 +1797,7 @@ async function makePlan(){
   try{
     const r = await fetch(apiUrl('/api/study-plan'), {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ exam_level: lvlSel.value, subjects: pSubs.value, exam_date: pDate.value, weak_areas: pWeak.value })
+      body: JSON.stringify({ exam_level: lvlSel.value, subjects: pSubs.value, exam_date: pDate.value, weak_areas: pWeak.value, lang: LANG })
     });
     const d = await r.json();
     out.textContent = r.ok ? d.plan : ('❌ ' + (d.detail || 'Error'));
@@ -3382,6 +3494,7 @@ async function boot(){
 })();
 
 boot();
+if (typeof LANG !== 'undefined' && LANG === 'en') scheduleLiveTranslate();
 
 function escHtml(s){
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

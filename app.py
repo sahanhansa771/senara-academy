@@ -1092,6 +1092,31 @@ def remove_lesson(lesson_id: int, x_teacher_secret: str = Header(""), x_admin_se
 # ---------------- LIVE TELEGRAM BOT Q&A FEED & PERSONAL DASHBOARD ----------------
 
 
+class TranslateReq(BaseModel):
+    texts: List[str]
+    target: str = "en"
+
+
+@app.post("/api/translate")
+async def api_translate(req: TranslateReq, request: Request):
+    _throttle(request, "translate", limit=60, window=600)
+    items = [str(t or "")[:1500] for t in (req.texts or [])[:40]]
+    if not items:
+        return {"translations": []}
+    target_lang = "English" if (req.target or "en").lower().startswith("en") else "Sinhala"
+    prompt = (
+        f"Translate each string in the JSON array below into clear, natural academic {target_lang}.\n"
+        f"Preserve numbers, units, chemical formulas, and emojis. Return ONLY valid JSON: {{\"translations\": [...]}} with the exact same length ({len(items)}).\n"
+        f"Input: {json.dumps(items, ensure_ascii=False)}"
+    )
+    raw = await call_gemini(prompt, json_mode=True, max_tokens=4096)
+    data = _extract_json(raw)
+    tr = data.get("translations") or []
+    if len(tr) < len(items):
+        tr = tr + items[len(tr):]
+    return {"translations": tr[:len(items)]}
+
+
 class TimingPrepareReq(BaseModel):
     exam_level: str = "AL"
     subject: str = "Biology"
