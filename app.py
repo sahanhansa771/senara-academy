@@ -1079,6 +1079,91 @@ def remove_lesson(lesson_id: int, x_teacher_secret: str = Header(""), x_admin_se
 
 # ---------------- LIVE TELEGRAM BOT Q&A FEED & PERSONAL DASHBOARD ----------------
 
+
+class TimingPrepareReq(BaseModel):
+    exam_level: str = "AL"
+    subject: str = "Biology"
+    paper_type: str = "MCQ"
+    paper_id: Optional[int] = None
+    count: int = 10
+    lang: str = "si"
+
+
+@app.post("/api/timing/prepare")
+async def api_timing_prepare(req: TimingPrepareReq, request: Request):
+    _throttle(request, "timing_prepare", limit=20, window=600)
+    exam = (req.exam_level or "AL").strip().upper()
+    if exam not in ("AL", "OL"):
+        exam = "AL"
+    subject = (req.subject or "Biology").strip()[:60]
+    ptype = (req.paper_type or "MCQ").strip()
+    count = max(1, min(int(req.count or 10), 25))
+    lang_label = "Sinhala (සිංහල)" if (req.lang or "si").lower().startswith("si") else "English"
+
+    default_sec = {
+        ("AL", "MCQ"): 144,
+        ("AL", "Structured Essay"): 900,
+        ("AL", "Essay"): 1800,
+        ("OL", "MCQ"): 90,
+        ("OL", "Structured Essay"): 600,
+        ("OL", "Essay"): 1200,
+    }.get((exam, ptype), 144 if "mcq" in ptype.lower() else 900)
+
+    pdf_bytes = None
+    source_label = f"{exam} {subject} — {ptype} (Past Paper Practice)"
+    if req.paper_id and PAST_PAPERS_API_URL:
+        try:
+            async with httpx.AsyncClient(timeout=45.0, follow_redirects=True) as client:
+                r = await client.get(f"{PAST_PAPERS_API_URL}/past-papers/{int(req.paper_id)}/download")
+                if r.status_code == 200 and 1000 < len(r.content) <= 15 * 1024 * 1024:
+                    pdf_bytes = r.content
+                    cd = r.headers.get("content-disposition") or ""
+                    m = re.search(r'filename="?([^"]+)"?', cd)
+                    if m:
+                        source_label = m.group(1).replace(".pdf", "").strip()
+        except Exception:
+            pdf_bytes = None
+
+    if pdf_bytes:
+        prompt = (
+            f"You are analyzing a Sri Lankan {exam} {subject} Past Paper PDF.\n"
+            f"Extract up to {count} real {ptype} questions from this PDF (skip cover page/instructions).\n"
+            f"For each question return JSON object with:\n"
+            f"- q_num (int)\n"
+            f"- question (string, include full stem and any (a),(b),(c) sub-parts cleanly)\n"
+            f"- options (array of strings for MCQ, or [] for Structured Essay / Essay)\n"
+            f"- correct_index (0-based int for MCQ if determinable, else -1)\n"
+            f"- marking_points (concise string of key answer/marking scheme points in {lang_label})\n"
+            f"- recommended_sec (int, realistic Sri Lankan exam time in seconds, default {default_sec})\n"
+            f'Return STRICT JSON: {{"questions": [...]}}'
+        )
+        try:
+            raw = await call_gemini(prompt, image_bytes=pdf_bytes, image_mime="application/pdf", json_mode=True, max_tokens=4096)
+            data = _extract_json(raw)
+            qs = data.get("questions") or []
+            if qs:
+                return {"source_label": source_label, "mode": "pdf", "default_sec": default_sec, "questions": qs[:count]}
+        except Exception:
+            pass
+
+    prompt = (
+        f"Generate {count} authentic Sri Lankan GCE {exam} {subject} ({ptype}) past-paper-standard exam questions in {lang_label}.\n"
+        f"Make them realistic, syllabus-accurate, and formatted like real Sri Lankan Department of Examinations past papers.\n"
+        f"For each question return JSON object with:\n"
+        f"- q_num (int 1..{count})\n"
+        f"- question (string; for Structured Essay or Essay include realistic sub-parts like (a), (b), (c) with marks)\n"
+        f"- options (array of 5 choices for AL MCQ or 4 choices for OL MCQ; empty [] for Structured Essay / Essay)\n"
+        f"- correct_index (0-based int for MCQ, -1 for Structured Essay / Essay)\n"
+        f"- marking_points (concise marking scheme / key answer points in {lang_label})\n"
+        f"- recommended_sec (int, realistic exam seconds per question, around {default_sec})\n"
+        f'Return STRICT JSON: {{"questions": [...]}}'
+    )
+    raw = await call_gemini(prompt, json_mode=True, max_tokens=4096)
+    data = _extract_json(raw)
+    qs = data.get("questions") or []
+    return {"source_label": source_label, "mode": "ai", "default_sec": default_sec, "questions": qs[:count]}
+
+
 class BotLogReq(BaseModel):
     student_name: str = "Student"
     exam_level: str = "AL"
