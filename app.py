@@ -1135,52 +1135,83 @@ def _sl_paper_spec(exam: str, subject: str, ptype: str, req_count: int):
     if exam == "AL":
         if "full paper ii" in pt_l:
             return (
-                12, 900,
-                "Sri Lankan GCE A/L Paper II (3 Hours): Generate EXACTLY 12 questions — "
-                "first 5 questions with section='Part A - Structured Essay (Compulsory)' (recommended_sec=720 each, 100 marks each), "
-                "followed by 7 questions with section='Part B - Essay (Choose 4)' (recommended_sec=1020 each)."
+                10, 1080,
+                "Sri Lankan GCE A/L Paper II (3 Hours, DoE Exact Pattern): Total 10 questions — "
+                "Q1 to Q4 MUST be section='Part A - Structured Essay (Compulsory)' (25 marks each, sub-parts (a),(b),(c) with [marks], recommended_sec=900 each); "
+                "Q5 to Q10 MUST be section='Part B - Essay (Choose 4 of 6)' (150 marks / full essay with structured sub-parts, recommended_sec=1200 each). Use options=[] and correct_index=-1."
             )
         if "structured" in pt_l:
             cnt = min(max(req_count, 1), 10)
-            return (cnt, 720, f"Sri Lankan GCE A/L Paper II Part A (Structured Essay): Generate {cnt} authentic structured questions with sub-parts (a),(b),(c), section='Part A - Structured Essay', recommended_sec=720.")
+            return (
+                cnt, 900,
+                f"Sri Lankan GCE A/L Paper II Part A (Structured Essay, DoE Exact Pattern): Generate {cnt} compulsory structured questions, "
+                "each with numbered sub-parts (a)(i)(ii), (b)(i)(ii), (c) and explicit [marks] totaling 100 marks (15 min = 900s each), "
+                "section='Part A - Structured Essay', options=[], correct_index=-1."
+            )
         if "essay" in pt_l:
             cnt = min(max(req_count, 1), 10)
-            return (cnt, 1020, f"Sri Lankan GCE A/L Paper II Part B (Essay): Generate {cnt} authentic A/L Essay questions, section='Part B - Essay', recommended_sec=1020.")
+            return (
+                cnt, 1200,
+                f"Sri Lankan GCE A/L Paper II Part B (Essay, DoE Exact Pattern): Generate {cnt} authentic A/L Essay questions "
+                "with realistic multi-part sub-questions (a), (b), (c) and [marks] (20-25 min = 1200s each), "
+                "section='Part B - Essay', options=[], correct_index=-1."
+            )
         cnt = min(max(req_count, 1), 50)
-        return (cnt, 144, f"Sri Lankan GCE A/L Paper I (MCQ, 50 Qs / 2 Hours): Generate {cnt} authentic A/L MCQs with EXACTLY 5 options (A-E), section='Paper I - MCQ', recommended_sec=144.")
+        return (
+            cnt, 144,
+            f"Sri Lankan GCE A/L Paper I (MCQ, 50 Qs / 2 Hours, DoE Exact Pattern): Generate {cnt} authentic A/L MCQs with EXACTLY 5 options (1-5). "
+            "Follow real A/L Paper I progression: early questions test core concepts/definitions, middle questions test calculations/graphs/experiments, "
+            "and later questions include A/L style multi-statement (A),(B),(C),(D) combination MCQs ('Which of the above are correct?'). "
+            "section='Paper I - MCQ', recommended_sec=144."
+        )
     else:
         if "maths paper ii" in pt_l or ("math" in sub_l and "paper ii" in pt_l):
             return (
                 12, 900,
-                "Sri Lankan GCE O/L Mathematics Paper II (3 Hours): Generate EXACTLY 12 questions — "
-                "6 questions with section='Part A (Answer 5 of 6)' (10 marks each, recommended_sec=900) and "
-                "6 questions with section='Part B (Answer 5 of 6)' (10 marks each, recommended_sec=900). Use options=[] and correct_index=-1."
+                "Sri Lankan GCE O/L Mathematics Paper II (3 Hours, DoE Exact Pattern): Total 12 questions (10 marks each, recommended_sec=900) — "
+                "Q1 to Q6 MUST be section='Part A (Answer 5 of 6)' covering percentages/interest/mensuration, quadratic/simultaneous equations, graphs/functions, geometry, sets/probability, and statistics/constructions; "
+                "Q7 to Q12 MUST be section='Part B (Answer 5 of 6)' covering arithmetic/geometric progressions, circle/triangle geometry riders, trigonometry/bearings, mensuration (cones/cylinders/spheres), matrices/equations, and grouped data statistics/probability. "
+                "Each question MUST have realistic sub-parts (a), (b), (c) with [marks] totaling 10 marks. Use options=[] and correct_index=-1."
             )
         if "maths paper i" in pt_l or ("math" in sub_l and "paper i" in pt_l):
-            cnt = min(max(req_count, 1), 30)
             return (
-                cnt, 240,
-                f"Sri Lankan GCE O/L Mathematics Paper I (2 Hours): Generate {cnt} questions split into "
-                "Part A (short 2-mark problems, section='Part A - Short Questions', recommended_sec=140) and "
-                "Part B (5 longer 10-mark structured problems, section='Part B - Structured Problems', recommended_sec=600). "
+                30, 240,
+                "Sri Lankan GCE O/L Mathematics Paper I (2 Hours, DoE Exact Pattern): Total 30 questions — "
+                "Q1 to Q25 MUST be section='Part A - Short Questions (2 marks each)' (concise 1-2 step problems in arithmetic, algebra, geometry angles, sets, mensuration, probability, recommended_sec=144 each); "
+                "Q26 to Q30 MUST be section='Part B - Structured Problems (10 marks each)' (5 multi-part (a),(b),(c) problems totaling 10 marks each in fractions/mensuration/pie-charts/Venn-diagrams/tax-or-rates, recommended_sec=720 each). "
                 "Use options=[] and correct_index=-1."
             )
         if "science paper ii" in pt_l or ("science" in sub_l and "paper ii" in pt_l):
             return (
                 9, 800,
-                "Sri Lankan GCE O/L Science Paper II (3 Hours): Generate EXACTLY 9 questions — "
-                "4 compulsory structured questions with section='Part A - Structured Essay (Compulsory)' (recommended_sec=675) and "
-                "5 essay questions with section='Part B - Essay (Answer 3 of 5)' (recommended_sec=900). Use options=[] and correct_index=-1."
+                "Sri Lankan GCE O/L Science Paper II (3 Hours, DoE Exact Pattern): Total 9 questions — "
+                "Q1 to Q4 MUST be section='Part A - Structured Essay (Compulsory, 15 marks each)' (4 structured questions covering Biology, Chemistry, Physics, and Environment/Mix with sub-parts (a),(b),(c) & [marks], recommended_sec=675 each); "
+                "Q5 to Q9 MUST be section='Part B - Essay (Answer 3 of 5, 20 marks each)' (5 essay questions with sub-parts & [marks], recommended_sec=900 each). "
+                "Use options=[] and correct_index=-1."
             )
         if "structured" in pt_l:
             cnt = min(max(req_count, 1), 10)
-            return (cnt, 675, f"Sri Lankan GCE O/L Part A Structured Essay: Generate {cnt} authentic structured questions, section='Part A - Structured Essay', recommended_sec=675.")
+            return (
+                cnt, 675,
+                f"Sri Lankan GCE O/L Paper II Part A (Structured Essay, DoE Exact Pattern): Generate {cnt} compulsory structured questions "
+                "with realistic sub-parts (a), (b), (c) and [marks] (15 marks each, recommended_sec=675), "
+                "section='Part A - Structured Essay', options=[], correct_index=-1."
+            )
         if "essay" in pt_l:
-            cnt = min(max(req_count, 1), 10)
-            return (cnt, 1020, f"Sri Lankan GCE O/L Paper II Essay (7 Questions, Answer 5): Generate {cnt} authentic essay questions, section='Paper II - Essay (Answer 5 of 7)', recommended_sec=1020.")
+            cnt = min(max(req_count, 1), 7)
+            return (
+                cnt, 900,
+                f"Sri Lankan GCE O/L Paper II Part B (Essay, DoE Exact Pattern — 7 Qs, Answer 5): Generate {cnt} authentic O/L Paper II Essay questions "
+                "with sub-parts (a), (b), (c) and [marks] (20 marks each, recommended_sec=900), "
+                "section='Part B - Essay', options=[], correct_index=-1."
+            )
         cnt = min(max(req_count, 1), 40)
-        return (cnt, 90, f"Sri Lankan GCE O/L Paper I (40 MCQs / 1 Hour): Generate {cnt} authentic O/L MCQs with EXACTLY 4 options (A-D), section='Paper I - MCQ', recommended_sec=90.")
-
+        return (
+            cnt, 90,
+            f"Sri Lankan GCE O/L Paper I (MCQ, 40 Qs / 1 Hour, DoE Exact Pattern): Generate {cnt} authentic O/L MCQs with EXACTLY 4 options (1-4). "
+            "Follow real O/L Paper I progression and phrasing (recall, application, calculations/diagrams described clearly, and statement-matching). "
+            "section='Paper I - MCQ', recommended_sec=90."
+        )
 
 @app.post("/api/timing/prepare")
 async def api_timing_prepare(req: TimingPrepareReq, request: Request):
@@ -1324,9 +1355,12 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
             source_label = f"{exam} {subject} — {ptype} (Past Paper Style)"
 
         ctx_block = ("\n\n" + "\n\n".join(ctx_parts) + "\n\n") if ctx_parts else "\n"
+        cur_end = min(count, cur_start + needed - 1)
         prompt = (
-            f"Generate {needed} BRAND-NEW authentic Sri Lankan GCE {exam} {subject} questions in {lang_label}, starting at question number {cur_start} (out of {count}).\n"
-            f"Paper Format Specification: {spec_text}\n"
+            f"Generate EXACTLY {needed} BRAND-NEW authentic Sri Lankan Department of Examinations (DoE) GCE {exam} {subject} questions in {lang_label}, "
+            f"specifically for question numbers q_num = {cur_start} through {cur_end} (out of {count} total).\n"
+            f"STRICT PAST PAPER PATTERN SPECIFICATION:\n{spec_text}\n"
+            f"CRITICAL: Match the EXACT section, mark allocation, sub-part numbering (a)(i)(ii)/(b)/(c), and difficulty level that belong to q_num {cur_start}..{cur_end} in a real Sri Lankan {exam} {subject} Past Paper!\n"
             f"{ctx_block}"
             f"For each question return JSON object with:\n"
             f"- q_num (int)\n"
