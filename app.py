@@ -1313,7 +1313,7 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
                 async with httpx.AsyncClient(timeout=8.0) as client:
                     rr = await client.get(
                         f"{PAST_PAPERS_API_URL}/rag-context",
-                        params={"exam_level": exam, "subject": subject, "paper_type": ptype},
+                        params={"exam_level": exam, "subject": subject, "paper_type": ptype, "start_num": cur_start, "count": count},
                     )
                     if rr.status_code == 200:
                         rag_ctx = rr.json() or {}
@@ -1355,7 +1355,7 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
             f"Generate EXACTLY {needed} BRAND-NEW authentic Sri Lankan Department of Examinations (DoE) GCE {exam} {subject} questions in {lang_label}, "
             f"specifically for question numbers q_num = {cur_start} through {cur_end} (out of {count} total).\n"
             f"STRICT PAST PAPER PATTERN SPECIFICATION:\n{spec_text}\n"
-            f"CRITICAL: Match the EXACT section, mark allocation, sub-part numbering (a)(i)(ii)/(b)/(c), and difficulty level that belong to q_num {cur_start}..{cur_end} in a real Sri Lankan {exam} {subject} Past Paper!\n"
+            f"CRITICAL (50/50 PAST PAPER + SYLLABUS BALANCE):\n- 50% PAST PAPER PATTERN: Match the EXACT section, mark allocation, sub-part numbering (a)(i)(ii)/(b)/(c), phrasing, and difficulty level that belong to q_num {cur_start}..{cur_end} in a real Sri Lankan {exam} {subject} Past Paper.\n- 50% ROUND-ROBIN SYLLABUS COVERAGE: Ground each question across the different Grade/Unit Resource Book excerpts below so the syllabus stays balanced across the paper.\n"
             f"{ctx_block}"
             f"For each question return JSON object with:\n"
             f"- q_num (int)\n"
