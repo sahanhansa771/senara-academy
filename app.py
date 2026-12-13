@@ -1127,6 +1127,7 @@ class TimingPrepareReq(BaseModel):
     force_new: bool = False
     batch_size: Optional[int] = None
     start_num: int = 1
+    seen_questions: List[str] = []
 
 
 def _sl_paper_spec(exam: str, subject: str, ptype: str, req_count: int):
@@ -1229,47 +1230,36 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
 
     pid = int(req.paper_id or 0) or None
     target_this_call = min(batch_size, max(1, count - start_num + 1))
+    seen_set = {re.sub(r"\s+", " ", str(s or "").strip().lower())[:100] for s in (req.seen_questions or []) if str(s or "").strip()}
+    def _q_norm(q):
+        return re.sub(r"\s+", " ", str((q or {}).get("question") or "").strip().lower())[:100]
+
     cached: List[Dict[str, Any]] = []
     if not req.force_new:
-        cached_all = db.get_timing_questions(exam, subject, ptype, lang_code, paper_id=pid, limit=count)
+        raw_cached = db.get_timing_questions(exam, subject, ptype, lang_code, paper_id=pid, limit=max(count * 3, 80))
+        unseen_cached = []
+        for cq in raw_cached:
+            k = _q_norm(cq)
+            if k and k not in seen_set:
+                seen_set.add(k)
+                unseen_cached.append(cq)
+        if len(unseen_cached) >= target_this_call:
+            lbl = (unseen_cached[0].get("source_label") or f"{exam} {subject} — {ptype} (Question Bank)")
+            out_qs = unseen_cached[:target_this_call]
+            for idx_q, qobj in enumerate(out_qs):
+                qobj["q_num"] = start_num + idx_q
+            total_so_far = start_num - 1 + len(out_qs)
+            return {
+                "source_label": lbl,
+                "mode": "bank",
+                "cached": True,
+                "has_more": total_so_far < count,
+                "total_target": count,
+                "default_sec": default_sec,
+                "questions": out_qs,
+            }
         if start_num == 1:
-            cached = cached_all
-            if len(cached) >= count:
-                lbl = (cached[0].get("source_label") or f"{exam} {subject} — {ptype} (Question Bank)")
-                return {
-                    "source_label": lbl,
-                    "mode": "bank",
-                    "cached": True,
-                    "has_more": False,
-                    "total_target": count,
-                    "default_sec": default_sec,
-                    "questions": cached[:count],
-                }
-            if len(cached) >= batch_size:
-                lbl = (cached[0].get("source_label") or f"{exam} {subject} — {ptype} (Question Bank)")
-                return {
-                    "source_label": lbl,
-                    "mode": "bank",
-                    "cached": True,
-                    "has_more": len(cached) < count,
-                    "total_target": count,
-                    "default_sec": default_sec,
-                    "questions": cached[:batch_size],
-                }
-        else:
-            slice_qs = cached_all[start_num - 1 : start_num - 1 + target_this_call]
-            if len(slice_qs) >= target_this_call:
-                lbl = (slice_qs[0].get("source_label") or f"{exam} {subject} — {ptype} (Question Bank)")
-                total_so_far = start_num - 1 + len(slice_qs)
-                return {
-                    "source_label": lbl,
-                    "mode": "bank",
-                    "cached": True,
-                    "has_more": total_so_far < count,
-                    "total_target": count,
-                    "default_sec": default_sec,
-                    "questions": slice_qs,
-                }
+            cached = unseen_cached
 
     needed = max(1, target_this_call - len(cached)) if start_num == 1 else target_this_call
 
@@ -1333,13 +1323,16 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
         book_chunks = rag_ctx.get("book_chunks") or []
         ctx_parts = []
         if pp_sum or pp_samples:
-            pp_lines = [f"- {x.get('year','')} {x.get('paper_type','')} ({x.get('title','')})" for x in pp_sum[:8]]
-            smp_lines = [f"- {str(s)[:260]}" for s in pp_samples[:4]]
+            pp_lines = [f"- {x.get('year','')} {x.get('paper_type','')} ({x.get('title','')})" for x in pp_sum[:40]]
+            smp_lines = [f"- {str(s)[:260]}" for s in pp_samples[:8]]
             ctx_parts.append(
-                "STEP 1 — PAST PAPERS ANALYSIS (match this Sri Lankan exam style, difficulty & structure, DO NOT copy verbatim):\n"
-                + ("Past Papers on record:\n" + "\n".join(pp_lines) + "\n" if pp_lines else "")
+                f"STEP 1 — FULL PAST PAPERS ANALYSIS ({len(pp_sum)} past papers on record; analyze all years/topics/patterns, DO NOT copy verbatim):\n"
+                + ("All Past Papers on record:\n" + "\n".join(pp_lines) + "\n" if pp_lines else "")
                 + ("Sample Past-Paper Question Styles:\n" + "\n".join(smp_lines) if smp_lines else "")
             )
+        avoid_list = [str(s)[:90] for s in (req.seen_questions or [])[:12] if str(s or "").strip()]
+        if avoid_list:
+            ctx_parts.append("DO NOT REPEAT OR PARAPHRASE THESE ALREADY-PRACTICED QUESTIONS:\n" + "\n".join(f"- {a}" for a in avoid_list))
         if book_chunks:
             bk_lines = [
                 f"[{c.get('book_title','Resource Book')} p.{c.get('page_num','')}] {str(c.get('text',''))[:650]}"

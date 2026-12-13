@@ -3768,6 +3768,26 @@ function ttFmtTime(s){
   return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
 }
 
+
+function ttSeenKey(q){
+  return String((q && q.question) || '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 100);
+}
+function ttGetSeenKeys(){
+  try{
+    const arr = JSON.parse(localStorage.getItem('senara_seen_timing_qs') || '[]');
+    return Array.isArray(arr) ? arr.slice(-200) : [];
+  }catch(_){ return []; }
+}
+function ttMarkSeen(qs){
+  if (!Array.isArray(qs) || !qs.length) return;
+  try{
+    const cur = ttGetSeenKeys();
+    const set = new Set(cur);
+    qs.forEach(q => { const k = ttSeenKey(q); if (k) set.add(k); });
+    localStorage.setItem('senara_seen_timing_qs', JSON.stringify([...set].slice(-300)));
+  }catch(_){}
+}
+
 async function startTimingTraining(){
   const btn = $('ttStartBtn');
   const msg = $('ttStatusMsg');
@@ -3792,7 +3812,8 @@ async function startTimingTraining(){
       count,
       batch_size: initialBatch,
       start_num: 1,
-      lang
+      lang,
+      seen_questions: ttGetSeenKeys()
     };
     const data = await apiJson('/api/timing/prepare', {
       method: 'POST',
@@ -3800,6 +3821,7 @@ async function startTimingTraining(){
       body: JSON.stringify(payload)
     });
     const qs = data.questions || [];
+    ttMarkSeen(qs);
     if (!qs.length) throw new Error('ප්‍රශ්න ලබාගැනීමට නොහැකි විය.');
 
     const usePerQSec = TT_MIXED_TYPES.includes(paperType);
@@ -3877,12 +3899,13 @@ async function ttPrefetchLoop(){
           batch_size: bSize,
           start_num: nextStart,
           lang: s.lang,
-          force_new: true
+          seen_questions: ttGetSeenKeys()
         })
       });
       if (s.exited) break;
       const more = data.questions || [];
       if (!more.length) break;
+      ttMarkSeen(more);
       for (const q of more){
         if (s.questions.length >= s.targetCount) break;
         s.questions.push(q);
@@ -4162,8 +4185,13 @@ async function ttDownloadTempPdf(btnEl){
   }).join('');
 
   const fileName = `SENARA_${s.exam}_${s.subject}_${s.paperType}`.replace(/[^a-zA-Z0-9_-]+/g, '_') + '.pdf';
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed; inset:0; z-index:99999; background:rgba(11,14,20,.92); color:#f3f4f6; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:700;';
+  overlay.textContent = tt('⏳ PDF ගොනුව සකසමින් පවතී...', '⏳ Preparing PDF document...');
+  document.body.appendChild(overlay);
+
   const wrap = document.createElement('div');
-  wrap.style.cssText = 'position:fixed; left:-9999px; top:0; width:760px; background:#ffffff; color:#111827; padding:18px; font-family:"Noto Sans Sinhala","Iskoola Pota",system-ui,sans-serif; line-height:1.45; z-index:-1;';
+  wrap.style.cssText = 'position:fixed; left:0; top:0; width:760px; background:#ffffff; color:#111827; padding:18px; font-family:"Noto Sans Sinhala","Iskoola Pota",system-ui,sans-serif; line-height:1.45; z-index:99990;';
   wrap.innerHTML = `
     <div style="border-bottom:2px solid #f97316; padding-bottom:8px; margin-bottom:14px;">
       <h2 style="margin:0 0 4px; font-size:18px; color:#111827;">SENARA Academy — Practice Paper &amp; Answers</h2>
@@ -4180,7 +4208,7 @@ async function ttDownloadTempPdf(btnEl){
         margin: 8,
         filename: fileName,
         image: { type: 'jpeg', quality: 0.94 },
-        html2canvas: { scale: 1.75, useCORS: true, backgroundColor: '#ffffff' },
+        html2canvas: { scale: 1.75, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, windowWidth: 794 },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
       }).from(wrap).outputPdf('blob');
 
@@ -4207,6 +4235,7 @@ async function ttDownloadTempPdf(btnEl){
   }catch(_){}
   finally{
     try{ document.body.removeChild(wrap); }catch(_){}
+    try{ document.body.removeChild(overlay); }catch(_){}
     if (btnEl){ btnEl.disabled = false; btnEl.textContent = origTxt; }
   }
 
