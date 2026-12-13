@@ -4174,65 +4174,120 @@ async function ttDownloadTempPdf(btnEl){
   const origTxt = btnEl ? btnEl.textContent : '';
   if (btnEl){ btnEl.disabled = true; btnEl.textContent = tt('⏳ PDF සකසමින්...', '⏳ Generating PDF...'); }
 
-  const letters = ['A', 'B', 'C', 'D', 'E'];
   let mcqTotal = 0, mcqRight = 0;
-  const qBlocks = s.questions.map((q, i) => {
-    const hasOpts = Array.isArray(q.options) && q.options.length > 0;
-    let userAnsText = '';
-    let rightAnsText = '';
-    if (hasOpts){
+  s.questions.forEach((q, i) => {
+    if (Array.isArray(q.options) && q.options.length > 0){
       mcqTotal++;
-      const ua = s.answers[i];
-      if (ua === q.correct_index) mcqRight++;
-      userAnsText = ua >= 0 ? `${letters[ua] || (ua+1)}. ${escHtml(q.options[ua] || '')}` : tt('පිළිතුරු දී නැත', 'Not answered');
-      rightAnsText = q.correct_index >= 0 ? `${letters[q.correct_index] || (q.correct_index+1)}. ${escHtml(q.options[q.correct_index] || '')}` : '';
-    } else {
-      userAnsText = (s.notes[i] || '').trim() ? escHtml(s.notes[i]) : '—';
+      if (s.answers[i] === q.correct_index) mcqRight++;
     }
-    const optsHtml = hasOpts ? '<ol type="A" style="margin:6px 0 8px 20px; padding-left:14px;">' + q.options.map(o => `<li style="margin:2px 0;">${escHtml(o)}</li>`).join('') + '</ol>' : '';
-    return `
-      <div style="border:1px solid #d1d5db; border-radius:8px; padding:10px 12px; margin-bottom:10px; page-break-inside:avoid; background:#fff;">
-        <div style="display:flex; justify-content:space-between; font-size:11.5px; color:#4b5563; margin-bottom:5px;">
-          <span><b>Question ${i+1}</b>${q.section ? ' • ' + escHtml(q.section) : ''}</span>
-          <span>Time: ${ttFmtTime(s.times[i] || 0)}</span>
-        </div>
-        <div style="font-size:13.5px; font-weight:600; white-space:pre-wrap; margin-bottom:5px; color:#111827;">${escHtml(q.question || '')}</div>
+  });
+
+  const stuName = (localStorage.getItem('senara_stu_name') || 'Student').trim();
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const fileName = `SENARA_${s.exam}_${s.subject}_${s.paperType}`.replace(/[^a-zA-Z0-9_-]+/g, '_') + '.pdf';
+
+  let lastSec = '';
+  const qPaperHtml = s.questions.map((q, i) => {
+    const hasOpts = Array.isArray(q.options) && q.options.length > 0;
+    const sec = (q.section || '').trim();
+    const secHeader = (sec && sec !== lastSec)
+      ? `<div style="margin:14px 0 8px; padding:4px 8px; background:#f3f4f6; border-left:3px solid #111827; font-weight:700; font-size:12.5px; text-transform:uppercase; letter-spacing:.03em; page-break-after:avoid;">${escHtml(sec)}</div>`
+      : '';
+    if (sec) lastSec = sec;
+    const optsHtml = hasOpts
+      ? '<div style="margin:5px 0 2px 18px; display:grid; grid-template-columns:1fr; gap:2px; font-size:12.5px;">' +
+        q.options.map((o, oi) => `<div><b>(${oi + 1})</b> ${escHtml(o)}</div>`).join('') +
+        '</div>'
+      : '';
+    return `${secHeader}
+      <div style="margin-bottom:12px; page-break-inside:avoid;">
+        <div style="font-size:13px; line-height:1.5; color:#111827; white-space:pre-wrap;"><b>${i + 1}.</b> ${escHtml(q.question || '')}</div>
         ${optsHtml}
-        <div style="font-size:12px; background:#f3f4f6; padding:7px 9px; border-radius:6px; margin-top:5px; color:#111827;">
-          <div><b>${tt('ඔබේ පිළිතුර:', 'Your Answer:')}</b> <span style="white-space:pre-wrap;">${userAnsText}</span></div>
-          ${rightAnsText ? `<div style="color:#15803d; margin-top:3px;"><b>${tt('නිවැරදි පිළිතුර:', 'Correct Answer:')}</b> ${rightAnsText}</div>` : ''}
-          ${q.marking_points ? `<div style="color:#374151; margin-top:3px;"><b>Marking Key:</b> ${escHtml(q.marking_points)}</div>` : ''}
-        </div>
       </div>`;
   }).join('');
 
-  const fileName = `SENARA_${s.exam}_${s.subject}_${s.paperType}`.replace(/[^a-zA-Z0-9_-]+/g, '_') + '.pdf';
-  const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed; inset:0; z-index:99999; background:rgba(11,14,20,.92); color:#f3f4f6; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:700;';
-  overlay.textContent = tt('⏳ PDF ගොනුව සකසමින් පවතී...', '⏳ Preparing PDF document...');
-  document.body.appendChild(overlay);
+  const ansHtml = s.questions.map((q, i) => {
+    const hasOpts = Array.isArray(q.options) && q.options.length > 0;
+    let userAns = '—', rightAns = '';
+    if (hasOpts){
+      const ua = s.answers[i];
+      userAns = ua >= 0 ? `(${ua + 1}) ${escHtml(q.options[ua] || '')}` : tt('පිළිතුරු නැත', 'Skipped');
+      rightAns = q.correct_index >= 0 ? `(${q.correct_index + 1}) ${escHtml(q.options[q.correct_index] || '')}` : '';
+    } else {
+      userAns = (s.notes[i] || '').trim() ? escHtml(s.notes[i]) : '—';
+    }
+    return `
+      <div style="border:1px solid #d1d5db; border-radius:6px; padding:8px 10px; margin-bottom:8px; page-break-inside:avoid; font-size:12px; background:#fff;">
+        <div style="display:flex; justify-content:space-between; color:#4b5563; margin-bottom:3px;">
+          <b>Q${i + 1}${q.section ? ' • ' + escHtml(q.section) : ''}</b>
+          <span>⏱️ ${ttFmtTime(s.times[i] || 0)}</span>
+        </div>
+        <div><b>${tt('ඔබේ පිළිතුර:', 'Your Answer:')}</b> <span style="white-space:pre-wrap;">${userAns}</span></div>
+        ${rightAns ? `<div style="color:#15803d; margin-top:2px;"><b>${tt('නිවැරදි පිළිතුර:', 'Correct Answer:')}</b> ${rightAns}</div>` : ''}
+        ${q.marking_points ? `<div style="color:#374151; margin-top:2px;"><b>Marking Key:</b> ${escHtml(q.marking_points)}</div>` : ''}
+      </div>`;
+  }).join('');
 
-  const wrap = document.createElement('div');
-  wrap.style.cssText = 'position:fixed; left:0; top:0; width:760px; background:#ffffff; color:#111827; padding:18px; font-family:"Noto Sans Sinhala","Iskoola Pota",system-ui,sans-serif; line-height:1.45; z-index:99990;';
-  wrap.innerHTML = `
-    <div style="border-bottom:2px solid #f97316; padding-bottom:8px; margin-bottom:14px;">
-      <h2 style="margin:0 0 4px; font-size:18px; color:#111827;">SENARA Academy — Practice Paper &amp; Answers</h2>
-      <div style="font-size:12.5px; color:#4b5563;">${escHtml(s.exam)} ${escHtml(s.subject)} • ${escHtml(s.paperType)} • Total Time: <b>${ttFmtTime(s.totalElapsed)}</b>${mcqTotal ? ` • Score: <b>${mcqRight}/${mcqTotal}</b>` : ''}</div>
+  const oldModal = document.getElementById('ttPdfModal');
+  if (oldModal) oldModal.remove();
+
+  const modal = document.createElement('div');
+  modal.id = 'ttPdfModal';
+  modal.style.cssText = 'position:fixed; inset:0; z-index:99998; background:rgba(11,14,20,.92); display:flex; flex-direction:column; align-items:center; overflow-y:auto; padding:16px 12px;';
+
+  modal.innerHTML = `
+    <div style="width:100%; max-width:794px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px; background:#11151d; border:1px solid rgba(255,255,255,.12); padding:10px 14px; border-radius:12px; color:#f3f4f6;">
+      <div id="ttPdfStatus" style="font-size:13px; font-weight:600;">⏳ ${tt('Exam Paper PDF සකසමින් පවතී...', 'Generating Exam Paper PDF...')}</div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="ttPdfDlNow" type="button" class="btn-accent" style="padding:7px 14px; font-size:12.5px;">⬇️ ${tt('Download PDF', 'Download PDF')}</button>
+        <button id="ttPdfPrintBtn" type="button" class="btn btn-sm" style="padding:7px 12px; font-size:12.5px;">🖨️ ${tt('Print / Save', 'Print / Save')}</button>
+        <button type="button" class="btn btn-sm" onclick="document.getElementById('ttPdfModal').remove()" style="padding:7px 12px; font-size:12.5px;">✕</button>
+      </div>
     </div>
-    ${qBlocks}
+    <div id="ttPdfSheet" style="position:relative; width:100%; max-width:794px; background:#ffffff; color:#111827; padding:26px 28px; box-sizing:border-box; font-family:'Noto Sans Sinhala','Iskoola Pota',system-ui,serif; line-height:1.5; border-radius:6px; box-shadow:0 12px 40px rgba(0,0,0,.5); overflow:hidden;">
+      <div aria-hidden="true" style="position:absolute; inset:0; pointer-events:none; display:flex; flex-direction:column; justify-content:space-around; align-items:center; opacity:0.065; transform:rotate(-30deg) scale(1.2); z-index:0;">
+        <div style="font-size:44px; font-weight:900; letter-spacing:.14em; color:#f97316; white-space:nowrap;">SENARA ACADEMY</div>
+        <div style="font-size:44px; font-weight:900; letter-spacing:.14em; color:#111827; white-space:nowrap;">SENARA ACADEMY</div>
+        <div style="font-size:44px; font-weight:900; letter-spacing:.14em; color:#f97316; white-space:nowrap;">SENARA ACADEMY</div>
+      </div>
+      <div style="position:relative; z-index:1;">
+        <div style="border:2px solid #111827; padding:12px 14px; margin-bottom:16px; text-align:center;">
+          <div style="font-size:11px; font-weight:700; letter-spacing:.12em; color:#f97316; text-transform:uppercase;">SENARA ACADEMY — MODEL EXAMINATION PAPER</div>
+          <div style="font-size:18px; font-weight:800; margin:3px 0; color:#111827;">G.C.E. (${escHtml(s.exam)}) — ${escHtml(s.subject)}</div>
+          <div style="font-size:13.5px; font-weight:700; color:#374151;">${escHtml(s.paperType)}</div>
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:10px; padding-top:8px; border-top:1px solid #d1d5db; font-size:11.5px; color:#374151;">
+            <span><b>Candidate:</b> ${escHtml(stuName)}</span>
+            <span><b>Time Spent:</b> ${ttFmtTime(s.totalElapsed)}</span>
+            ${mcqTotal ? `<span><b>Score:</b> ${mcqRight} / ${mcqTotal}</span>` : ''}
+            <span><b>Date:</b> ${todayStr}</span>
+          </div>
+        </div>
+        ${qPaperHtml}
+        <div style="page-break-before:always; border-top:2px dashed #9ca3af; padding-top:14px; margin-top:18px;">
+          <div style="font-size:15px; font-weight:800; margin-bottom:10px; color:#111827;">📋 Marking Scheme &amp; Your Answers — SENARA Academy</div>
+          ${ansHtml}
+        </div>
+      </div>
+    </div>
   `;
-  document.body.appendChild(wrap);
+  document.body.appendChild(modal);
 
-  try{
-    await _loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js');
-    if (window.html2pdf){
+  const sheet = document.getElementById('ttPdfSheet');
+  const statusEl = document.getElementById('ttPdfStatus');
+
+  async function runDownload(){
+    try{
+      if (statusEl) statusEl.textContent = tt('⏳ PDF download සකසමින්...', '⏳ Building PDF file...');
+      await _loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js');
+      if (!window.html2pdf) throw new Error('PDF library unavailable');
       const pdfBlob = await window.html2pdf().set({
-        margin: 8,
+        margin: [8, 8, 10, 8],
         filename: fileName,
-        image: { type: 'jpeg', quality: 0.94 },
-        html2canvas: { scale: 1.75, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, windowWidth: 794 },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-      }).from(wrap).outputPdf('blob');
+        image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: 1.8, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+      }).from(sheet).outputPdf('blob');
 
       const blobUrl = URL.createObjectURL(pdfBlob);
       const a = document.createElement('a');
@@ -4241,35 +4296,36 @@ async function ttDownloadTempPdf(btnEl){
       a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
-      setTimeout(() => { try{ document.body.removeChild(a); URL.revokeObjectURL(blobUrl); }catch(_){} }, 4000);
+      setTimeout(() => { try{ document.body.removeChild(a); URL.revokeObjectURL(blobUrl); }catch(_){} }, 5000);
 
-      // On mobile/WebView where <a download> is ignored, also offer Share Sheet
       if (navigator.share && navigator.canShare){
         try{
           const fileObj = new File([pdfBlob], fileName, { type: 'application/pdf' });
-          if (navigator.canShare({ files: [fileObj] })){
-            await navigator.share({ files: [fileObj], title: fileName });
-          }
+          if (navigator.canShare({ files: [fileObj] })) await navigator.share({ files: [fileObj], title: fileName });
         }catch(_){}
       }
-      return;
+      if (statusEl) statusEl.textContent = '✅ ' + tt('PDF Download ආරම්භ විය!', 'PDF Download started!');
+    }catch(err){
+      if (statusEl) statusEl.textContent = '⚠️ ' + tt('Auto download අසාර්ථකයි — Print / Save button එක ඔබන්න.', 'Auto download failed — use Print / Save.');
     }
-  }catch(_){}
-  finally{
-    try{ document.body.removeChild(wrap); }catch(_){}
-    try{ document.body.removeChild(overlay); }catch(_){}
-    if (btnEl){ btnEl.disabled = false; btnEl.textContent = origTxt; }
   }
 
-  // Fallback HTML download if offline
-  const htmlBlob = new Blob(['<!doctype html><html><head><meta charset="utf-8"><title>' + escHtml(fileName) + '</title></head><body>' + wrap.innerHTML + '</body></html>'], { type: 'text/html' });
-  const bUrl = URL.createObjectURL(htmlBlob);
-  const a2 = document.createElement('a');
-  a2.href = bUrl;
-  a2.download = fileName.replace(/\.pdf$/i, '.html');
-  document.body.appendChild(a2);
-  a2.click();
-  setTimeout(() => { try{ document.body.removeChild(a2); URL.revokeObjectURL(bUrl); }catch(_){} }, 4000);
+  document.getElementById('ttPdfDlNow').onclick = runDownload;
+  document.getElementById('ttPdfPrintBtn').onclick = () => {
+    const w = window.open('', '_blank', 'width=840,height=900');
+    if (w){
+      w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + escHtml(fileName) + '</title><style>@page{size:A4;margin:10mm;}body{margin:0;background:#fff;}</style></head><body>' + sheet.outerHTML + '<script>setTimeout(()=>window.print(),300)<\/script></body></html>');
+      w.document.close();
+    } else {
+      window.print();
+    }
+  };
+
+  try{
+    await runDownload();
+  } finally {
+    if (btnEl){ btnEl.disabled = false; btnEl.textContent = origTxt; }
+  }
 }
 
 function ttRenderSummary(partial){
