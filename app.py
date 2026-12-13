@@ -1539,6 +1539,75 @@ async def api_list_past_papers(exam_level: str = "", subject: str = "", year: st
 
 
 @app.get("/api/past-papers/{pid}/download")
+
+@app.get("/api/books")
+async def api_list_books(exam_level: str = "", subject: str = "", q: str = ""):
+    if PAST_PAPERS_API_URL:
+        try:
+            async with httpx.AsyncClient(timeout=12) as client:
+                r = await client.get(
+                    f"{PAST_PAPERS_API_URL}/books",
+                    params={"exam_level": exam_level, "subject": subject, "q": q},
+                )
+                if r.status_code == 200:
+                    return r.json()
+        except Exception:
+            pass
+    return {"books": [], "subjects": []}
+
+
+@app.get("/api/books/{bid}/download")
+async def api_download_book(bid: int):
+    if PAST_PAPERS_API_URL:
+        client = httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=15.0), follow_redirects=True)
+        try:
+            req = client.build_request("GET", f"{PAST_PAPERS_API_URL}/books/{bid}/download")
+            r = await client.send(req, stream=True)
+            if r.status_code != 200:
+                body = (await r.aread()).decode("utf-8", errors="ignore")[:300]
+                await r.aclose()
+                await client.aclose()
+                if "400" in body or "bad request" in body.lower() or "too big" in body.lower():
+                    html_msg = """<!doctype html><html lang="si"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Download via Telegram — SENARA Academy</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0e14;color:#f3f4f6;font-family:system-ui,-apple-system,sans-serif;padding:20px;}
+.card{max-width:460px;background:#11151d;border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:26px;text-align:center;}
+h2{margin:0 0 10px;font-size:20px;color:#fbbf24;}p{font-size:14px;line-height:1.6;color:#9ca3af;margin:0 0 18px;}
+a.btn{display:inline-block;background:#f97316;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:10px;}</style></head>
+<body><div class="card"><h2>📄 ගොනුව 20 MB ට වඩා විශාලයි</h2>
+<p>මෙම Resource Book PDF ගොනුව <b>20 MB ට වඩා විශාල</b> නිසා Web හරහා කෙලින්ම download කළ නොහැක.<br><br>කරුණාකර <b>@SenaraALOLStudyBot</b> වෙත ගොස් <code>/books</code> හරහා මෙම පොත ලබාගන්න.</p>
+<a class="btn" href="https://t.me/SenaraALOLStudyBot" target="_blank">🤖 Telegram Bot විවෘත කරන්න</a></div></body></html>"""
+                    return HTMLResponse(content=html_msg, status_code=413)
+                raise HTTPException(status_code=404, detail="Book not found")
+
+            headers = {"Cache-Control": "public, max-age=3600"}
+            if r.headers.get("content-disposition"):
+                headers["Content-Disposition"] = r.headers["content-disposition"]
+            if r.headers.get("content-length"):
+                headers["Content-Length"] = r.headers["content-length"]
+
+            async def _iter_stream():
+                try:
+                    async for chunk in r.aiter_bytes(65536):
+                        yield chunk
+                finally:
+                    await r.aclose()
+                    await client.aclose()
+
+            return StreamingResponse(
+                _iter_stream(),
+                media_type=r.headers.get("content-type", "application/pdf"),
+                headers=headers,
+            )
+        except HTTPException:
+            raise
+        except Exception:
+            try:
+                await client.aclose()
+            except Exception:
+                pass
+    raise HTTPException(status_code=404, detail="Book not found")
+
 async def api_download_past_paper(pid: int):
     if PAST_PAPERS_API_URL:
         client = httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=15.0), follow_redirects=True)

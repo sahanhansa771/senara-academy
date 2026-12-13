@@ -559,6 +559,7 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
   <button class="nav-btn active" data-view="home" onclick="go('home')"><span class="ico">☀️</span><span data-i18n="nav_home">අද</span></button>
   <button class="nav-btn" data-view="quiz" onclick="go('quiz')"><span class="ico">⚡</span><span data-i18n="nav_quiz">ප්‍රශ්න</span></button>
   <button class="nav-btn" data-view="papers" onclick="go('papers')"><span class="ico">📄</span><span data-i18n="nav_papers">ප්‍රශ්න පත්‍ර</span></button>
+  <button class="nav-btn" data-view="books" onclick="go('books')"><span class="ico">📚</span><span data-i18n="nav_books">පොත්</span></button>
   <button class="nav-btn" data-view="timer" onclick="go('timer')"><span class="ico">⏱️</span><span data-i18n="nav_timer">කාල පුහුණුව</span></button>
   <button class="nav-btn" data-view="lessons" onclick="go('lessons')"><span class="ico">🎬</span><span data-i18n="nav_lessons">පාඩම්</span></button>
   <button class="nav-btn" data-view="desk" onclick="go('desk')"><span class="ico">📖</span><span data-i18n="nav_desk">මේසය</span></button>
@@ -717,6 +718,28 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
         <input id="ppSearchIn" placeholder="🔍 සොයන්න (වසර / විෂය / Paper)..." oninput="clearTimeout(window._ppT);window._ppT=setTimeout(loadPastPapers,250)">
       </div>
       <div id="ppList" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px;"></div>
+    </div>
+  </section>
+
+  <!-- RESOURCE BOOKS VIEW -->
+  <section id="view-books" class="view">
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div>
+          <h3 style="margin:0;">📚 Resource Books &amp; Textbooks</h3>
+          <div id="rbCountLbl" style="font-size:13px; color:var(--muted);">විභාගය සහ විෂය තෝරා Resource Books download කරගන්න</div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;" id="rbLvlSeg">
+          <button class="lang-pill active" data-rblvl="AL" onclick="setRbExam('AL')">🎓 A/L</button>
+          <button class="lang-pill" data-rblvl="OL" onclick="setRbExam('OL')">📘 O/L</button>
+          <button class="lang-pill" data-rblvl="" onclick="setRbExam('')">All</button>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-bottom:14px;">
+        <select id="rbSubFilter" onchange="loadResourceBooks()"><option value="">📚 All Subjects</option></select>
+        <input id="rbSearchIn" placeholder="🔍 පොතේ නම / විෂය සොයන්න..." oninput="clearTimeout(window._rbT);window._rbT=setTimeout(loadResourceBooks,250)">
+      </div>
+      <div id="rbList" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px;"></div>
     </div>
   </section>
 
@@ -1317,7 +1340,7 @@ function tt(si, en){ return (typeof LANG !== 'undefined' && LANG === 'en') ? en 
 const I18N = {
   si: {
     greet_sub:'සුභ දවසක්',
-    nav_home:'අද', nav_quiz:'ප්‍රශ්න', nav_papers:'ප්‍රශ්න පත්‍ර', nav_timer:'කාල පුහුණුව', nav_desk:'මේසය', nav_plan:'සැලැස්ම', nav_grader:'ලකුණු', nav_top:'ප්‍රගතිය', nav_lessons:'පාඩම්', nav_teacher:'ගුරු',
+    nav_home:'අද', nav_quiz:'ප්‍රශ්න', nav_papers:'ප්‍රශ්න පත්‍ර', nav_books:'පොත්', nav_timer:'කාල පුහුණුව', nav_desk:'මේසය', nav_plan:'සැලැස්ම', nav_grader:'ලකුණු', nav_top:'ප්‍රගතිය', nav_lessons:'පාඩම්', nav_teacher:'ගුරු',
     slip_kicker:'අද රාත්‍රියේ ස්ලිප්', slip_title:'අද ප්‍රශ්න 5', slip_desc:'මිශ්‍ර ප්‍රශ්න පහක් — ක්ෂණික offline බැංකුවෙන් හෝ AI වලින්. අවසානයේ WhatsApp Score Card එකක්!', slip_btn:'අද පත්‍රය අරඹන්න', pick_sub:'විෂයක් තෝරා ක්ෂණිකව පුහුණු වන්න (Offline Bank + AI)',
     pp_sub:'විභාගය සහ විෂය තෝරා PDF download කරගන්න',
     tt_title:'⏱️ Paper Timing Training (Exam Simulator)', tt_sub:'විභාගය, විෂය සහ Paper වර්ගය තෝරා Fullscreen කාල පුහුණුව අරඹන්න',
@@ -1327,7 +1350,7 @@ const I18N = {
   },
   en: {
     greet_sub:'Good Day',
-    nav_home:'Today', nav_quiz:'Quiz', nav_papers:'Past Papers', nav_timer:'Paper Timer', nav_desk:'Desk', nav_plan:'Plan', nav_grader:'Grader', nav_top:'Progress', nav_lessons:'Lessons', nav_teacher:'Teacher',
+    nav_home:'Today', nav_quiz:'Quiz', nav_papers:'Past Papers', nav_books:'Resource Books', nav_timer:'Paper Timer', nav_desk:'Desk', nav_plan:'Plan', nav_grader:'Grader', nav_top:'Progress', nav_lessons:'Lessons', nav_teacher:'Teacher',
     slip_kicker:"Tonight's Slip", slip_title:'Daily 5 Questions', slip_desc:'Five mixed exam questions from the instant offline bank or live AI — with a shareable Score Card.', slip_btn:'Start Daily Slip', pick_sub:'Choose a subject to practice instantly (Offline Bank + AI)',
     pp_sub:'Select exam and subject to open or download Past Paper PDFs',
     tt_title:'⏱️ Paper Timing Training (Exam Simulator)', tt_sub:'Choose exam, subject and paper type to start fullscreen timed practice',
@@ -1358,6 +1381,7 @@ function setLang(l){
   renderFacts();
   if (typeof fillSubTopics === 'function') try{ fillSubTopics(); }catch(_){}
   if ($('view-papers') && $('view-papers').classList.contains('active')) loadPastPapers();
+  if ($('view-books') && $('view-books').classList.contains('active')) loadResourceBooks();
   if ($('view-timer') && $('view-timer').classList.contains('active')){ populateTtPaperTypes(); }
   if (ACTIVE_QS && ACTIVE_QS.length && Q_IDX < ACTIVE_QS.length && $('view-quiz') && $('view-quiz').classList.contains('active')) renderQ();
   if (l === 'en') scheduleLiveTranslate();
@@ -1488,6 +1512,7 @@ function go(name){
   window.scrollTo({ top: 0 });
   if (name === 'top') loadTop();
   if (name === 'papers') loadPastPapers();
+  if (name === 'books') loadResourceBooks();
   if (name === 'timer') initTimingTab();
   if (FEED_TIMER){ clearInterval(FEED_TIMER); FEED_TIMER = null; }
   if (name === 'desk') { renderFacts(); loadBotFeed(); FEED_TIMER = setInterval(() => loadBotFeed(true), 8000); }
@@ -4265,9 +4290,9 @@ function closePdfViewer(){
   document.body.classList.remove('tt-open');
 }
 
-async function openPdfViewer(pid, title, fileName){
+async function openPdfViewer(pid, title, fileName, customUrl){
   closePdfViewer();
-  const cachedMeta = (window._PP_CACHE && window._PP_CACHE[pid]) || {};
+  const cachedMeta = (!customUrl && window._PP_CACHE && window._PP_CACHE[pid]) || {};
   title = title || cachedMeta.title || ('Past Paper ' + pid);
   fileName = fileName || cachedMeta.file_name || (title + '.pdf');
 
@@ -4296,7 +4321,7 @@ async function openPdfViewer(pid, title, fileName){
   if (progBar) progBar.style.width = '12%';
   if (modal){ modal.style.display = 'flex'; document.body.classList.add('tt-open'); }
 
-  const url = apiUrl('/api/past-papers/' + pid + '/download');
+  const url = customUrl || apiUrl('/api/past-papers/' + pid + '/download');
   const ctrl = new AbortController();
   _ppAbort = ctrl;
 
@@ -4402,6 +4427,70 @@ async function openPdfViewer(pid, title, fileName){
     }
   }
 }
+
+let RB_EXAM = '';
+let RB_INITED = false;
+
+function setRbExam(lvl){
+  RB_EXAM = lvl;
+  document.querySelectorAll('#rbLvlSeg [data-rblvl]').forEach(b => b.classList.toggle('active', b.dataset.rblvl === lvl));
+  if ($('rbSubFilter')) $('rbSubFilter').value = '';
+  loadResourceBooks();
+}
+
+async function loadResourceBooks(){
+  const list = $('rbList');
+  if (!list) return;
+  if (!RB_INITED){
+    RB_INITED = true;
+    RB_EXAM = (typeof EXAM !== 'undefined' && (EXAM === 'AL' || EXAM === 'OL')) ? EXAM : 'AL';
+    document.querySelectorAll('#rbLvlSeg [data-rblvl]').forEach(b => b.classList.toggle('active', b.dataset.rblvl === RB_EXAM));
+  }
+  const subEl = $('rbSubFilter'), qEl = $('rbSearchIn');
+  const curSub = subEl ? subEl.value : '';
+  const q = qEl ? qEl.value.trim() : '';
+  list.innerHTML = `<div style="color:var(--muted); grid-column:1/-1; padding:18px; text-align:center;">⏳ ${tt('Resource Books load වෙමින්...','Loading Resource Books...')}</div>`;
+  try{
+    const qs = new URLSearchParams();
+    if (RB_EXAM) qs.set('exam_level', RB_EXAM);
+    if (curSub) qs.set('subject', curSub);
+    if (q) qs.set('q', q);
+    const data = await apiJson('/api/books?' + qs.toString());
+    if (subEl && Array.isArray(data.subjects)){
+      subEl.innerHTML = `<option value="">📚 ${tt('සියලුම විෂයයන්','All Subjects')}</option>` + data.subjects.map(s => `<option value="${escHtml(s)}">${escHtml(s)}</option>`).join('');
+      if (data.subjects.includes(curSub)) subEl.value = curSub;
+    }
+    const books = data.books || [];
+    if ($('rbCountLbl')) $('rbCountLbl').textContent = books.length ? `${books.length} ${tt('පොත් හමුවිය','books found')}` : tt('තෝරාගත් විෂය සඳහා පොත් නැත','No books found');
+    if (!books.length){
+      list.innerHTML = `<div style="color:var(--muted); grid-column:1/-1; padding:24px; text-align:center;">📭 ${tt('මෙම තේරීම සඳහා Resource Books තවම නොමැත.','No Resource Books found for this filter.')}</div>`;
+      return;
+    }
+    window._RB_CACHE = window._RB_CACHE || {};
+    list.innerHTML = books.map(b => {
+      const dlUrl = apiUrl('/api/books/' + b.id + '/download');
+      const dispTitle = (b.title || b.file_name || ('Book #' + b.id)).replace(/\.pdf$/i, '').trim();
+      window._RB_CACHE[b.id] = { title: dispTitle, file_name: b.file_name || (dispTitle + '.pdf'), url: dlUrl };
+      const lvlBadge = (b.exam_level || '').toUpperCase() === 'OL' ? 'O/L' : 'A/L';
+      return `<div class="card" style="padding:14px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; border:1px solid rgba(255,255,255,.08); border-radius:14px; background:rgba(255,255,255,.02);">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+            <span style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:99px; background:rgba(249,115,22,.16); color:#fb923c;">${escHtml(lvlBadge)} • ${escHtml(b.subject || '')}</span>
+            ${b.pages ? `<span style="font-size:11px; color:var(--muted);">${escHtml(b.pages)}p</span>` : ''}
+          </div>
+          <div style="font-weight:700; font-size:14.5px; line-height:1.35;">${escHtml(dispTitle)}</div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-sm" style="flex:1; background:rgba(59,130,246,.16); color:#93c5fd; border:1px solid rgba(59,130,246,.35);" onclick="var m=window._RB_CACHE[${b.id}]||{}; openPdfViewer('book_${b.id}', m.title, m.file_name, m.url)">👁️ ${tt('කියවන්න','View')}</button>
+          <a class="btn btn-sm btn-accent" style="flex:1; text-align:center; text-decoration:none;" href="${dlUrl}" target="_blank" download>⬇️ ${tt('Download','Download')}</a>
+        </div>
+      </div>`;
+    }).join('');
+  }catch(e){
+    list.innerHTML = `<div style="color:#fca5a5; grid-column:1/-1; padding:18px; text-align:center;">⚠️ ${tt('Resource Books load කිරීමට නොහැකි විය.','Failed to load Resource Books.')}</div>`;
+  }
+}
+
 </script>
 </body>
 </html>
