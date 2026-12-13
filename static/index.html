@@ -735,7 +735,13 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
           <button class="lang-pill" data-rblvl="" onclick="setRbExam('')">All</button>
         </div>
       </div>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-bottom:14px;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:14px;">
+        <select id="rbMedFilter" onchange="loadResourceBooks()">
+          <option value="">🌐 All Mediums</option>
+          <option value="English">🇬🇧 English Medium</option>
+          <option value="Sinhala">🇱🇰 Sinhala Medium</option>
+          <option value="Tamil">🇱🇰 Tamil Medium</option>
+        </select>
         <select id="rbSubFilter" onchange="loadResourceBooks()"><option value="">📚 All Subjects</option></select>
         <input id="rbSearchIn" placeholder="🔍 පොතේ නම / විෂය සොයන්න..." oninput="clearTimeout(window._rbT);window._rbT=setTimeout(loadResourceBooks,250)">
       </div>
@@ -4431,6 +4437,28 @@ async function openPdfViewer(pid, title, fileName, customUrl){
 let RB_EXAM = '';
 let RB_INITED = false;
 
+function detectBookMedium(b){
+  if (b && b.medium) return b.medium;
+  const s = `${b && b.title || ''} ${b && b.file_name || ''}`;
+  if (/sinhala|සිංහල|[\u0D80-\u0DFF]/i.test(s)) return 'Sinhala';
+  if (/tamil|දෙමළ|[\u0B80-\u0BFF]/i.test(s)) return 'Tamil';
+  return 'English';
+}
+
+function formatBookTitle(b){
+  let t = String((b && (b.title || b.file_name)) || ('Book #' + (b && b.id || ''))).trim();
+  t = t.replace(/\.(pdf|docx?)$/i, '');
+  t = t.replace(/^(?:AL|OL)_[A-Za-z]+_\d+_/i, '');
+  t = t.replace(/^(?:AL|OL)_/i, '');
+  const sub = String(b && b.subject || '').trim().replace(/\s+/g, '_');
+  if (sub && t.toLowerCase().startsWith(sub.toLowerCase() + '_')) t = t.slice(sub.length + 1);
+  t = t.replace(/\bG(10|11)_/gi, 'Grade $1 — ');
+  t = t.replace(/\bGrade(10|11)_/gi, 'Grade $1 — ');
+  t = t.replace(/\bCh(\d+)_/gi, 'Ch $1: ');
+  t = t.replace(/[_]+/g, ' ').replace(/\s+-\s+/g, ' — ').replace(/\s{2,}/g, ' ').trim();
+  return t || String(b && b.title || 'Book');
+}
+
 function setRbExam(lvl){
   RB_EXAM = lvl;
   document.querySelectorAll('#rbLvlSeg [data-rblvl]').forEach(b => b.classList.toggle('active', b.dataset.rblvl === lvl));
@@ -4446,7 +4474,8 @@ async function loadResourceBooks(){
     RB_EXAM = (typeof EXAM !== 'undefined' && (EXAM === 'AL' || EXAM === 'OL')) ? EXAM : 'AL';
     document.querySelectorAll('#rbLvlSeg [data-rblvl]').forEach(b => b.classList.toggle('active', b.dataset.rblvl === RB_EXAM));
   }
-  const subEl = $('rbSubFilter'), qEl = $('rbSearchIn');
+  const medEl = $('rbMedFilter'), subEl = $('rbSubFilter'), qEl = $('rbSearchIn');
+  const curMed = medEl ? medEl.value : '';
   const curSub = subEl ? subEl.value : '';
   const q = qEl ? qEl.value.trim() : '';
   list.innerHTML = `<div style="color:var(--muted); grid-column:1/-1; padding:18px; text-align:center;">⏳ ${tt('Resource Books load වෙමින්...','Loading Resource Books...')}</div>`;
@@ -4460,7 +4489,8 @@ async function loadResourceBooks(){
       subEl.innerHTML = `<option value="">📚 ${tt('සියලුම විෂයයන්','All Subjects')}</option>` + data.subjects.map(s => `<option value="${escHtml(s)}">${escHtml(s)}</option>`).join('');
       if (data.subjects.includes(curSub)) subEl.value = curSub;
     }
-    const books = data.books || [];
+    let books = (data.books || []).map(b => ({ ...b, _medium: detectBookMedium(b) }));
+    if (curMed) books = books.filter(b => b._medium === curMed);
     if ($('rbCountLbl')) $('rbCountLbl').textContent = books.length ? `${books.length} ${tt('පොත් හමුවිය','books found')}` : tt('තෝරාගත් විෂය සඳහා පොත් නැත','No books found');
     if (!books.length){
       list.innerHTML = `<div style="color:var(--muted); grid-column:1/-1; padding:24px; text-align:center;">📭 ${tt('මෙම තේරීම සඳහා Resource Books තවම නොමැත.','No Resource Books found for this filter.')}</div>`;
@@ -4469,28 +4499,26 @@ async function loadResourceBooks(){
     window._RB_CACHE = window._RB_CACHE || {};
     list.innerHTML = books.map(b => {
       const dlUrl = apiUrl('/api/books/' + b.id + '/download');
-      const dispTitle = (b.title || b.file_name || ('Book #' + b.id)).replace(/\.pdf$/i, '').trim();
+      const dispTitle = formatBookTitle(b);
       window._RB_CACHE[b.id] = { title: dispTitle, file_name: b.file_name || (dispTitle + '.pdf'), url: dlUrl };
       const lvlBadge = (b.exam_level || '').toUpperCase() === 'OL' ? 'O/L' : 'A/L';
-      return `<div class="card" style="padding:14px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; border:1px solid rgba(255,255,255,.08); border-radius:14px; background:rgba(255,255,255,.02);">
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-            <span style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:99px; background:rgba(249,115,22,.16); color:#fb923c;">${escHtml(lvlBadge)} • ${escHtml(b.subject || '')}</span>
-            ${b.pages ? `<span style="font-size:11px; color:var(--muted);">${escHtml(b.pages)}p</span>` : ''}
+      return `<div style="background:rgba(255,255,255,.03); border:1px solid var(--border); border-radius:14px; padding:14px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; min-width:0; overflow:hidden;">
+        <div style="min-width:0;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+            <span style="font-size:11px; font-weight:700; padding:3px 8px; border-radius:999px; background:rgba(249,115,22,.16); color:#fb923c;">${escHtml(lvlBadge)}</span>
+            <span style="font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px; background:rgba(255,255,255,.07); color:var(--text);">${escHtml(b.subject || '')}</span>
+            <span style="font-size:11px; padding:3px 8px; border-radius:999px; background:rgba(56,189,248,.14); color:#7dd3fc;">${escHtml(b._medium)}</span>
+            ${b.pages ? `<span style="font-size:11px; padding:3px 8px; border-radius:999px; background:rgba(255,255,255,.06); color:var(--muted);">${escHtml(b.pages)}p</span>` : ''}
           </div>
-          <div style="font-weight:700; font-size:14.5px; line-height:1.35;">${escHtml(dispTitle)}</div>
+          <div style="font-weight:700; font-size:14.5px; line-height:1.38; overflow-wrap:anywhere; word-break:break-word;">${escHtml(dispTitle)}</div>
         </div>
-        <div style="display:flex; gap:8px;">
-          <button type="button" class="btn btn-sm" style="flex:1; background:rgba(59,130,246,.16); color:#93c5fd; border:1px solid rgba(59,130,246,.35);" onclick="var m=window._RB_CACHE[${b.id}]||{}; openPdfViewer('book_${b.id}', m.title, m.file_name, m.url)">👁️ ${tt('කියවන්න','View')}</button>
-          <a class="btn btn-sm btn-accent" style="flex:1; text-align:center; text-decoration:none;" href="${dlUrl}" target="_blank" download>⬇️ ${tt('Download','Download')}</a>
-        </div>
+        <button type="button" class="btn btn-sm" style="width:100%; justify-content:center;" onclick="var m=window._RB_CACHE[${b.id}]||{}; openPdfViewer('book_${b.id}', m.title, m.file_name, m.url)">📖 ${tt('බලන්න / Download','Open / Download')}</button>
       </div>`;
     }).join('');
   }catch(e){
     list.innerHTML = `<div style="color:#fca5a5; grid-column:1/-1; padding:18px; text-align:center;">⚠️ ${tt('Resource Books load කිරීමට නොහැකි විය.','Failed to load Resource Books.')}</div>`;
   }
 }
-
 </script>
 </body>
 </html>
