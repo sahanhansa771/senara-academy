@@ -1470,8 +1470,10 @@ async function runLiveTranslate(){
   });
   const mainEl = document.querySelector('main');
   if (mainEl) obs.observe(mainEl, { childList: true, subtree: true, characterData: true });
-  if ($('ttArena')) obs.observe($('ttArena'), { childList: true, subtree: true, characterData: true });
-  if ($('ppViewerModal')) obs.observe($('ppViewerModal'), { childList: true, subtree: true, characterData: true });
+  const ttAr = document.getElementById('ttArena');
+  if (ttAr) obs.observe(ttAr, { childList: true, subtree: true, characterData: true });
+  const ppVm = document.getElementById('ppViewerModal');
+  if (ppVm) obs.observe(ppVm, { childList: true, subtree: true, characterData: true });
 })();
 
 function go(name){
