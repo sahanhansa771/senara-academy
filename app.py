@@ -1197,33 +1197,49 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
     batch_size = max(1, min(int(req.batch_size), 15)) if req.batch_size else count
 
     pid = int(req.paper_id or 0) or None
-    cached: List[Dict[str, Any]] = []
-    if start_num == 1 and not req.force_new:
-        cached = db.get_timing_questions(exam, subject, ptype, lang_code, paper_id=pid, limit=count)
-        if len(cached) >= count:
-            lbl = (cached[0].get("source_label") or f"{exam} {subject} — {ptype} (Question Bank)")
-            return {
-                "source_label": lbl,
-                "mode": "bank",
-                "cached": True,
-                "has_more": False,
-                "total_target": count,
-                "default_sec": default_sec,
-                "questions": cached[:count],
-            }
-        if len(cached) >= batch_size:
-            lbl = (cached[0].get("source_label") or f"{exam} {subject} — {ptype} (Question Bank)")
-            return {
-                "source_label": lbl,
-                "mode": "bank",
-                "cached": True,
-                "has_more": len(cached) < count,
-                "total_target": count,
-                "default_sec": default_sec,
-                "questions": cached[:batch_size],
-            }
-
     target_this_call = min(batch_size, max(1, count - start_num + 1))
+    cached: List[Dict[str, Any]] = []
+    if not req.force_new:
+        cached_all = db.get_timing_questions(exam, subject, ptype, lang_code, paper_id=pid, limit=count)
+        if start_num == 1:
+            cached = cached_all
+            if len(cached) >= count:
+                lbl = (cached[0].get("source_label") or f"{exam} {subject} — {ptype} (Question Bank)")
+                return {
+                    "source_label": lbl,
+                    "mode": "bank",
+                    "cached": True,
+                    "has_more": False,
+                    "total_target": count,
+                    "default_sec": default_sec,
+                    "questions": cached[:count],
+                }
+            if len(cached) >= batch_size:
+                lbl = (cached[0].get("source_label") or f"{exam} {subject} — {ptype} (Question Bank)")
+                return {
+                    "source_label": lbl,
+                    "mode": "bank",
+                    "cached": True,
+                    "has_more": len(cached) < count,
+                    "total_target": count,
+                    "default_sec": default_sec,
+                    "questions": cached[:batch_size],
+                }
+        else:
+            slice_qs = cached_all[start_num - 1 : start_num - 1 + target_this_call]
+            if len(slice_qs) >= target_this_call:
+                lbl = (slice_qs[0].get("source_label") or f"{exam} {subject} — {ptype} (Question Bank)")
+                total_so_far = start_num - 1 + len(slice_qs)
+                return {
+                    "source_label": lbl,
+                    "mode": "bank",
+                    "cached": True,
+                    "has_more": total_so_far < count,
+                    "total_target": count,
+                    "default_sec": default_sec,
+                    "questions": slice_qs,
+                }
+
     needed = max(1, target_this_call - len(cached)) if start_num == 1 else target_this_call
 
     pdf_bytes = None
@@ -1268,9 +1284,50 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
 
     if not new_qs:
         cur_start = start_num + len(cached) if start_num == 1 else start_num
+        rag_ctx = {}
+        if PAST_PAPERS_API_URL:
+            try:
+                async with httpx.AsyncClient(timeout=8.0) as client:
+                    rr = await client.get(
+                        f"{PAST_PAPERS_API_URL}/rag-context",
+                        params={"exam_level": exam, "subject": subject, "paper_type": ptype},
+                    )
+                    if rr.status_code == 200:
+                        rag_ctx = rr.json() or {}
+            except Exception:
+                rag_ctx = {}
+
+        pp_sum = rag_ctx.get("past_papers_summary") or []
+        pp_samples = rag_ctx.get("sample_exam_questions") or []
+        book_chunks = rag_ctx.get("book_chunks") or []
+        ctx_parts = []
+        if pp_sum or pp_samples:
+            pp_lines = [f"- {x.get('year','')} {x.get('paper_type','')} ({x.get('title','')})" for x in pp_sum[:8]]
+            smp_lines = [f"- {str(s)[:260]}" for s in pp_samples[:4]]
+            ctx_parts.append(
+                "STEP 1 — PAST PAPERS ANALYSIS (match this Sri Lankan exam style, difficulty & structure, DO NOT copy verbatim):\n"
+                + ("Past Papers on record:\n" + "\n".join(pp_lines) + "\n" if pp_lines else "")
+                + ("Sample Past-Paper Question Styles:\n" + "\n".join(smp_lines) if smp_lines else "")
+            )
+        if book_chunks:
+            bk_lines = [
+                f"[{c.get('book_title','Resource Book')} p.{c.get('page_num','')}] {str(c.get('text',''))[:650]}"
+                for c in book_chunks[:5]
+            ]
+            ctx_parts.append(
+                "STEP 2 — OFFICIAL RESOURCE BOOK / TEXTBOOK EXCERPTS (ground the brand-new questions in these syllabus concepts):\n"
+                + "\n\n".join(bk_lines)
+            )
+            source_label = f"{exam} {subject} — {ptype} (Past Papers + Resource Books)"
+            mode = "rag"
+        elif pp_sum or pp_samples:
+            source_label = f"{exam} {subject} — {ptype} (Past Paper Style)"
+
+        ctx_block = ("\n\n" + "\n\n".join(ctx_parts) + "\n\n") if ctx_parts else "\n"
         prompt = (
-            f"Generate {needed} authentic Sri Lankan GCE {exam} {subject} questions in {lang_label}, starting at question number {cur_start} (out of {count}).\n"
+            f"Generate {needed} BRAND-NEW authentic Sri Lankan GCE {exam} {subject} questions in {lang_label}, starting at question number {cur_start} (out of {count}).\n"
             f"Paper Format Specification: {spec_text}\n"
+            f"{ctx_block}"
             f"For each question return JSON object with:\n"
             f"- q_num (int)\n"
             f"- section (string matching the paper section)\n"
