@@ -779,13 +779,21 @@ def get_leaderboard(limit: int = 20) -> List[Dict[str, Any]]:
     return rows
 
 
-def get_student_status(student_key: str) -> Dict[str, Any]:
+def get_student_status(student_key: str = "", sync_code: str = "") -> Dict[str, Any]:
     s_key = (student_key or "").strip()[:64]
-    if not s_key:
-        return {"is_pro": False, "pro_until": "", "latest_request": None}
-    user = _exec("SELECT is_pro, pro_until, sync_code FROM users WHERE student_key = ?", (s_key,), "one")
-    req = _exec("SELECT id, status, created_at FROM pro_requests WHERE student_key = ? ORDER BY id DESC LIMIT 1",
-                (s_key,), "one")
+    sc = (sync_code or "").strip().upper()[:32]
+    if not s_key and not sc:
+        return {"is_pro": False, "pro_until": "", "sync_code": "", "latest_request": None}
+    user = None
+    if s_key:
+        user = _exec("SELECT student_key, is_pro, pro_until, sync_code FROM users WHERE student_key = ?", (s_key,), "one")
+    if (not user or not pro_active(user.get("is_pro"), user.get("pro_until"))) and sc:
+        u2 = _exec("SELECT student_key, is_pro, pro_until, sync_code FROM users WHERE UPPER(sync_code) = ? ORDER BY is_pro DESC, pro_until DESC LIMIT 1", (sc,), "one")
+        if u2:
+            user = u2
+            if not s_key:
+                s_key = u2.get("student_key") or ""
+    req = _exec("SELECT id, status, created_at FROM pro_requests WHERE student_key = ? ORDER BY id DESC LIMIT 1", (s_key,), "one") if s_key else None
     active = bool(user) and pro_active(user["is_pro"], user["pro_until"])
     ai_used = get_ai_daily_used(s_key)
     return {

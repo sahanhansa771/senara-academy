@@ -804,8 +804,8 @@ def teacher_revoke_student(student_key: str, teacher=Depends(_current_teacher)):
 
 
 @app.get("/api/student/status")
-def student_status(student_key: str = ""):
-    return {"ok": True, **db.get_student_status(student_key)}
+def student_status(student_key: str = "", sync_code: str = ""):
+    return {"ok": True, **db.get_student_status(student_key, sync_code=sync_code)}
 
 
 @app.get("/api/pro/info")
