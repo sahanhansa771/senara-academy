@@ -1074,8 +1074,20 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
     <div class="panel">
       <h3 style="margin:0 0 8px;">⭐ SENARA Academy Pro (Rs. <span id="proPrice">490</span> / මාසයකට)</h3>
       <div id="proStatus"></div>
-      <p style="color:var(--muted); font-size:14px; line-height:1.7;">Unlimited AI Photo Marking, Past-Paper Packs සහ 3D AI Avatar සඳහා. පියවර 3යි: <strong>1)</strong> පහත ගිණුමට මුදල් ගෙවන්න <strong>2)</strong> Slip එකේ photo එක upload කරන්න <strong>3)</strong> Admin පරීක්ෂා කළ පසු දින 30ක් Pro unlock වේ.</p>
-      <div id="payInfo" class="pre-box" style="margin-top:0;" hidden></div>
+      <p style="color:var(--muted); font-size:14px; line-height:1.7;">Past-Paper Packs, Mistake Bank, Unlimited Timing Practice සහ 3D AI Avatar සඳහා. පියවර 3යි: <strong>1)</strong> පහත ගිණුමට මුදල් ගෙවන්න <strong>2)</strong> Slip එකේ photo එක upload කරන්න <strong>3)</strong> Admin පරීක්ෂා කළ පසු දින 30ක් Pro unlock වේ.</p>
+      <div id="payInfoCard" class="lock-box" style="margin:10px 0 14px; border-color:rgba(249,115,22,.4); background:rgba(249,115,22,.06);">
+        <div style="font-weight:700; margin-bottom:8px; color:var(--text);">🏦 Bank Deposit / Transfer Details</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; font-size:13.5px; line-height:1.5;">
+          <div><span class="muted">Bank:</span> <strong id="payBankName">People's Bank</strong></div>
+          <div><span class="muted">Branch:</span> <strong id="payBankBranch">Pelmadulla</strong></div>
+          <div><span class="muted">Account Name:</span> <strong id="payAccName">S.J.J. Sahan Hansanayana Jayalath</strong></div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span><span class="muted">Account No:</span> <code id="payAccNo" style="font-size:14.5px; font-weight:700; color:var(--accent);">160200110095866</code></span>
+            <button type="button" class="btn-ghost btn-sm" onclick="copyProAccount()">📋 Copy</button>
+          </div>
+        </div>
+        <div id="payInfo" class="muted small" style="margin-top:8px; white-space:pre-line;" hidden></div>
+      </div>
       <div class="grid2" style="margin-top:14px;">
         <div><label for="proName">ඔබේ නම</label><input id="proName" placeholder="ඔබේ නම" autocomplete="name"></div>
         <div><label for="proPhone">WhatsApp / Phone</label><input id="proPhone" placeholder="07X XXX XXXX" inputmode="tel" autocomplete="tel"></div>
@@ -1163,6 +1175,20 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
             <button class="btn-ghost btn-sm" onclick="adminLogout()">Sign out</button>
           </div>
         </div>
+      </div>
+
+      <div class="panel">
+        <div class="row-between" style="margin-bottom:8px;">
+          <h4 style="margin:0;">💳 Pro Bank Slip Requests <span id="admProPendBadge" class="badge paid" style="display:none;margin-left:6px;">0</span></h4>
+        </div>
+        <div id="admProSlipPreview" class="lock-box" hidden style="margin-bottom:12px;">
+          <div class="row-between" style="margin-bottom:8px;">
+            <strong id="admProSlipTitle">Slip Preview</strong>
+            <button class="btn-ghost btn-sm" type="button" onclick="$('admProSlipPreview').hidden=true">✕ Close</button>
+          </div>
+          <img id="admProSlipImg" alt="Bank Slip" style="max-width:100%; max-height:420px; border-radius:8px; display:block;">
+        </div>
+        <div id="admProList" class="small"></div>
       </div>
 
       <div class="panel">
@@ -2134,13 +2160,29 @@ async function refreshProStatus(){
   }catch(_){ return null; }
 }
 
+function copyProAccount(){
+  const no = ($('payAccNo')?.textContent || '160200110095866').trim();
+  navigator.clipboard?.writeText(no);
+  toast('Account No copied: ' + no, 'ok');
+}
+
 async function loadProView(){
   if (!$('proName').value) $('proName').value = ($('qName').value && $('qName').value !== 'Student') ? $('qName').value : '';
   const [info, st] = await Promise.all([apiJson('/api/pro/info').catch(() => null), refreshProStatus()]);
   if (info){
     $('proPrice').textContent = info.price || '490';
+    if (info.bank){
+      if (info.bank.bank) $('payBankName').textContent = info.bank.bank;
+      if (info.bank.branch) $('payBankBranch').textContent = info.bank.branch;
+      if (info.bank.account_name) $('payAccName').textContent = info.bank.account_name;
+      if (info.bank.account_number) $('payAccNo').textContent = info.bank.account_number;
+    }
     const pi = $('payInfo');
-    pi.hidden = !info.instructions; pi.textContent = info.instructions || '';
+    if (pi){
+      const extra = (info.instructions || '').trim();
+      pi.hidden = !extra || extra.includes('160200110095866');
+      pi.textContent = extra;
+    }
   }
   const box = $('proStatus');
   if (!st){ box.innerHTML = ''; return; }
@@ -2760,6 +2802,32 @@ async function loadAdminOverview(){
   const q = ($('admStuSearch')?.value || '').trim();
   const d = await apiJson('/api/admin/overview' + (q ? '?q=' + encodeURIComponent(q) : ''), { headers: { 'X-Admin-Secret': sec } });
   $('tAuth').hidden = true; $('tDash').hidden = true; $('adminDash').hidden = false;
+  const pros = d.pro_requests || [];
+  const pendCount = pros.filter(r => r.status === 'pending').length;
+  const pBadge = $('admProPendBadge');
+  if (pBadge){ pBadge.style.display = pendCount ? 'inline-block' : 'none'; pBadge.textContent = pendCount + ' pending'; }
+  if ($('admProList')){
+    $('admProList').innerHTML = pros.length ? pros.map(r => `
+      <div class="row-between" style="padding:9px 10px;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap;">
+        <div>
+          <strong>Slip #${r.id}</strong> · <strong>${esc(r.display_name || 'Student')}</strong>
+          <span class="badge ${r.status === 'approved' ? 'pro' : (r.status === 'pending' ? 'paid' : '')}" style="margin-left:6px;">
+            ${r.status === 'approved' ? '✅ Approved' : (r.status === 'rejected' ? '❌ Rejected' : '⏳ Pending')}
+          </span>
+          <div class="muted" style="font-size:12px;margin-top:3px;">
+            Web ID: <code>${esc(r.student_key)}</code>
+            ${r.phone ? ` · 📞 ${esc(r.phone)}` : ''}
+            ${r.note ? ` · 📝 ${esc(r.note)}` : ''}
+            ${r.created_at ? ` · ${esc(String(r.created_at).slice(0, 16))}` : ''}
+          </div>
+        </div>
+        <div class="row" style="gap:6px;">
+          ${r.has_slip ? `<button class="btn-ghost btn-sm" type="button" onclick="adminViewProSlip(${r.id})">🖼️ Slip බලන්න</button>` : ''}
+          ${r.status !== 'approved' ? `<button class="btn-accent btn-sm" type="button" onclick="adminApprovePro(${r.id})">✅ Approve (30d)</button>` : ''}
+          ${r.status === 'pending' ? `<button class="btn-ghost btn-sm" type="button" onclick="adminRejectPro(${r.id})">❌ Reject</button>` : ''}
+        </div>
+      </div>`).join('') : '<div class="muted">තවම Pro slip requests ලැබී නැත.</div>';
+  }
   const invs = d.invites || [];
   $('admInvList').innerHTML = invs.length ? invs.map(i => `
     <div class="row-between" style="padding:8px 10px;border-bottom:1px solid var(--line);gap:8px;">
@@ -2811,6 +2879,32 @@ async function adminCreateInvite(){
     await loadAdminOverview();
   }catch(err){ toast(err.message, 'err'); }
   finally{ busy(btn, false); }
+}
+async function adminViewProSlip(id){
+  const sec = adminKey(); if (!sec) return;
+  try{
+    const d = await apiJson('/api/admin/pro-requests/' + id + '/slip', { headers: { 'X-Admin-Secret': sec } });
+    $('admProSlipTitle').textContent = 'Slip #' + id;
+    $('admProSlipImg').src = d.data_url;
+    $('admProSlipPreview').hidden = false;
+    $('admProSlipPreview').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }catch(err){ toast(err.message || 'Slip load failed', 'err'); }
+}
+async function adminApprovePro(id){
+  const sec = adminKey(); if (!sec) return;
+  try{
+    await apiJson('/api/admin/approve-pro/' + id, { method: 'POST', headers: { 'X-Admin-Secret': sec } });
+    toast('Slip #' + id + ' approved! Pro unlocked for 30 days.', 'ok');
+    await loadAdminOverview();
+  }catch(err){ toast(err.message || 'Approve failed', 'err'); }
+}
+async function adminRejectPro(id){
+  const sec = adminKey(); if (!sec) return;
+  try{
+    await apiJson('/api/admin/reject-pro/' + id, { method: 'POST', headers: { 'X-Admin-Secret': sec } });
+    toast('Slip #' + id + ' rejected.', 'ok');
+    await loadAdminOverview();
+  }catch(err){ toast(err.message || 'Reject failed', 'err'); }
 }
 async function adminDeleteInvite(id){
   const sec = adminKey(); if (!sec) return;

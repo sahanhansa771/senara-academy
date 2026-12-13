@@ -809,6 +809,34 @@ def approve_pro_request(req_id: int, days: int = PRO_DAYS) -> Optional[Dict[str,
     return {"student_key": s_key, "pro_until": until}
 
 
+def list_pro_requests_admin(limit: int = 80) -> List[Dict[str, Any]]:
+    rows = _exec(
+        """SELECT id, student_key, display_name, phone, note, status, created_at,
+                  CASE WHEN slip_b64 IS NOT NULL AND slip_b64 != '' THEN 1 ELSE 0 END AS has_slip
+           FROM pro_requests
+           ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, id DESC
+           LIMIT ?""",
+        (limit,), "all",
+    )
+    for r in rows:
+        r["created_at"] = _ts(r.get("created_at"))
+        r["has_slip"] = bool(r.get("has_slip"))
+    return rows
+
+
+def get_pro_request_slip(req_id: int) -> Optional[str]:
+    row = _exec("SELECT slip_b64 FROM pro_requests WHERE id = ?", (req_id,), "one")
+    return row["slip_b64"] if row and row.get("slip_b64") else None
+
+
+def reject_pro_request(req_id: int) -> bool:
+    row = _exec("SELECT id FROM pro_requests WHERE id = ?", (req_id,), "one")
+    if not row:
+        return False
+    _exec("UPDATE pro_requests SET status = 'rejected' WHERE id = ?", (req_id,))
+    return True
+
+
 # ---------------------------------------------------------------- teachers
 
 def _teacher_public(row: Dict[str, Any]) -> Dict[str, Any]:

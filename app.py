@@ -43,7 +43,19 @@ STATIC_DIR = os.path.join(BASE_DIR, "static")
 # Prefer dedicated TEACHER_INVITE_CODE so sharing signup access never exposes TEACHER_SECRET.
 TEACHER_SIGNUP_CODE = TEACHER_INVITE_CODE or TEACHER_SECRET
 PRO_PRICE = (os.getenv("PRO_PRICE_LKR") or "490").strip()
-PAY_INSTRUCTIONS = (os.getenv("PAY_INSTRUCTIONS") or "").strip()
+DEFAULT_PAY_BANK = {
+    "account_name": "S.J.J. Sahan Hansanayana Jayalath",
+    "bank": "People's Bank",
+    "branch": "Pelmadulla",
+    "account_number": "160200110095866",
+}
+DEFAULT_PAY_INSTRUCTIONS = (
+    "Bank: People's Bank\n"
+    "Branch: Pelmadulla\n"
+    "Account Name: S.J.J. Sahan Hansanayana Jayalath\n"
+    "Account No: 160200110095866"
+)
+PAY_INSTRUCTIONS = (os.getenv("PAY_INSTRUCTIONS") or DEFAULT_PAY_INSTRUCTIONS).strip()
 MAX_WEB_VIDEO_MB = 20  # Telegram Bot API can only stream files up to 20 MB back
 MAX_TUTORIAL_MB = 20   # Telegram Private Channel tutorial limit (Bot API getFile max 20 MB)
 TUTORIAL_TYPES = {
@@ -778,7 +790,7 @@ def student_status(student_key: str = ""):
 
 @app.get("/api/pro/info")
 def pro_info():
-    return {"ok": True, "price": PRO_PRICE, "instructions": PAY_INSTRUCTIONS}
+    return {"ok": True, "price": PRO_PRICE, "instructions": PAY_INSTRUCTIONS, "bank": DEFAULT_PAY_BANK}
 
 
 def _tutorial_ticket(tutorial_id: int, minutes: int = 10) -> str:
@@ -1568,11 +1580,34 @@ class AdminInviteReq(BaseModel):
     note: str = ""
 
 
+@app.post("/api/admin/reject-pro/{req_id}")
+def reject_pro(req_id: int, x_admin_secret: str = Header("")):
+    _check_admin(x_admin_secret)
+    if not db.reject_pro_request(req_id):
+        raise HTTPException(status_code=404, detail="Request not found")
+    return {"ok": True}
+
+
+@app.get("/api/admin/pro-requests/{req_id}/slip")
+def admin_pro_slip(req_id: int, x_admin_secret: str = Header("")):
+    _check_admin(x_admin_secret)
+    b64 = db.get_pro_request_slip(req_id)
+    if not b64:
+        raise HTTPException(status_code=404, detail="Slip image not found")
+    mime = "image/jpeg"
+    if b64.startswith("iVBOR"):
+        mime = "image/png"
+    elif b64.startswith("UklGR"):
+        mime = "image/webp"
+    return {"ok": True, "data_url": f"data:{mime};base64,{b64}"}
+
+
 @app.get("/api/admin/overview")
 def admin_overview(q: str = "", x_admin_secret: str = Header("")):
     _check_admin(x_admin_secret)
     return {
         "ok": True,
+        "pro_requests": db.list_pro_requests_admin(limit=80),
         "students": db.list_students_admin(q=q, limit=150),
         "invites": db.list_teacher_invites(limit=80),
         "teachers": db.list_teachers_admin(limit=100),
