@@ -564,7 +564,7 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
   <button class="nav-btn" data-view="lessons" onclick="go('lessons')"><span class="ico">🎬</span><span data-i18n="nav_lessons">පාඩම්</span></button>
   <button class="nav-btn" data-view="desk" onclick="go('desk')"><span class="ico">📖</span><span data-i18n="nav_desk">මේසය</span></button>
   <button class="nav-btn" data-view="plan" onclick="go('plan')"><span class="ico">📅</span><span data-i18n="nav_plan">සැලැස්ම</span></button>
-  <button class="nav-btn" data-view="grader" onclick="go('grader')"><span class="ico">📸</span><span data-i18n="nav_grader">ලකුණු</span></button>
+  <button class="nav-btn" data-view="mistakes" onclick="go('mistakes')"><span class="ico">🎯</span><span data-i18n="nav_mistakes">වැරදුණු ප්‍රශ්න</span></button>
   <button class="nav-btn" data-view="top" onclick="go('top')"><span class="ico">📊</span><span data-i18n="nav_top">ප්‍රගතිය</span></button>
   <button class="nav-btn" data-view="pro" onclick="go('pro')"><span class="ico">⭐</span><span>Pro</span></button>
   <button class="nav-btn" data-view="teacher" id="navTeacher" onclick="go('teacher')"><span class="ico">👨‍🏫</span><span data-i18n="nav_teacher">ගුරු</span></button>
@@ -1029,18 +1029,32 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
     </div>
   </section>
 
-  <!-- AI PHOTO GRADER VIEW -->
-  <section id="view-grader" class="view">
+  <!-- MISTAKE BANK VIEW -->
+  <section id="view-mistakes" class="view">
     <div class="panel">
-      <h3 style="margin:0 0 12px;">📸 ලියපු පිළිතුරු කොළයේ Photo එකට AI ලකුණු</h3>
-      <div class="grid2">
-        <div><label>විෂය</label><input id="gSub" value="Physics"></div>
-        <div><label>ප්‍රශ්නය (Optional)</label><input id="gQ" placeholder="උදා: නිව්ටන්ගේ දෙවන නියමය"></div>
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div>
+          <h3 style="margin:0 0 4px;">🎯 වැරදුණු ප්‍රශ්න (Mistake Bank)</h3>
+          <div id="mbSubTitle" style="font-size:13px; color:var(--muted);">Quiz සහ Paper Timing කරද්දී වැරදුණු ප්‍රශ්න ඉබේම මෙතනට එකතු වේ — ඒවා නැවත පුහුණු වී Master කරන්න.</div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="mbPracticeBtn" class="btn-accent" onclick="startMistakePractice()">🎯 වැරදුණු ප්‍රශ්න පුහුණු වන්න</button>
+          <button class="btn-ghost" onclick="clearMistakeBank()">🗑️ Clear All</button>
+        </div>
       </div>
-      <div style="margin-top:12px;"><label>Photo Upload</label><input id="gFile" type="file" accept="image/*"></div>
-      <div style="margin-top:12px;"><label>හෝ Text පිළිතුර</label><textarea id="gTxt" rows="3"></textarea></div>
-      <button class="btn-accent" style="margin-top:14px;" onclick="gradeAnswer()">🤖 ලකුණු පරීක්ෂා කරන්න</button>
-      <div id="gOut" class="pre-box" style="display:none;"></div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+        <select id="mbLvlFilter" onchange="renderMistakeBank()" style="max-width:150px;">
+          <option value="ALL">All Exams</option>
+          <option value="AL">A/L (උසස් පෙළ)</option>
+          <option value="OL">O/L (සාමාන්‍ය පෙළ)</option>
+        </select>
+        <select id="mbSubFilter" onchange="renderMistakeBank()" style="max-width:240px;">
+          <option value="ALL">All Subjects</option>
+        </select>
+        <div id="mbCountBadge" style="display:flex; align-items:center; font-size:13px; font-weight:700; color:var(--accent); padding:0 8px;">0 Mistakes</div>
+      </div>
+      <div id="mbPracticeBox" style="display:none; margin-bottom:16px;"></div>
+      <div id="mbList"></div>
     </div>
   </section>
 
@@ -1380,7 +1394,7 @@ function tt(si, en){ return (typeof LANG !== 'undefined' && LANG === 'en') ? en 
 const I18N = {
   si: {
     greet_sub:'සුභ දවසක්',
-    nav_home:'අද', nav_quiz:'ප්‍රශ්න', nav_papers:'ප්‍රශ්න පත්‍ර', nav_books:'පොත්', nav_timer:'කාල පුහුණුව', nav_desk:'මේසය', nav_plan:'සැලැස්ම', nav_grader:'ලකුණු', nav_top:'ප්‍රගතිය', nav_lessons:'පාඩම්', nav_teacher:'ගුරු',
+    nav_home:'අද', nav_quiz:'ප්‍රශ්න', nav_papers:'ප්‍රශ්න පත්‍ර', nav_books:'පොත්', nav_timer:'කාල පුහුණුව', nav_desk:'මේසය', nav_plan:'සැලැස්ම', nav_mistakes:'වැරදුණු ප්‍රශ්න', nav_top:'ප්‍රගතිය', nav_lessons:'පාඩම්', nav_teacher:'ගුරු',
     slip_kicker:'අද රාත්‍රියේ ස්ලිප්', slip_title:'අද ප්‍රශ්න 5', slip_desc:'මිශ්‍ර ප්‍රශ්න පහක් — ක්ෂණික offline බැංකුවෙන් හෝ AI වලින්. අවසානයේ WhatsApp Score Card එකක්!', slip_btn:'අද පත්‍රය අරඹන්න', pick_sub:'විෂයක් තෝරා ක්ෂණිකව පුහුණු වන්න (Offline Bank + AI)',
     pp_sub:'විභාගය සහ විෂය තෝරා PDF download කරගන්න',
     tt_title:'⏱️ Paper Timing Training (Exam Simulator)', tt_sub:'විභාගය, විෂය සහ Paper වර්ගය තෝරා Fullscreen කාල පුහුණුව අරඹන්න',
@@ -1390,7 +1404,7 @@ const I18N = {
   },
   en: {
     greet_sub:'Good Day',
-    nav_home:'Today', nav_quiz:'Quiz', nav_papers:'Past Papers', nav_books:'Resource Books', nav_timer:'Paper Timer', nav_desk:'Desk', nav_plan:'Plan', nav_grader:'Grader', nav_top:'Progress', nav_lessons:'Lessons', nav_teacher:'Teacher',
+    nav_home:'Today', nav_quiz:'Quiz', nav_papers:'Past Papers', nav_books:'Resource Books', nav_timer:'Paper Timer', nav_desk:'Desk', nav_plan:'Plan', nav_mistakes:'Mistakes', nav_top:'Progress', nav_lessons:'Lessons', nav_teacher:'Teacher',
     slip_kicker:"Tonight's Slip", slip_title:'Daily 5 Questions', slip_desc:'Five mixed exam questions from the instant offline bank or live AI — with a shareable Score Card.', slip_btn:'Start Daily Slip', pick_sub:'Choose a subject to practice instantly (Offline Bank + AI)',
     pp_sub:'Select exam and subject to open or download Past Paper PDFs',
     tt_title:'⏱️ Paper Timing Training (Exam Simulator)', tt_sub:'Choose exam, subject and paper type to start fullscreen timed practice',
@@ -1542,12 +1556,14 @@ async function runLiveTranslate(){
 
 function go(name){
   if (name === 'cards') name = 'papers';
+  if (name === 'grader') name = 'mistakes';
   const view = document.getElementById('view-' + name);
   if (!view) return;
   if (name === 'teacher' && $('navTeacher').hidden) revealTeacher();
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === name));
   view.classList.add('active');
+  if (name === 'mistakes' && typeof renderMistakeBank === 'function') renderMistakeBank();
   try{ history.replaceState(null, '', name === 'home' ? location.pathname + location.search : '#' + name); }catch(_){}
   window.scrollTo({ top: 0 });
   if (name === 'top') loadTop();
@@ -1780,6 +1796,19 @@ function pickOpt(i, btn){
     }
   } else {
     btn.classList.add('wrong'); if (btns[q.correct_index]) btns[q.correct_index].classList.add('correct'); addXp(5, 1);
+    try{
+      const { sub } = getSelectedSubTopic();
+      saveMistakeQuestion({
+        exam_level: ($('lvlSel')?.value || 'AL').toUpperCase(),
+        subject: sub ? sub.name : (q.subject || 'General'),
+        source: 'Quiz',
+        question: q.question,
+        options: q.options || [],
+        correct_index: q.correct_index,
+        wrong_index: i,
+        explanation: q.explanation || ''
+      });
+    }catch(_){}
   }
   document.getElementById('qExp').innerHTML = `<div class="exp">💡 ${q.explanation || ''}<div style="margin-top:10px;"><button class="btn-accent" onclick="Q_IDX++;renderQ()">ඊළඟ ➡️</button></div></div>`;
 }
@@ -1869,17 +1898,147 @@ async function askTutor(){
   }catch(e){ out.textContent = '❌ ' + e.message; }
 }
 
-async function gradeAnswer(){
-  const out = document.getElementById('gOut'); out.style.display = 'block'; out.textContent = '🤖 AI පිළිතුර පරීක්ෂා කරමින්...';
-  const fd = new FormData();
-  fd.append('exam_level', lvlSel.value); fd.append('subject', gSub.value);
-  fd.append('question_text', gQ.value); fd.append('student_text', gTxt.value);
-  if (gFile.files[0]) fd.append('photo', gFile.files[0]);
+const MISTAKE_STORAGE_KEY = 'senara_mistakes_v1';
+let MB_ACTIVE = [], MB_IDX = 0, MB_SCORE = 0;
+
+function loadMistakes(){
   try{
-    const r = await fetch(apiUrl('/api/grade-photo'), { method:'POST', body: fd });
-    const d = await r.json();
-    out.textContent = r.ok ? d.feedback : ('❌ ' + (d.detail || 'Error'));
-  }catch(e){ out.textContent = '❌ ' + e.message; }
+    const arr = JSON.parse(localStorage.getItem(MISTAKE_STORAGE_KEY) || '[]');
+    return Array.isArray(arr) ? arr : [];
+  }catch(_){ return []; }
+}
+function saveMistakesList(arr){
+  try{ localStorage.setItem(MISTAKE_STORAGE_KEY, JSON.stringify((arr || []).slice(0, 200))); }catch(_){}
+}
+function saveMistakeQuestion(item){
+  if (!item || !item.question || !Array.isArray(item.options) || !item.options.length || typeof item.correct_index !== 'number' || item.correct_index < 0) return;
+  const norm = String(item.question).replace(/\s+/g, ' ').trim().toLowerCase();
+  const list = loadMistakes().filter(x => String(x.question || '').replace(/\s+/g, ' ').trim().toLowerCase() !== norm);
+  list.unshift({
+    id: 'mk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    exam_level: (item.exam_level || 'AL').toUpperCase(),
+    subject: item.subject || 'General',
+    source: item.source || 'Practice',
+    question: String(item.question).trim(),
+    options: item.options,
+    correct_index: item.correct_index,
+    wrong_index: typeof item.wrong_index === 'number' ? item.wrong_index : -1,
+    explanation: item.explanation || '',
+    ts: Date.now()
+  });
+  saveMistakesList(list);
+}
+function removeMistakeById(id){
+  const list = loadMistakes().filter(x => x.id !== id);
+  saveMistakesList(list);
+  renderMistakeBank();
+}
+function clearMistakeBank(){
+  if (!loadMistakes().length) return;
+  saveMistakesList([]);
+  const box = $('mbPracticeBox');
+  if (box) box.style.display = 'none';
+  renderMistakeBank();
+  toast(tt('වැරදුණු ප්‍රශ්න ලැයිස්තුව හිස් කළා', 'Mistake Bank cleared'));
+}
+function getFilteredMistakes(){
+  const all = loadMistakes();
+  const lvl = ($('mbLvlFilter')?.value || 'ALL').toUpperCase();
+  const sub = ($('mbSubFilter')?.value || 'ALL');
+  return all.filter(x => (lvl === 'ALL' || (x.exam_level || '').toUpperCase() === lvl) && (sub === 'ALL' || (x.subject || '') === sub));
+}
+function renderMistakeBank(){
+  const all = loadMistakes();
+  const subSel = $('mbSubFilter');
+  if (subSel){
+    const prev = subSel.value || 'ALL';
+    const subs = [...new Set(all.map(x => x.subject).filter(Boolean))].sort();
+    subSel.innerHTML = `<option value="ALL">${tt('සියලු විෂයන් (All)', 'All Subjects')}</option>` + subs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    if ([...subSel.options].some(o => o.value === prev)) subSel.value = prev;
+  }
+  const items = getFilteredMistakes();
+  if ($('mbCountBadge')) $('mbCountBadge').textContent = tt(`${items.length} වැරදුණු ප්‍රශ්න`, `${items.length} Mistakes`);
+  if ($('mbPracticeBtn')) $('mbPracticeBtn').disabled = items.length === 0;
+  const listEl = $('mbList');
+  if (!listEl) return;
+  if (!items.length){
+    listEl.innerHTML = `<div style="text-align:center; padding:32px 16px; border:1px dashed var(--line); border-radius:14px; color:var(--muted);">
+      <div style="font-size:32px; margin-bottom:8px;">🎉</div>
+      <div style="font-weight:700; color:var(--text); margin-bottom:4px;">${tt('තවම වැරදුණු ප්‍රශ්න නැත!', 'No mistakes saved yet!')}</div>
+      <div style="font-size:13px;">${tt('Quiz හෝ Paper Timing කරද්දී වැරදෙන ප්‍රශ්න ඉබේම මෙතනට එකතු වේ.', 'Any wrong MCQs from Quiz or Paper Timing will appear here automatically.')}</div>
+    </div>`;
+    return;
+  }
+  const letters = ['A', 'B', 'C', 'D', 'E'];
+  listEl.innerHTML = items.map((m, idx) => {
+    const rightTxt = (m.options[m.correct_index] || '');
+    const wrongTxt = (m.wrong_index >= 0 && m.options[m.wrong_index]) ? m.options[m.wrong_index] : tt('Time Out / Skipped', 'Time Out / Skipped');
+    return `<div style="border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; background:rgba(255,255,255,.02);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <span style="font-size:11.5px; font-weight:700; padding:3px 8px; border-radius:999px; background:rgba(249,115,22,.16); color:var(--accent);">${esc(m.exam_level)} • ${esc(m.subject)}</span>
+          <span style="font-size:11.5px; color:var(--muted);">${esc(m.source || 'Practice')}</span>
+        </div>
+        <button class="btn btn-sm" onclick="removeMistakeById('${esc(m.id)}')" style="font-size:12px; padding:5px 10px;">✅ ${tt('Mastered', 'Mastered')}</button>
+      </div>
+      <div style="font-size:14.5px; font-weight:600; line-height:1.55; margin-bottom:8px; white-space:pre-wrap;">${idx + 1}. ${esc(m.question)}</div>
+      <div style="font-size:12.5px; color:#fca5a5; margin-bottom:4px;">❌ <b>${tt('ඔබ තේරූ පිළිතුර:', 'Your Answer:')}</b> ${m.wrong_index >= 0 ? (letters[m.wrong_index] || (m.wrong_index+1)) + '. ' : ''}${esc(wrongTxt)}</div>
+      <div style="font-size:12.5px; color:#86efac; margin-bottom:4px;">✅ <b>${tt('නිවැරදි පිළිතුර:', 'Correct Answer:')}</b> ${letters[m.correct_index] || (m.correct_index+1)}. ${esc(rightTxt)}</div>
+      ${m.explanation ? `<div style="font-size:12.5px; color:var(--muted); margin-top:4px;">💡 ${esc(m.explanation)}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+function startMistakePractice(){
+  const items = getFilteredMistakes();
+  if (!items.length){ toast(tt('පුහුණු වීමට වැරදුණු ප්‍රශ්න නැත', 'No mistakes to practice')); return; }
+  MB_ACTIVE = [...items].sort(() => Math.random() - 0.5).slice(0, 15);
+  MB_IDX = 0; MB_SCORE = 0;
+  const box = $('mbPracticeBox');
+  if (box) box.style.display = 'block';
+  renderMistakeQuestion();
+}
+function renderMistakeQuestion(){
+  const box = $('mbPracticeBox');
+  if (!box) return;
+  if (MB_IDX >= MB_ACTIVE.length){
+    box.innerHTML = `<div class="q-card" style="text-align:center; border-color:var(--accent);">
+      <h3 style="margin:4px 0;">🏆 ${tt('වැරදුණු ප්‍රශ්න පුහුණුව අවසන්!', 'Mistake Revision Complete!')}</h3>
+      <div style="font-size:14px; color:var(--accent); margin-bottom:10px;">${tt('නිවැරදි:', 'Correct:')} ${MB_SCORE} / ${MB_ACTIVE.length}</div>
+      <button class="btn-ghost" onclick="$('mbPracticeBox').style.display='none';renderMistakeBank()">${tt('හරි (Close)', 'Done')}</button>
+    </div>`;
+    renderMistakeBank();
+    return;
+  }
+  const q = MB_ACTIVE[MB_IDX];
+  box.innerHTML = `<div class="q-card" style="border-color:rgba(249,115,22,.45);">
+    <div style="display:flex; justify-content:space-between; color:var(--accent); font-size:13px; font-weight:700; margin-bottom:8px;">
+      <span>🎯 ${tt('පුහුණුව', 'Revision')} ${MB_IDX + 1} / ${MB_ACTIVE.length} • ${esc(q.exam_level)} ${esc(q.subject)}</span>
+      <button class="btn btn-sm" onclick="$('mbPracticeBox').style.display='none'">✕</button>
+    </div>
+    <div style="margin:8px 0 12px; font-size:15.5px; font-weight:600; line-height:1.55;">${esc(q.question)}</div>
+    ${q.options.map((o, i) => `<button class="opt" onclick="pickMistakeOpt(${i}, this)">${i + 1}. ${esc(o)}</button>`).join('')}
+    <div id="mbQExp"></div>
+  </div>`;
+}
+function pickMistakeOpt(i, btn){
+  const q = MB_ACTIVE[MB_IDX];
+  const btns = document.querySelectorAll('#mbPracticeBox .opt');
+  btns.forEach(b => b.disabled = true);
+  let msg = '';
+  if (i === q.correct_index){
+    btn.classList.add('correct');
+    MB_SCORE++;
+    addXp(15, 1);
+    saveMistakesList(loadMistakes().filter(x => x.id !== q.id));
+    msg = `<span style="color:#86efac; font-weight:700;">✅ ${tt('නිවැරදියි! මේ ප්‍රශ්නය Mistake Bank එකෙන් ඉවත් කළා (+15 XP).', 'Correct! Removed from Mistake Bank (+15 XP).')}</span>`;
+  } else {
+    btn.classList.add('wrong');
+    if (btns[q.correct_index]) btns[q.correct_index].classList.add('correct');
+    msg = `<span style="color:#fca5a5; font-weight:700;">❌ ${tt('තවම වැරදියි — Mistake Bank එකේ තවදුරටත් තබාගත්තා.', 'Still wrong — kept in Mistake Bank.')}</span>`;
+  }
+  const exp = $('mbQExp');
+  if (exp) exp.innerHTML = `<div class="exp">${msg}${q.explanation ? `<div style="margin-top:6px;">💡 ${esc(q.explanation)}</div>` : ''}<div style="margin-top:10px;"><button class="btn-accent" onclick="MB_IDX++;renderMistakeQuestion()">${tt('ඊළඟ ➡️', 'Next ➡️')}</button></div></div>`;
+  renderMistakeBank();
 }
 
 async function makePlan(){
@@ -4430,8 +4589,21 @@ function ttRenderSummary(partial){
     if (hasOpts){
       mcqTotal++;
       if (s.answers[i] === q.correct_index){ mcqRight++; status = '✅ හරි'; }
-      else if (s.answers[i] === -1) status = '⏱️ Time Out / Skipped';
-      else status = '❌ වැරදි';
+      else {
+        status = s.answers[i] === -1 ? '⏱️ Time Out / Skipped' : '❌ වැරදි';
+        try{
+          saveMistakeQuestion({
+            exam_level: (s.exam || 'AL').toUpperCase(),
+            subject: s.subject || 'General',
+            source: 'Paper Timing',
+            question: q.question || '',
+            options: q.options || [],
+            correct_index: q.correct_index,
+            wrong_index: s.answers[i],
+            explanation: q.marking_points || ''
+          });
+        }catch(_){}
+      }
     }
     const letters = ['A','B','C','D','E'];
     const ansInfo = hasOpts && q.correct_index >= 0 ? `Correct: <b>${letters[q.correct_index] || (q.correct_index+1)}</b>` : '';
