@@ -1019,13 +1019,59 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
   <!-- STUDY PLAN VIEW -->
   <section id="view-plan" class="view">
     <div class="panel">
-      <div class="grid2">
-        <div><label>විභාග දිනය</label><input id="pDate" type="date" onchange="updateCountdown()"></div>
-        <div><label>විෂයන්</label><input id="pSubs" value="Biology, Physics, Chemistry"></div>
-        <div><label>අමාරු පාඩම්</label><input id="pWeak" placeholder="Organic Chemistry, Electronics..."></div>
+      <div class="row-between" style="gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0 0 3px;">📅 දින 7 AI අධ්‍යයන සැලැස්ම</h3>
+          <div class="muted small">ඔබේ විභාග දිනයට සහ දිනකට ඇති පැය ගණනට ගැලපෙන AI Study Plan එක</div>
+        </div>
+        <span id="pCountdownPill" class="badge pro" style="font-size:12.5px; padding:6px 10px;">⏳ විභාග දිනය තෝරන්න</span>
       </div>
-      <button class="btn-accent" style="margin-top:14px;" onclick="makePlan()">🗓️ දින 7 AI Study Plan එක හදන්න</button>
-      <div id="pOut" class="pre-box" style="display:none;"></div>
+
+      <div class="grid2">
+        <div><label for="pDate">විභාග දිනය</label><input id="pDate" type="date" onchange="updateCountdown()"></div>
+        <div>
+          <label for="pHours">දිනකට පාඩම් කරන පැය ගණන</label>
+          <select id="pHours" onchange="localStorage.setItem('senara_plan_hours', this.value)">
+            <option value="2">පැය 2 (School / Tuition දින)</option>
+            <option value="4" selected>පැය 4 (සාමාන්‍ය දින)</option>
+            <option value="6">පැය 6 (Revision දින)</option>
+            <option value="8">පැය 8+ (Full Study Day)</option>
+          </select>
+        </div>
+        <div><label for="pSubs">විෂයන්</label><input id="pSubs" value="Biology, Physics, Chemistry" oninput="localStorage.setItem('senara_plan_subs', this.value)"></div>
+        <div>
+          <label for="pWeak">අමාරු පාඩම්</label>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input id="pWeak" placeholder="Organic Chemistry, Electronics..." style="flex:1; min-width:0;">
+            <button type="button" class="btn-ghost btn-sm" onclick="fillWeakFromMistakes()" title="වැරදුණු ප්‍රශ්න වලින් auto-fill කරන්න" style="white-space:nowrap;">🎯 වැරදුණු</button>
+          </div>
+        </div>
+      </div>
+
+      <button id="pGenBtn" class="btn-accent" style="margin-top:14px; width:100%;" onclick="makePlan()">🗓️ දින 7 AI Study Plan එක හදන්න</button>
+      <div id="pOut" class="pre-box" style="display:none; margin-top:12px;"></div>
+    </div>
+
+    <div id="pPlanCard" class="panel" hidden>
+      <div class="row-between" style="gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <div>
+          <h4 style="margin:0 0 2px;">✅ මගේ දින 7 සැලැස්ම</h4>
+          <div id="pProgressTxt" class="muted small">0 / 7 දින අවසන්</div>
+        </div>
+        <div class="row" style="gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-ghost btn-sm" onclick="copyStudyPlan()">📋 Copy</button>
+          <button type="button" class="btn-ghost btn-sm" onclick="printStudyPlan()">🖨️ Print / PDF</button>
+        </div>
+      </div>
+      <div style="height:6px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; margin-bottom:12px;">
+        <div id="pProgressBar" style="height:100%; width:0%; background:var(--accent); transition:width .25s;"></div>
+      </div>
+      <div id="pDayCards" style="display:grid; gap:10px;"></div>
+      <div class="row" style="gap:8px; flex-wrap:wrap; margin-top:14px;">
+        <button type="button" class="btn-ghost btn-sm" onclick="go('quiz')">⚡ Quiz කරන්න</button>
+        <button type="button" class="btn-ghost btn-sm" onclick="go('timing')">⏱️ Timing Practice</button>
+        <button type="button" class="btn-ghost btn-sm" onclick="go('mistakes')">🎯 වැරදුණු ප්‍රශ්න</button>
+      </div>
     </div>
   </section>
 
@@ -1646,11 +1692,16 @@ function addXp(xp, done=0){
 }
 
 function updateCountdown(){
-  const el = document.getElementById('pDate'), ring = document.getElementById('daysRing');
-  if (el.value) localStorage.setItem('senara_exam_date', el.value);
-  if (!el.value){ ring.textContent = '—'; ring.title = 'විභාග දිනය තෝරන්න'; return; }
+  const el = document.getElementById('pDate'), ring = document.getElementById('daysRing'), pill = document.getElementById('pCountdownPill');
+  if (el && el.value) localStorage.setItem('senara_exam_date', el.value);
+  if (!el || !el.value){
+    if (ring){ ring.textContent = '—'; ring.title = 'විභාග දිනය තෝරන්න'; }
+    if (pill) pill.textContent = tt('⏳ විභාග දිනය තෝරන්න', '⏳ Select exam date');
+    return;
+  }
   const d = Math.ceil((new Date(el.value) - new Date()) / 86400000);
-  ring.textContent = d >= 0 ? d : '✓';
+  if (ring) ring.textContent = d >= 0 ? d : '✓';
+  if (pill) pill.textContent = d > 0 ? tt(`⏳ විභාගයට තව දින ${d}යි`, `⏳ ${d} days to exam`) : (d === 0 ? tt('🔥 අද විභාග දිනය!', '🔥 Exam day!') : tt('✓ විභාගය අවසන්', '✓ Exam passed'));
 }
 
 function togglePomo(){
@@ -2108,17 +2159,120 @@ function pickMistakeOpt(i, btn){
   renderMistakeBank();
 }
 
+const PLAN_STORAGE_KEY = 'senara_study_plan_v1';
+
+function fillWeakFromMistakes(){
+  const list = typeof loadMistakes === 'function' ? loadMistakes() : [];
+  if (!list.length){ toast(tt('වැරදුණු ප්‍රශ්න තවම නැත', 'No mistakes recorded yet'), 'err'); return; }
+  const counts = {};
+  list.forEach(m => {
+    const k = (m.subject || 'General').trim();
+    counts[k] = (counts[k] || 0) + 1;
+  });
+  const top = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0, 4).map(([k,n]) => `${k} (${n} mistakes)`);
+  if ($('pWeak')) $('pWeak').value = top.join(', ');
+  toast(tt('වැරදුණු පාඩම් ඇතුළත් කළා!', 'Weak topics filled from Mistake Bank!'), 'ok');
+}
+
+function parsePlanDays(planText){
+  const txt = String(planText || '').trim();
+  if (!txt) return [];
+  const re = /(?:^|\n)\s*(?:#+\s*|\*\*\s*)?(?:Day|දිනය)\s*(\d+)\s*[:\-–—]?\s*([^\n]*)/gi;
+  const matches = [...txt.matchAll(re)];
+  if (!matches.length) return [{ day: 1, title: tt('දින 7 අධ්‍යයන සැලැස්ම', '7-Day Study Plan'), body: txt }];
+  return matches.map((m, idx) => {
+    const start = m.index + m[0].length;
+    const end = idx + 1 < matches.length ? matches[idx + 1].index : txt.length;
+    const extraTitle = (m[2] || '').replace(/\*\*/g, '').trim();
+    return {
+      day: Number(m[1]) || (idx + 1),
+      title: `Day ${m[1]}${extraTitle ? ' — ' + extraTitle : ''}`,
+      body: txt.slice(start, end).trim()
+    };
+  });
+}
+
+function loadSavedPlanState(){
+  try{ return JSON.parse(localStorage.getItem(PLAN_STORAGE_KEY) || 'null'); }catch(_){ return null; }
+}
+
+function renderSavedPlan(){
+  const card = $('pPlanCard'), box = $('pDayCards');
+  if (!card || !box) return;
+  const saved = loadSavedPlanState();
+  if (!saved || !saved.raw){ card.hidden = true; return; }
+  const days = parsePlanDays(saved.raw);
+  const doneMap = saved.done || {};
+  const doneCnt = days.filter(d => !!doneMap[d.day]).length;
+  const pct = days.length ? Math.round((doneCnt / days.length) * 100) : 0;
+  if ($('pProgressTxt')) $('pProgressTxt').textContent = `${doneCnt} / ${days.length} ${tt('දින අවසන්', 'days completed')} (${pct}%)`;
+  if ($('pProgressBar')) $('pProgressBar').style.width = pct + '%';
+  box.innerHTML = days.map(d => {
+    const checked = !!doneMap[d.day];
+    return `
+      <div class="lock-box" style="margin:0; border-color:${checked ? 'rgba(34,197,94,.45)' : 'rgba(255,255,255,.1)'}; background:${checked ? 'rgba(34,197,94,.06)' : 'rgba(255,255,255,.02)'};">
+        <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; margin:0;">
+          <input type="checkbox" ${checked ? 'checked' : ''} onchange="togglePlanDay(${d.day}, this.checked)" style="width:20px; height:20px; min-width:20px; margin-top:2px; accent-color:var(--accent);">
+          <div style="flex:1; min-width:0;">
+            <div style="font-weight:700; font-size:14px; ${checked ? 'text-decoration:line-through; color:var(--muted);' : ''}">${esc(d.title)}</div>
+            <div style="white-space:pre-line; font-size:13px; color:var(--muted); line-height:1.6; margin-top:5px;">${esc(d.body)}</div>
+          </div>
+        </label>
+      </div>`;
+  }).join('');
+  card.hidden = false;
+}
+
+function togglePlanDay(dayNum, isDone){
+  const saved = loadSavedPlanState();
+  if (!saved) return;
+  saved.done = saved.done || {};
+  saved.done[dayNum] = !!isDone;
+  try{ localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(saved)); }catch(_){}
+  renderSavedPlan();
+}
+
+function copyStudyPlan(){
+  const saved = loadSavedPlanState();
+  if (!saved || !saved.raw) return;
+  navigator.clipboard?.writeText(saved.raw);
+  toast(tt('Study Plan copy කළා!', 'Study Plan copied!'), 'ok');
+}
+
+function printStudyPlan(){
+  const saved = loadSavedPlanState();
+  if (!saved || !saved.raw) return;
+  const w = window.open('', '_blank', 'width=800,height=900');
+  if (!w){ window.print(); return; }
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>SENARA 7-Day Study Plan</title><style>body{font-family:system-ui,sans-serif;padding:24px;line-height:1.6;color:#111}h2{margin-top:0}pre{white-space:pre-wrap;font-family:inherit;font-size:14px}</style></head><body><h2>SENARA Academy — 7-Day Study Plan</h2><pre>${esc(saved.raw)}</pre></body></html>`);
+  w.document.close();
+  w.focus();
+  w.print();
+}
+
 async function makePlan(){
-  const out = document.getElementById('pOut'); out.style.display = 'block'; out.textContent = '🗓️ Study Plan සකසමින්...';
+  const out = document.getElementById('pOut');
+  const btn = $('pGenBtn');
+  out.style.display = 'block'; out.textContent = '🗓️ Study Plan සකසමින්...';
+  if (btn) busy(btn, true, '⏳ සකසමින්...');
   try{
+    const hrs = ($('pHours')?.value || '4');
     const r = await fetch(apiUrl('/api/study-plan'), {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ exam_level: lvlSel.value, subjects: pSubs.value, exam_date: pDate.value, weak_areas: pWeak.value, lang: LANG, student_key: STUDENT_KEY })
+      body: JSON.stringify({ exam_level: lvlSel.value, subjects: pSubs.value, exam_date: pDate.value, weak_areas: pWeak.value, daily_hours: hrs, lang: LANG, student_key: STUDENT_KEY })
     });
     const d = await r.json();
     if (r.status === 402){ out.innerHTML = '🔒 ' + esc(d.detail || 'Free AI limit reached.') + ' <button class="btn-accent btn-sm" style="margin-left:8px;" onclick="go(\'pro\')">⭐ Pro Unlock</button>'; }
-    else { out.textContent = r.ok ? d.plan : ('❌ ' + (d.detail || 'Error')); }
+    else if (r.ok && d.plan){
+      try{ localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify({ raw: d.plan, done: {}, ts: Date.now() })); }catch(_){}
+      out.style.display = 'none';
+      renderSavedPlan();
+      toast(tt('දින 7 සැලැස්ම සූදානම්!', '7-Day Study Plan ready!'), 'ok');
+    } else {
+      out.textContent = '❌ ' + (d.detail || 'Error');
+    }
   }catch(e){ out.textContent = '❌ ' + e.message; }
+  finally{ if (btn) busy(btn, false); }
 }
 
 /* =====================================================================
@@ -3822,6 +3976,9 @@ async function boot(){
   updateSyncUI();
   const savedLvl = localStorage.getItem('senara_level'); if (savedLvl) document.getElementById('lvlSel').value = savedLvl;
   document.getElementById('pDate').value = localStorage.getItem('senara_exam_date') || '';
+  if ($('pHours') && localStorage.getItem('senara_plan_hours')) $('pHours').value = localStorage.getItem('senara_plan_hours');
+  if ($('pSubs') && localStorage.getItem('senara_plan_subs')) $('pSubs').value = localStorage.getItem('senara_plan_subs');
+  renderSavedPlan();
   const saved = localStorage.getItem('senara_stu_name') || 'Student';
   document.getElementById('qName').value = saved;
   document.getElementById('greetName').textContent = saved;

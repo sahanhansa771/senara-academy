@@ -255,6 +255,7 @@ class PlanReq(BaseModel):
     subjects: str = "Biology, Physics, Chemistry"
     exam_date: str = "2026-08-10"
     weak_areas: str = ""
+    daily_hours: str = "4"
     lang: str = "si"
     student_key: str = ""
 
@@ -426,11 +427,13 @@ Answer in {lang_hint} in 3-5 short, exam-accurate sentences (use clean Unicode m
 @app.post("/api/study-plan")
 async def study_plan(req: PlanReq):
     _enforce_ai_quota(req.student_key)
-    prompt = f"""Create a practical, motivating 7-day Sri Lankan {req.exam_level} Study Plan in Sinhala.
+    lang_inst = "English" if (req.lang or "si").lower().startswith("en") else "natural Sri Lankan Sinhala"
+    prompt = f"""Create a practical, motivating 7-day Sri Lankan {req.exam_level} Study Plan in {lang_inst}.
 Subjects: {req.subjects}
-Exam Date: {req.exam_date}
+Exam Date: {req.exam_date or 'Upcoming exam'}
+Daily Study Hours: {req.daily_hours or '4'} hours/day
 Weak Areas: {req.weak_areas or 'General revision'}
-Keep it structured by Day 1 to Day 7 with specific 45-min focus blocks, Past Paper practice slots, and memory tips."""
+Format strictly with clear headings "Day 1:" through "Day 7:" on their own lines, with specific 45-min focus blocks, Past Paper / Timing practice slots, and concise memory tips."""
     plan = await call_gemini(prompt, json_mode=False, max_tokens=1600)
     return {"ok": True, "plan": plan}
 
