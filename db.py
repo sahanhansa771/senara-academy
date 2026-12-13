@@ -889,6 +889,58 @@ def get_pro_request_slip(req_id: int) -> Optional[str]:
     return row["slip_b64"] if row and row.get("slip_b64") else None
 
 
+def list_active_pro_users(limit: int = 120) -> List[Dict[str, Any]]:
+    rows = _exec(
+        """SELECT student_key, COALESCE(sync_code, '') AS sync_code, display_name, exam_level,
+                  is_pro, pro_until, total_correct, total_attempted, streak
+           FROM users
+           WHERE is_pro = ?
+           ORDER BY pro_until DESC, id DESC LIMIT ?""",
+        (True if is_postgres() else 1, int(limit)),
+        "all",
+    ) or []
+    out = []
+    for r in rows:
+        if pro_active(r.get("is_pro"), r.get("pro_until")):
+            r["is_pro"] = True
+            out.append(r)
+    return out
+
+
+def revoke_pro_user(student_key: str) -> bool:
+    s_key = (student_key or "").strip()[:64]
+    if not s_key:
+        return False
+    row = _exec("SELECT student_key FROM users WHERE student_key = ?", (s_key,), "one")
+    if not row:
+        return False
+    _exec("UPDATE users SET is_pro = ?, pro_until = '' WHERE student_key = ?", (False if is_postgres() else 0, s_key))
+    return True
+
+
+def grant_pro_user(student_key: str, days: int = PRO_DAYS) -> Optional[Dict[str, Any]]:
+    s_key = (student_key or "").strip()[:64]
+    if not s_key:
+        return None
+    user = _exec("SELECT pro_until, display_name FROM users WHERE student_key = ?", (s_key,), "one")
+    base = date.fromisoformat(_today())
+    if user and user.get("pro_until"):
+        try:
+            cur_end = date.fromisoformat(str(user["pro_until"])[:10])
+            if cur_end > base:
+                base = cur_end
+        except ValueError:
+            pass
+    until = (base + timedelta(days=max(1, int(days)))).isoformat()
+    name = (user.get("display_name") if user else "Student") or "Student"
+    _exec(
+        """INSERT INTO users (student_key, display_name, is_pro, pro_until) VALUES (?, ?, ?, ?)
+           ON CONFLICT (student_key) DO UPDATE SET is_pro = EXCLUDED.is_pro, pro_until = EXCLUDED.pro_until""",
+        (s_key, name[:40], True if is_postgres() else 1, until),
+    )
+    return {"student_key": s_key, "pro_until": until}
+
+
 def reject_pro_request(req_id: int) -> bool:
     row = _exec("SELECT id FROM pro_requests WHERE id = ?", (req_id,), "one")
     if not row:

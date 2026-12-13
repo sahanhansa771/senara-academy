@@ -1627,12 +1627,35 @@ def admin_pro_slip(req_id: int, x_admin_secret: str = Header("")):
     return {"ok": True, "data_url": f"data:{mime};base64,{b64}"}
 
 
+class AdminProUserReq(BaseModel):
+    student_key: str
+    days: int = 30
+
+
+@app.post("/api/admin/revoke-pro")
+def admin_revoke_pro(req: AdminProUserReq, x_admin_secret: str = Header("")):
+    _check_admin(x_admin_secret)
+    if not db.revoke_pro_user(req.student_key):
+        raise HTTPException(status_code=404, detail="Student not found")
+    return {"ok": True, "student_key": req.student_key}
+
+
+@app.post("/api/admin/grant-pro")
+def admin_grant_pro(req: AdminProUserReq, x_admin_secret: str = Header("")):
+    _check_admin(x_admin_secret)
+    res = db.grant_pro_user(req.student_key, days=req.days)
+    if not res:
+        raise HTTPException(status_code=400, detail="Invalid student_key")
+    return {"ok": True, **res}
+
+
 @app.get("/api/admin/overview")
 def admin_overview(q: str = "", x_admin_secret: str = Header("")):
     _check_admin(x_admin_secret)
     return {
         "ok": True,
         "pro_requests": db.list_pro_requests_admin(limit=80),
+        "pro_users": db.list_active_pro_users(limit=120),
         "students": db.list_students_admin(q=q, limit=150),
         "invites": db.list_teacher_invites(limit=80),
         "teachers": db.list_teachers_admin(limit=100),

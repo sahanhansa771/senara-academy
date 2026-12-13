@@ -1267,6 +1267,13 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
       </div>
 
       <div class="panel">
+        <div class="row-between" style="margin-bottom:8px;">
+          <h4 style="margin:0;">⭐ Active Pro Users <span id="admProActiveCount" class="badge pro" style="margin-left:6px;">0</span></h4>
+        </div>
+        <div id="admProUsersList" class="small"></div>
+      </div>
+
+      <div class="panel">
         <h4 style="margin:0 0 8px;">🎟️ 1-Time Teacher Signup Codes (එක් අයෙකුට පමණයි)</h4>
         <p class="muted small" style="margin:0 0 12px;">මෙතනින් හදන code එකක් ගුරුවරයෙක් signup වූ ගමන් expire වෙනවා. එම code එකෙන් තව කෙනෙකුට signup වෙන්න බැහැ.</p>
         <div class="row" style="margin-bottom:12px;">
@@ -3035,6 +3042,25 @@ async function loadAdminOverview(){
         </div>
       </div>`).join('') : '<div class="muted">තවම Pro slip requests ලැබී නැත.</div>';
   }
+  const proUsers = d.pro_users || [];
+  if ($('admProActiveCount')) $('admProActiveCount').textContent = proUsers.length;
+  if ($('admProUsersList')){
+    $('admProUsersList').innerHTML = proUsers.length ? proUsers.map(u => `
+      <div class="row-between" style="padding:9px 10px;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap;">
+        <div>
+          <strong>${esc(u.display_name || 'Student')}</strong>
+          <span class="badge pro" style="margin-left:6px;">⭐ Pro${u.pro_until ? ' · ' + esc(String(u.pro_until).slice(0,10)) : ''}</span>
+          <div class="muted" style="font-size:12px;margin-top:3px;">
+            Web ID: <code>${esc(u.student_key)}</code>
+            ${u.sync_code ? ` · TG: <code style="color:var(--green);">${esc(u.sync_code)}</code>` : ''}
+          </div>
+        </div>
+        <div class="row" style="gap:6px;">
+          <button class="btn-ghost btn-sm" type="button" onclick="adminGrantPro('${esc(u.student_key)}', 30)">➕ +30d</button>
+          <button class="btn-ghost btn-sm" type="button" style="color:var(--red);" onclick="adminRevokePro('${esc(u.student_key)}')">❌ Remove Pro</button>
+        </div>
+      </div>`).join('') : '<div class="muted">දැනට Active Pro සිසුන් නැත.</div>';
+  }
   const invs = d.invites || [];
   $('admInvList').innerHTML = invs.length ? invs.map(i => `
     <div class="row-between" style="padding:8px 10px;border-bottom:1px solid var(--line);gap:8px;">
@@ -3064,6 +3090,9 @@ async function loadAdminOverview(){
       <div class="row">
         <button class="btn-ghost btn-sm" onclick="navigator.clipboard?.writeText('${esc(st.student_key)}');toast('Web ID copied!','ok')">📋 Web</button>
         ${st.sync_code ? `<button class="btn-ghost btn-sm" onclick="navigator.clipboard?.writeText('${esc(st.sync_code)}');toast('Telegram ID copied!','ok')">📋 TG</button>` : ''}
+        ${st.is_pro
+          ? `<button class="btn-ghost btn-sm" style="color:var(--red);" onclick="adminRevokePro('${esc(st.student_key)}')">❌ Remove Pro</button>`
+          : `<button class="btn-ghost btn-sm" onclick="adminGrantPro('${esc(st.student_key)}', 30)">⭐ +30d</button>`}
       </div>
     </div>`).join('') : '<div class="muted">සිසුන් හමු නොවුණි.</div>';
 
@@ -3104,6 +3133,22 @@ async function adminApprovePro(id){
     toast('Slip #' + id + ' approved! Pro unlocked for 30 days.', 'ok');
     await loadAdminOverview();
   }catch(err){ toast(err.message || 'Approve failed', 'err'); }
+}
+async function adminRevokePro(studentKey){
+  const sec = adminKey(); if (!sec) return;
+  try{
+    await apiJson('/api/admin/revoke-pro', { method: 'POST', headers: { 'X-Admin-Secret': sec }, json: { student_key: studentKey } });
+    toast('Pro removed for ' + studentKey, 'ok');
+    await loadAdminOverview();
+  }catch(err){ toast(err.message || 'Remove failed', 'err'); }
+}
+async function adminGrantPro(studentKey, days){
+  const sec = adminKey(); if (!sec) return;
+  try{
+    const d = await apiJson('/api/admin/grant-pro', { method: 'POST', headers: { 'X-Admin-Secret': sec }, json: { student_key: studentKey, days: days || 30 } });
+    toast('Pro granted until ' + (d.pro_until || ''), 'ok');
+    await loadAdminOverview();
+  }catch(err){ toast(err.message || 'Grant failed', 'err'); }
 }
 async function adminRejectPro(id){
   const sec = adminKey(); if (!sec) return;
