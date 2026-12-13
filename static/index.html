@@ -4376,7 +4376,9 @@ async function openPdfViewer(pid, title, fileName, customUrl){
 
     if (ctrl.signal.aborted) return;
     if (progBar) progBar.style.width = '100%';
-    const blob = new Blob(chunks, { type: 'application/pdf' });
+    const ctype = (res.headers.get('Content-Type') || 'application/pdf').toLowerCase();
+    const isNonPdf = !ctype.includes('pdf') && /\.docx?$/i.test(fileName || '');
+    const blob = new Blob(chunks, { type: isNonPdf ? ctype : 'application/pdf' });
     _ppBlobUrl = URL.createObjectURL(blob);
 
     let dlName = (fileName || title || 'Past_Paper').trim();
@@ -4387,6 +4389,17 @@ async function openPdfViewer(pid, title, fileName, customUrl){
       dlBtn.style.display = 'inline-block';
     }
 
+    if (isNonPdf){
+      if (loader) loader.style.display = 'none';
+      if (msgBox){
+        msgBox.style.display = 'block';
+        msgBox.innerHTML = `<div style="font-size:40px;margin-bottom:10px;">📄</div>
+          <h3 style="margin:0 0 8px;">${escHtml(fileName || title)}</h3>
+          <p style="color:#9ca3af;font-size:14px;">${tt('මෙම ගොනුව PDF නොවන නිසා browser එකේ පෙන්විය නොහැක. පහතින් Download කරගන්න.','This file is not a PDF. Download it below to open.')}</p>
+          <a class="btn-accent" href="${_ppBlobUrl}" download="${escHtml(fileName || 'document.docx')}" style="display:inline-block;margin-top:12px;text-decoration:none;padding:11px 20px;">⬇️ ${tt('Download කරගන්න','Download File')}</a>`;
+      }
+      return;
+    }
     try{
       if (loadTxt) loadTxt.textContent = tt('📄 පිටු සකසමින් පවතී...', '📄 Rendering PDF pages...');
       await _loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');

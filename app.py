@@ -1538,8 +1538,6 @@ async def api_list_past_papers(exam_level: str = "", subject: str = "", year: st
     return db.list_past_papers(exam_level=exam_level, subject=subject, year=year, q=q)
 
 
-@app.get("/api/past-papers/{pid}/download")
-
 @app.get("/api/books")
 async def api_list_books(exam_level: str = "", subject: str = "", q: str = ""):
     if PAST_PAPERS_API_URL:
@@ -1608,6 +1606,7 @@ a.btn{display:inline-block;background:#f97316;color:#fff;text-decoration:none;fo
                 pass
     raise HTTPException(status_code=404, detail="Book not found")
 
+@app.get("/api/past-papers/{pid}/download")
 async def api_download_past_paper(pid: int):
     if PAST_PAPERS_API_URL:
         client = httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=15.0), follow_redirects=True)
