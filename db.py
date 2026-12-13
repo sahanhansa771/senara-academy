@@ -647,6 +647,12 @@ def _migrate_v4() -> None:
     _exec("CREATE INDEX IF NOT EXISTS idx_tutorials_lesson ON teacher_tutorials (lesson_id)")
     _exec("CREATE INDEX IF NOT EXISTS idx_lessons_teacher ON lessons (teacher_id)")
     _exec("CREATE INDEX IF NOT EXISTS idx_pro_requests_student ON pro_requests (student_key)")
+    _exec("""CREATE TABLE IF NOT EXISTS ai_daily_usage (
+        student_key TEXT NOT NULL,
+        day TEXT NOT NULL,
+        used_count INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (student_key, day)
+    )""")
     # Older builds bumped "streak" on every quiz, so it was really a quiz counter.
     # Real day-streaks always carry a last_day, so reset only the legacy ones.
     _exec("UPDATE users SET streak = 0 WHERE (last_day IS NULL OR last_day = '') AND streak > 0")
@@ -781,11 +787,44 @@ def get_student_status(student_key: str) -> Dict[str, Any]:
     req = _exec("SELECT id, status, created_at FROM pro_requests WHERE student_key = ? ORDER BY id DESC LIMIT 1",
                 (s_key,), "one")
     active = bool(user) and pro_active(user["is_pro"], user["pro_until"])
+    ai_used = get_ai_daily_used(s_key)
     return {
         "is_pro": active,
         "pro_until": (user["pro_until"] or "") if active and user else "",
+        "ai_used": ai_used,
+        "ai_limit": None if active else FREE_DAILY_AI_LIMIT,
         "latest_request": {"id": req["id"], "status": req["status"], "created_at": _ts(req["created_at"])} if req else None,
     }
+
+
+FREE_DAILY_AI_LIMIT = 5
+
+
+def get_ai_daily_used(student_key: str) -> int:
+    s_key = (student_key or "").strip()[:64]
+    if not s_key:
+        return 0
+    row = _exec("SELECT used_count FROM ai_daily_usage WHERE student_key = ? AND day = ?", (s_key, _today()), "one")
+    return int(row["used_count"]) if row else 0
+
+
+def consume_ai_quota(student_key: str) -> Dict[str, Any]:
+    s_key = (student_key or "").strip()[:64]
+    if not s_key:
+        return {"allowed": True, "is_pro": False, "used": 0, "limit": FREE_DAILY_AI_LIMIT}
+    user = _exec("SELECT is_pro, pro_until FROM users WHERE student_key = ?", (s_key,), "one")
+    if user and pro_active(user["is_pro"], user["pro_until"]):
+        return {"allowed": True, "is_pro": True, "used": 0, "limit": None}
+    today = _today()
+    used = get_ai_daily_used(s_key)
+    if used >= FREE_DAILY_AI_LIMIT:
+        return {"allowed": False, "is_pro": False, "used": used, "limit": FREE_DAILY_AI_LIMIT}
+    _exec(
+        """INSERT INTO ai_daily_usage (student_key, day, used_count) VALUES (?, ?, 1)
+           ON CONFLICT (student_key, day) DO UPDATE SET used_count = ai_daily_usage.used_count + 1""",
+        (s_key, today),
+    )
+    return {"allowed": True, "is_pro": False, "used": used + 1, "limit": FREE_DAILY_AI_LIMIT}
 
 
 def approve_pro_request(req_id: int, days: int = PRO_DAYS) -> Optional[Dict[str, Any]]:

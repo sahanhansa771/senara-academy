@@ -1075,6 +1075,26 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
       <h3 style="margin:0 0 8px;">⭐ SENARA Academy Pro (Rs. <span id="proPrice">490</span> / මාසයකට)</h3>
       <div id="proStatus"></div>
       <p style="color:var(--muted); font-size:14px; line-height:1.7;">Past-Paper Packs, Mistake Bank, Unlimited Timing Practice සහ 3D AI Avatar සඳහා. පියවර 3යි: <strong>1)</strong> පහත ගිණුමට මුදල් ගෙවන්න <strong>2)</strong> Slip එකේ photo එක upload කරන්න <strong>3)</strong> Admin පරීක්ෂා කළ පසු දින 30ක් Pro unlock වේ.</p>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin:10px 0 12px;">
+        <div class="lock-box" style="margin:0; border-color:rgba(255,255,255,.12); background:rgba(255,255,255,.03);">
+          <div style="font-weight:700; margin-bottom:6px;">🆓 Free Plan</div>
+          <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--muted); line-height:1.7;">
+            <li>⚡ Offline Question Bank Unlimited</li>
+            <li>🤖 AI Quiz / Tutor / Plan — <strong>දවසට 5ක්</strong></li>
+            <li>🎯 වැරදුණු ප්‍රශ්න — <strong>අවසන් 15</strong></li>
+            <li>⏱️ Timing Practice Basic</li>
+          </ul>
+        </div>
+        <div class="lock-box" style="margin:0; border-color:rgba(250,204,21,.45); background:rgba(250,204,21,.07);">
+          <div style="font-weight:700; margin-bottom:6px; color:#fde047;">⭐ SENARA Pro (Rs. 490/mo)</div>
+          <ul style="margin:0; padding-left:18px; font-size:13px; line-height:1.7;">
+            <li>🤖 <strong>Unlimited</strong> AI Quiz, Tutor &amp; Study Plan</li>
+            <li>🎯 <strong>Unlimited</strong> Mistake Bank</li>
+            <li>⏱️ Timing Practice <strong>Speed Analytics</strong></li>
+            <li>📄 Past Papers + 3D AI Avatar + ⭐ Badge</li>
+          </ul>
+        </div>
+      </div>
       <div id="payInfoCard" class="lock-box" style="margin:10px 0 14px; border-color:rgba(249,115,22,.4); background:rgba(249,115,22,.06);">
         <div style="font-weight:700; margin-bottom:8px; color:var(--text);">🏦 Bank Deposit / Transfer Details</div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; font-size:13.5px; line-height:1.5;">
@@ -1784,7 +1804,7 @@ async function startAiQuiz(){
     const topicName = LANG === 'en' ? (top ? (top.name || top.nameSi) : 'General') : (top ? (top.nameSi || top.name) : 'General');
     const r = await fetch(apiUrl('/api/quiz/generate'), {
       method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ exam_level: lvlSel.value, subject: sub ? sub.name : 'Physics', topic: topicName, count: 5, lang: LANG })
+      body: JSON.stringify({ exam_level: lvlSel.value, subject: sub ? sub.name : 'Physics', topic: topicName, count: 5, lang: LANG, student_key: STUDENT_KEY })
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || 'AI busy');
@@ -1894,7 +1914,7 @@ async function loadAiCards(){
   try{
     const r = await fetch(apiUrl('/api/flashcards/generate'), {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ exam_level: lvlSel.value, subject: sub?sub.name:'Physics', topic: top?top.nameSi:'General', count: 6 })
+      body: JSON.stringify({ exam_level: lvlSel.value, subject: sub?sub.name:'Physics', topic: top?top.nameSi:'General', count: 6, student_key: STUDENT_KEY })
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || 'Error');
@@ -1927,10 +1947,11 @@ async function askTutor(){
   try{
     const r = await fetch(apiUrl('/api/tutor/ask'), {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ exam_level: lvlSel.value, subject: sub?sub.name:'Science', topic: top?top.nameSi:'', question: q, lang: LANG, sync_code: activeCode(), student_name: document.getElementById('qName').value || 'Student' })
+      body: JSON.stringify({ exam_level: lvlSel.value, subject: sub?sub.name:'Science', topic: top?top.nameSi:'', question: q, lang: LANG, sync_code: activeCode(), student_name: document.getElementById('qName').value || 'Student', student_key: STUDENT_KEY })
     });
     const d = await r.json();
-    out.textContent = r.ok ? d.answer : ('❌ ' + (d.detail || 'Error')); if (r.ok && FEED_SCOPE === 'mine') loadBotFeed();
+    if (r.status === 402){ out.innerHTML = '🔒 ' + esc(d.detail || 'Free AI limit reached.') + ' <button class="btn-accent btn-sm" style="margin-left:8px;" onclick="go(\'pro\')">⭐ Pro Unlock</button>'; }
+    else { out.textContent = r.ok ? d.answer : ('❌ ' + (d.detail || 'Error')); if (r.ok && FEED_SCOPE === 'mine') loadBotFeed(); }
   }catch(e){ out.textContent = '❌ ' + e.message; }
 }
 
@@ -1944,7 +1965,8 @@ function loadMistakes(){
   }catch(_){ return []; }
 }
 function saveMistakesList(arr){
-  try{ localStorage.setItem(MISTAKE_STORAGE_KEY, JSON.stringify((arr || []).slice(0, 200))); }catch(_){}
+  const cap = PRO_ACTIVE ? 200 : 15;
+  try{ localStorage.setItem(MISTAKE_STORAGE_KEY, JSON.stringify((arr || []).slice(0, cap))); }catch(_){}
 }
 function saveMistakeQuestion(item){
   if (!item || !item.question || !Array.isArray(item.options) || !item.options.length || typeof item.correct_index !== 'number' || item.correct_index < 0) return;
@@ -2082,10 +2104,11 @@ async function makePlan(){
   try{
     const r = await fetch(apiUrl('/api/study-plan'), {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ exam_level: lvlSel.value, subjects: pSubs.value, exam_date: pDate.value, weak_areas: pWeak.value, lang: LANG })
+      body: JSON.stringify({ exam_level: lvlSel.value, subjects: pSubs.value, exam_date: pDate.value, weak_areas: pWeak.value, lang: LANG, student_key: STUDENT_KEY })
     });
     const d = await r.json();
-    out.textContent = r.ok ? d.plan : ('❌ ' + (d.detail || 'Error'));
+    if (r.status === 402){ out.innerHTML = '🔒 ' + esc(d.detail || 'Free AI limit reached.') + ' <button class="btn-accent btn-sm" style="margin-left:8px;" onclick="go(\'pro\')">⭐ Pro Unlock</button>'; }
+    else { out.textContent = r.ok ? d.plan : ('❌ ' + (d.detail || 'Error')); }
   }catch(e){ out.textContent = '❌ ' + e.message; }
 }
 
@@ -4687,6 +4710,13 @@ function ttRenderSummary(partial){
   const panel = $('ttSummaryPanel');
   if (!panel) return;
   let mcqTotal = 0, mcqRight = 0;
+  const answeredTimes = s.questions.map(q => Number(q.elapsedSec || 0)).filter(x => x > 0);
+  const avgSec = answeredTimes.length ? Math.round(answeredTimes.reduce((a,b)=>a+b,0) / answeredTimes.length) : 0;
+  const maxSec = answeredTimes.length ? Math.max(...answeredTimes) : 0;
+  const minSec = answeredTimes.length ? Math.min(...answeredTimes) : 0;
+  const proSpeedHtml = PRO_ACTIVE
+    ? `<div class="lock-box" style="margin-bottom:10px;border-color:rgba(250,204,21,.4);background:rgba(250,204,21,.06);">⭐ <strong>Pro Speed Analytics:</strong> Avg <strong>${avgSec}s</strong>/Q · Fastest <strong>${minSec}s</strong> · Slowest <strong>${maxSec}s</strong></div>`
+    : `<div class="lock-box" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span>🔒 <strong>Speed Analytics</strong> (Avg/Fastest/Slowest sec per question) — ⭐ Pro සඳහා</span><button class="btn-accent btn-sm" type="button" onclick="go('pro')">⭐ Pro Unlock</button></div>`;
   const rows = s.questions.map((q, i) => {
     const hasOpts = Array.isArray(q.options) && q.options.length > 0;
     let status = '📝 Note';
@@ -4723,7 +4753,7 @@ function ttRenderSummary(partial){
   }).join('');
 
   panel.style.display = 'block';
-  panel.innerHTML = `
+  panel.innerHTML = proSpeedHtml + `
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
       <div>
         <h3 style="margin:0;">${partial ? '⏹️ Training Stopped' : '🏆 Paper Timing Training Completed!'}</h3>

@@ -202,6 +202,16 @@ def _check_admin(secret: str) -> None:
         raise HTTPException(status_code=403, detail="Forbidden")
 
 
+def _enforce_ai_quota(student_key: str) -> Dict[str, Any]:
+    q = db.consume_ai_quota(student_key)
+    if not q["allowed"]:
+        raise HTTPException(
+            status_code=402,
+            detail=f"අද Free AI සීමාව ({q['used']}/{q['limit']}) අවසන්. Unlimited AI සඳහා ⭐ Pro unlock කරන්න!",
+        )
+    return q
+
+
 _HITS: Dict[str, List[float]] = {}
 
 
@@ -227,6 +237,7 @@ class QuizReq(BaseModel):
     topic: str = "යාන්ත්‍ර විද්‍යාව (Mechanics)"
     count: int = 5
     lang: str = "si"
+    student_key: str = ""
 
 
 class SubmitReq(BaseModel):
@@ -245,6 +256,7 @@ class PlanReq(BaseModel):
     exam_date: str = "2026-08-10"
     weak_areas: str = ""
     lang: str = "si"
+    student_key: str = ""
 
 
 class TutorReq(BaseModel):
@@ -255,6 +267,7 @@ class TutorReq(BaseModel):
     lang: str = "si"
     sync_code: str = ""
     student_name: str = "Student"
+    student_key: str = ""
 
 
 @app.get("/api/health")
@@ -279,6 +292,7 @@ def get_subjects():
 async def generate_quiz(req: QuizReq):
     if (req.exam_level or "").strip().upper() != "AL":
         raise HTTPException(status_code=403, detail="Quiz generator is available for A/L only.")
+    _enforce_ai_quota(req.student_key)
     n_opts = 5 if req.exam_level.upper() == "AL" else 4
     is_en = (req.lang or "si").lower().startswith("en")
     if is_en:
@@ -362,6 +376,7 @@ Provide:
 
 @app.post("/api/flashcards/generate")
 async def generate_flashcards(req: QuizReq):
+    _enforce_ai_quota(req.student_key)
     prompt = f"""Senior Sri Lankan {req.exam_level} {req.subject} teacher.
 Topic: "{req.topic}"
 Create EXACTLY 6 concise, high-yield exam revision flashcards in natural Sri Lankan textbook Sinhala (clean Unicode math like H₂SO₄, λ, ΔH — no raw LaTeX).
@@ -384,6 +399,7 @@ Return ONLY valid JSON:
 
 @app.post("/api/tutor/ask")
 async def tutor_ask(req: TutorReq):
+    _enforce_ai_quota(req.student_key)
     lang_hint = "clear natural Sri Lankan textbook Sinhala" if req.lang == "si" else "clear concise English"
     prompt = f"""You are SENARA, a warm, exam-focused Sri Lankan {req.exam_level} {req.subject} tutor.
 Topic: {req.topic or 'General syllabus'}
@@ -409,6 +425,7 @@ Answer in {lang_hint} in 3-5 short, exam-accurate sentences (use clean Unicode m
 
 @app.post("/api/study-plan")
 async def study_plan(req: PlanReq):
+    _enforce_ai_quota(req.student_key)
     prompt = f"""Create a practical, motivating 7-day Sri Lankan {req.exam_level} Study Plan in Sinhala.
 Subjects: {req.subjects}
 Exam Date: {req.exam_date}
