@@ -1694,7 +1694,18 @@ async function startInstantBankQuiz(){
   const { sub, top } = getSelectedSubTopic();
   if (!sub) return;
   const hasSi = s => /[\u0D80-\u0DFF]/.test(String(s || ''));
-  const extra = LIVE_BANK.filter(x => x.subject.toLowerCase() === sub.name.toLowerCase() && (!top || (x.topic || '').toLowerCase().includes(top.name.toLowerCase()) || (top.nameSi || '').toLowerCase().includes((x.topic || '').toLowerCase()))).map(x => ({ question: (x.branch ? `[${x.branch}] ` : '') + x.prompt, options: x.options, correct_index: x.answer, explanation: x.why, subId: sub.id }));
+  const subLive = LIVE_BANK.filter(x => (x.subject || '').toLowerCase() === sub.name.toLowerCase());
+  const topKws = top ? String((top.name || '') + ' ' + (top.nameSi || '')).toLowerCase().split(/[\s/(),:—-]+/).filter(w => w.length >= 3 && !['unit','and','the','for','with'].includes(w)) : [];
+  let extraRaw = subLive.filter(x => !top || (x.topic || '').toLowerCase().includes((top.name || '').toLowerCase()) || (top.nameSi || '').toLowerCase().includes((x.topic || '').toLowerCase()));
+  if (extraRaw.length < 5 && topKws.length){
+    const kwHits = subLive.filter(x => {
+      if (extraRaw.includes(x)) return false;
+      const hay = ((x.topic || '') + ' ' + (x.prompt || '') + ' ' + (x.why || '')).toLowerCase();
+      return topKws.some(kw => hay.includes(kw));
+    });
+    extraRaw = [...extraRaw, ...kwHits];
+  }
+  const extra = extraRaw.map(x => ({ question: (x.branch ? `[${x.branch}] ` : '') + x.prompt, options: x.options, correct_index: x.answer, explanation: x.why, subId: sub.id }));
   let pool = [...extra, ...(top && top.questions ? top.questions : []).map(q => ({ question: q.prompt, options: q.options, correct_index: q.answer, explanation: q.why, subId: sub.id }))];
   if (pool.length < 5){
     const more = sub.topics.flatMap(t => (t.questions||[]).map(q => ({ question: q.prompt, options: q.options, correct_index: q.answer, explanation: q.why, subId: sub.id })));
