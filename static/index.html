@@ -3910,6 +3910,29 @@ async function loadMyProfileHistory(){
   }catch(_){}
 }
 
+function formatStructuredText(txt){
+  let s = String(txt || '').replace(/\r\n/g, '\n').trim();
+  if (!s) return '';
+  // Break inline sub-parts like (අ) (ආ) (ඇ) (a) (b) (c) (i) (ii) (1) (2) onto clean lines
+  s = s.replace(/\s+(\((?:[අආඇඈඉඊඋඌඑඒඔඕ]|[a-h]|[ivx]{1,4}|\d{1,2})\))/gi, '\n\n$1');
+  // Break numbered items after sentence end / colon / bracket e.g. "... කරන්න. 2. ..."
+  s = s.replace(/([.:?\]])\s+(\d{1,2}[.)]\s+)/g, '$1\n\n$2');
+  return s.replace(/\n{3,}/g, '\n\n');
+}
+
+function fmtFeedTime(ts){
+  const raw = String(ts || '').trim();
+  if (!raw) return '';
+  try{
+    const iso = raw.includes('T') ? raw : raw.replace(' ', 'T');
+    const d = new Date(iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z');
+    if (!isNaN(d.getTime())){
+      return d.toLocaleString('en-GB', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
+    }
+  }catch(_){}
+  return raw.slice(0, 16);
+}
+
 async function loadBotFeed(silent=false){
   const box = document.getElementById('botFeedList');
   if (!box) return;
@@ -3935,15 +3958,20 @@ async function loadBotFeed(silent=false){
       return;
     }
     const badgeLbl = t => t==='mcq' ? '⚡ Quiz MCQ' : (t==='structured' ? '✍️ Structured' : (t==='essay' ? '📄 Essay' : (t==='web_qa' ? '🌐 Web Tutor' : '🤖 Bot Q&A')));
-    box.innerHTML = items.map(it => `<div class="lesson-card" style="margin-top:10px;">
+    box.innerHTML = items.map((it, idx) => {
+      const tStr = fmtFeedTime(it.created_at);
+      return `<div class="lesson-card" style="margin-top:10px;">
       <div class="lesson-meta" style="margin-top:0;">
+        <span class="badge pro">#${idx + 1}</span>
         <span class="badge">${badgeLbl(it.q_type)} • ${esc(it.subject)}</span>
         <span>👤 ${esc(it.student_name)}</span>
         ${it.topic ? `<span>📚 ${esc(it.topic)}</span>` : ''}
+        ${tStr ? `<span>🕒 ${esc(tStr)}</span>` : ''}
       </div>
-      <div style="font-weight:700; margin-bottom:6px; white-space:pre-wrap;">❓ ${esc(it.question)}</div>
-      <div style="white-space:pre-wrap; font-size:13.5px; color:#dce4df; line-height:1.65;">${esc(it.answer)}</div>
-    </div>`).join('');
+      <div style="font-weight:700; margin-bottom:6px; white-space:pre-wrap; line-height:1.6;">❓ ${esc(formatStructuredText(it.question))}</div>
+      <div style="white-space:pre-wrap; font-size:13.5px; color:#dce4df; line-height:1.65;">${esc(formatStructuredText(it.answer))}</div>
+    </div>`;
+    }).join('');
   }catch(e){ if (!silent) box.innerHTML = '<div style="color:var(--red);">❌ ' + esc(e.message) + '</div>'; }
 }
 
@@ -4476,7 +4504,7 @@ function ttRenderQuestion(){
   if ($('ttAutoNotice')) $('ttAutoNotice').textContent = '';
   if ($('ttNextBtn')) $('ttNextBtn').textContent = (s.idx === totalDisp - 1) ? tt('🏁 අවසන් කරන්න (Finish)', '🏁 Finish') : tt('⏭️ ඊළඟ ප්‍රශ්නය', '⏭️ Next Question');
 
-  if ($('ttQText')) $('ttQText').textContent = q.question || '';
+  if ($('ttQText')) $('ttQText').textContent = formatStructuredText(q.question || '');
   const optWrap = $('ttOptions');
   const scratchWrap = $('ttScratchWrap');
   const scratch = $('ttScratch');
