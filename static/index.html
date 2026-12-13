@@ -1074,6 +1074,12 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
     <div class="panel">
       <h3 style="margin:0 0 8px;">⭐ SENARA Academy Pro (Rs. <span id="proPrice">490</span> / මාසයකට)</h3>
       <div id="proStatus"></div>
+      <div class="lock-box" style="margin:8px 0 12px; display:flex; gap:14px; flex-wrap:wrap; align-items:center; justify-content:space-between; border-color:rgba(255,255,255,.12); background:rgba(255,255,255,.03);">
+        <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center; font-size:13px;">
+          <span>🆔 Web ID: <code id="proMyWebId" style="font-weight:700;">—</code> <button type="button" class="btn-ghost btn-sm" onclick="copyTextVal($('proMyWebId').textContent,'Web ID copied!')">📋</button></span>
+          <span>🤖 Telegram Sync: <code id="proMyTgId" style="font-weight:700;">Not linked</code> <button type="button" id="proCopyTgBtn" class="btn-ghost btn-sm" hidden onclick="copyTextVal($('proMyTgId').textContent,'Telegram ID copied!')">📋</button></span>
+        </div>
+      </div>
       <p style="color:var(--muted); font-size:14px; line-height:1.7;">Past-Paper Packs, Mistake Bank, Unlimited Timing Practice සහ 3D AI Avatar සඳහා. පියවර 3යි: <strong>1)</strong> පහත ගිණුමට මුදල් ගෙවන්න <strong>2)</strong> Slip එකේ photo එක upload කරන්න <strong>3)</strong> Admin පරීක්ෂා කළ පසු දින 30ක් Pro unlock වේ.</p>
       <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin:10px 0 12px;">
         <div class="lock-box" style="margin:0; border-color:rgba(255,255,255,.12); background:rgba(255,255,255,.03);">
@@ -1113,7 +1119,10 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
         <div><label for="proPhone">WhatsApp / Phone</label><input id="proPhone" placeholder="07X XXX XXXX" inputmode="tel" autocomplete="tel"></div>
       </div>
       <div style="margin-top:12px;"><label for="proFile">Bank Slip Photo (JPG / PNG)</label><input id="proFile" type="file" accept="image/*"></div>
-      <div style="margin-top:12px;"><label for="proNote">සටහන (Optional)</label><input id="proNote" placeholder="Bank / Reference"></div>
+      <div class="grid2" style="margin-top:12px;">
+        <div><label for="proSyncCode">Telegram Sync Code (Optional — Bot එකෙන් ගත් SN-...)</label><input id="proSyncCode" placeholder="උදා: SN-812F85" autocomplete="off"></div>
+        <div><label for="proNote">සටහන (Optional)</label><input id="proNote" placeholder="Bank / Reference"></div>
+      </div>
       <button class="btn-accent" id="proBtn" style="margin-top:14px;" onclick="submitPro()">💳 Slip Upload කරන්න</button>
       <div id="proOut" class="form-msg" role="status"></div>
     </div>
@@ -2193,6 +2202,12 @@ async function refreshProStatus(){
   }catch(_){ return null; }
 }
 
+function copyTextVal(txt, msg){
+  const v = String(txt || '').trim();
+  if (!v || v === '—' || v === 'Not linked') return;
+  navigator.clipboard?.writeText(v);
+  toast(msg || 'Copied!', 'ok');
+}
 function copyProAccount(){
   const no = ($('payAccNo')?.textContent || '160200110095866').trim();
   navigator.clipboard?.writeText(no);
@@ -2201,6 +2216,11 @@ function copyProAccount(){
 
 async function loadProView(){
   if (!$('proName').value) $('proName').value = ($('qName').value && $('qName').value !== 'Student') ? $('qName').value : '';
+  if ($('proMyWebId')) $('proMyWebId').textContent = STUDENT_KEY || '—';
+  const curTg = (typeof activeCode === 'function' ? activeCode() : '') || '';
+  if ($('proMyTgId')) $('proMyTgId').textContent = curTg || 'Not linked';
+  if ($('proCopyTgBtn')) $('proCopyTgBtn').hidden = !curTg;
+  if ($('proSyncCode') && !$('proSyncCode').value && curTg) $('proSyncCode').value = curTg;
   const [info, st] = await Promise.all([apiJson('/api/pro/info').catch(() => null), refreshProStatus()]);
   if (info){
     $('proPrice').textContent = info.price || '490';
@@ -2235,7 +2255,7 @@ async function submitPro(){
   const btn = $('proBtn'); busy(btn, true, '⏳ Upload වෙමින්...'); setMsg('proOut', '');
   const fd = new FormData();
   fd.append('student_key', STUDENT_KEY); fd.append('display_name', name);
-  fd.append('phone', $('proPhone').value); fd.append('note', $('proNote').value); fd.append('slip', file);
+  fd.append('phone', $('proPhone').value); fd.append('note', $('proNote').value); fd.append('sync_code', ($('proSyncCode')?.value || '').trim().toUpperCase()); fd.append('slip', file);
   try{
     const d = await apiJson('/api/pro/submit-slip', { method: 'POST', body: fd });
     setMsg('proOut', `✅ Request #${d.request_id} යවන ලදී! Admin පරීක්ෂා කළ පසු Pro unlock වේ.`, 'ok');

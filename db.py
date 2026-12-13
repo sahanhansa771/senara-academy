@@ -783,7 +783,7 @@ def get_student_status(student_key: str) -> Dict[str, Any]:
     s_key = (student_key or "").strip()[:64]
     if not s_key:
         return {"is_pro": False, "pro_until": "", "latest_request": None}
-    user = _exec("SELECT is_pro, pro_until FROM users WHERE student_key = ?", (s_key,), "one")
+    user = _exec("SELECT is_pro, pro_until, sync_code FROM users WHERE student_key = ?", (s_key,), "one")
     req = _exec("SELECT id, status, created_at FROM pro_requests WHERE student_key = ? ORDER BY id DESC LIMIT 1",
                 (s_key,), "one")
     active = bool(user) and pro_active(user["is_pro"], user["pro_until"])
@@ -791,6 +791,7 @@ def get_student_status(student_key: str) -> Dict[str, Any]:
     return {
         "is_pro": active,
         "pro_until": (user["pro_until"] or "") if active and user else "",
+        "sync_code": (user["sync_code"] or "") if user else "",
         "ai_used": ai_used,
         "ai_limit": None if active else FREE_DAILY_AI_LIMIT,
         "latest_request": {"id": req["id"], "status": req["status"], "created_at": _ts(req["created_at"])} if req else None,
@@ -798,6 +799,18 @@ def get_student_status(student_key: str) -> Dict[str, Any]:
 
 
 FREE_DAILY_AI_LIMIT = 5
+
+
+def link_student_sync_code(student_key: str, sync_code: str, display_name: str = "Student") -> None:
+    s_key = (student_key or "").strip()[:64]
+    sc = (sync_code or "").strip().upper()[:32]
+    if not s_key or not sc:
+        return
+    _exec(
+        """INSERT INTO users (student_key, display_name, sync_code) VALUES (?, ?, ?)
+           ON CONFLICT (student_key) DO UPDATE SET sync_code = CASE WHEN COALESCE(users.sync_code, '') = '' THEN EXCLUDED.sync_code ELSE users.sync_code END""",
+        (s_key, (display_name or "Student")[:40], sc),
+    )
 
 
 def get_ai_daily_used(student_key: str) -> int:

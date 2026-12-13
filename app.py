@@ -1557,6 +1557,7 @@ async def submit_pro_slip(
     display_name: str = Form(...),
     phone: str = Form(""),
     note: str = Form(""),
+    sync_code: str = Form(""),
     slip: UploadFile = File(...),
 ):
     _throttle(request, "slip", 6)
@@ -1566,7 +1567,11 @@ async def submit_pro_slip(
     if not (raw[:3] == b"\xff\xd8\xff" or raw[:8] == b"\x89PNG\r\n\x1a\n" or raw[:4] == b"RIFF"):
         raise HTTPException(status_code=400, detail="Please upload the slip as a JPG, PNG or WebP photo.")
     b64 = base64.b64encode(raw).decode("ascii")
-    req_id = db.create_pro_request(student_key, display_name, phone, note, b64)
+    sc = (sync_code or "").strip().upper()[:32]
+    if sc:
+        db.link_student_sync_code(student_key, sc, display_name)
+    full_note = f"[TG: {sc}] {note}".strip() if sc and sc not in (note or "").upper() else note
+    req_id = db.create_pro_request(student_key, display_name, phone, full_note, b64)
     if TG_BOT_TOKEN and TG_ADMIN_ID:
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
