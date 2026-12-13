@@ -676,7 +676,19 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
 
   <!-- QUIZ VIEW -->
   <section id="view-quiz" class="view">
-    <div class="panel">
+    <div id="quizAlOnlyLock" class="panel" style="display:none; text-align:center; padding:28px 18px;">
+      <div style="font-size:38px; margin-bottom:8px;">🎓</div>
+      <h3 style="margin:0 0 8px;">A/L සඳහා පමණි (A/L Only)</h3>
+      <p style="color:var(--muted); font-size:13.5px; max-width:460px; margin:0 auto 16px; line-height:1.55;">
+        මෙම <b>⚡ ක්ෂණික ප්‍රශ්න (Quiz)</b> අංශය දැනට <b>A/L (උසස් පෙළ)</b> සිසුන් සඳහා පමණක් වෙන් කර ඇත.<br>
+        O/L සඳහා කරුණාකර <b>⏱️ කාල පුහුණුව (Paper Timer)</b>, <b>📄 ප්‍රශ්න පත්‍ර</b> හෝ <b>📚 පොත්</b> භාවිතා කරන්න.
+      </p>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <button type="button" class="btn-accent" onclick="go('timer')">⏱️ Paper Timing Training</button>
+        <button type="button" class="btn-ghost" onclick="document.getElementById('lvlSel').value='AL'; onLevelChange();">🎓 A/L වෙත මාරු වෙන්න</button>
+      </div>
+    </div>
+    <div id="quizAlOnlyWrap" class="panel">
       <div class="grid2">
         <div><label>ඔබේ නම</label><input id="qName" value="Student" onchange="saveName(this.value)"></div>
         <div><label>විෂය</label><select id="qSub" onchange="fillTopics()"></select></div>
@@ -1539,6 +1551,7 @@ function go(name){
   try{ history.replaceState(null, '', name === 'home' ? location.pathname + location.search : '#' + name); }catch(_){}
   window.scrollTo({ top: 0 });
   if (name === 'top') loadTop();
+  if (name === 'quiz') syncQuizAlGate();
   if (name === 'papers') loadPastPapers();
   if (name === 'books') loadResourceBooks();
   if (name === 'timer') initTimingTab();
@@ -1605,8 +1618,17 @@ function openSubject(subId){
   startInstantBankQuiz();
 }
 
+function syncQuizAlGate(){
+  const isAl = (document.getElementById('lvlSel') && document.getElementById('lvlSel').value || 'AL').toUpperCase() === 'AL';
+  const wrap = document.getElementById('quizAlOnlyWrap');
+  const lock = document.getElementById('quizAlOnlyLock');
+  if (wrap) wrap.style.display = isAl ? '' : 'none';
+  if (lock) lock.style.display = isAl ? 'none' : 'block';
+}
+
 function onLevelChange(){
   localStorage.setItem('senara_level', document.getElementById('lvlSel').value);
+  syncQuizAlGate();
   const subs = levelSubjects();
   document.getElementById('qSub').innerHTML = subs.map(s => `<option value="${s.id}">${LANG==='si'?s.nameSi:s.name} (${s.name})</option>`).join('');
   fillTopics();
@@ -1668,6 +1690,7 @@ async function startDailySlip(){
 }
 
 async function startInstantBankQuiz(){
+  if ((document.getElementById('lvlSel')?.value || 'AL').toUpperCase() !== 'AL'){ syncQuizAlGate(); go('quiz'); return; }
   const { sub, top } = getSelectedSubTopic();
   if (!sub) return;
   const hasSi = s => /[\u0D80-\u0DFF]/.test(String(s || ''));
@@ -1689,6 +1712,7 @@ async function startInstantBankQuiz(){
 }
 
 async function startAiQuiz(){
+  if ((document.getElementById('lvlSel')?.value || 'AL').toUpperCase() !== 'AL'){ syncQuizAlGate(); go('quiz'); return; }
   const { sub, top } = getSelectedSubTopic();
   const st = document.getElementById('qStatus');
   st.textContent = tt('🤖 AI අලුත් ප්‍රශ්න 5 සකසමින් පවතී...', '🤖 Generating 5 fresh English questions with AI...');

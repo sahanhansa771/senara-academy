@@ -265,6 +265,8 @@ def get_subjects():
 
 @app.post("/api/quiz/generate")
 async def generate_quiz(req: QuizReq):
+    if (req.exam_level or "").strip().upper() != "AL":
+        raise HTTPException(status_code=403, detail="Quiz generator is available for A/L only.")
     n_opts = 5 if req.exam_level.upper() == "AL" else 4
     is_en = (req.lang or "si").lower().startswith("en")
     if is_en:
