@@ -1127,10 +1127,10 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
         <span class="badge pro" id="wtCountBadge">0 ප්‍රශ්න</span>
       </div>
 
-      <div class="grid2" style="margin-bottom:12px;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-bottom:12px;">
         <div>
           <label for="wtSubFilter">විෂය (Subject)</label>
-          <select id="wtSubFilter" onchange="renderWalkthroughs()">
+          <select id="wtSubFilter" onchange="syncWtUnits();renderWalkthroughs()">
             <option value="">සියලුම විෂයන් (All Subjects)</option>
             <option value="Physics">Physics</option>
             <option value="Chemistry">Chemistry</option>
@@ -1141,11 +1141,18 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
           </select>
         </div>
         <div>
+          <label for="wtUnitFilter">ඒකකය (Unit)</label>
+          <select id="wtUnitFilter" onchange="renderWalkthroughs()">
+            <option value="">සියලුම ඒකක (All Units)</option>
+          </select>
+        </div>
+        <div>
           <label for="wtTypeFilter">වර්ගය (Type)</label>
           <select id="wtTypeFilter" onchange="renderWalkthroughs()">
             <option value="">සියල්ල (All)</option>
-            <option value="mcq">MCQ + Option Elimination</option>
-            <option value="structured">Structured / Part A Step-by-Step</option>
+            <option value="mcq">MCQ</option>
+            <option value="structured">Structured</option>
+            <option value="essay">Essay</option>
           </select>
         </div>
       </div>
@@ -2431,6 +2438,7 @@ async function loadWalkthroughs(){
       WT_DATA = [];
     }
   }
+  syncWtUnits();
   renderWalkthroughs();
   if (!_wtLiveLoaded){
     _wtLiveLoaded = true;
@@ -2442,6 +2450,7 @@ async function loadWalkthroughs(){
         if (liveItems.length){
           const seen = new Set(liveItems.map(x => x.id));
           WT_DATA = [...liveItems, ...(WT_DATA || []).filter(x => !seen.has(x.id))];
+          syncWtUnits();
           renderWalkthroughs();
         }
       }
@@ -2472,12 +2481,35 @@ function saveWtToMistakes(id){
   }
 }
 
+function wtQLabel(it){
+  if (it && it.q_num) return String(it.q_num).toUpperCase().startsWith('Q') ? String(it.q_num).toUpperCase() : ('Q' + it.q_num);
+  const m = String(it?.id || '').match(/q(\d+)/i);
+  return m ? ('Q' + m[1]) : 'Q';
+}
+
+function syncWtUnits(){
+  const sel = $('wtUnitFilter');
+  if (!sel || !WT_DATA) return;
+  const sub = ($('wtSubFilter')?.value || '').trim().toLowerCase();
+  const prev = sel.value;
+  const units = [];
+  (WT_DATA || []).forEach(x => {
+    if (sub && (x.subject || '').toLowerCase() !== sub) return;
+    const t = String(x.topic || '').trim();
+    if (t && !units.includes(t)) units.push(t);
+  });
+  units.sort((a, b) => a.localeCompare(b));
+  sel.innerHTML = '<option value="">සියලුම ඒකක (All Units)</option>' + units.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('');
+  if (prev && units.includes(prev)) sel.value = prev;
+}
+
 function renderWalkthroughs(){
   const box = $('wtList');
   if (!box || !WT_DATA) return;
   const sub = ($('wtSubFilter')?.value || '').trim().toLowerCase();
+  const unit = ($('wtUnitFilter')?.value || '').trim().toLowerCase();
   const tp = ($('wtTypeFilter')?.value || '').trim().toLowerCase();
-  const items = WT_DATA.filter(x => (!sub || (x.subject || '').toLowerCase() === sub) && (!tp || (x.type || '').toLowerCase() === tp));
+  const items = WT_DATA.filter(x => (!sub || (x.subject || '').toLowerCase() === sub) && (!unit || (x.topic || '').trim().toLowerCase() === unit) && (!tp || (x.type || '').toLowerCase() === tp));
   if ($('wtCountBadge')) $('wtCountBadge').textContent = items.length + ' ප්‍රශ්න';
   if (!items.length){
     box.innerHTML = '<div class="muted small">මේ filter එකට walkthroughs තවම නැත.</div>';
@@ -2533,9 +2565,12 @@ function renderWalkthroughs(){
       <div class="q-card" style="margin-top:0;">
         <div class="row-between" style="gap:6px; flex-wrap:wrap; margin-bottom:8px;">
           <div class="row" style="gap:6px; flex-wrap:wrap;">
+            <span class="badge pro" style="font-weight:800;">${esc(wtQLabel(it))}</span>
             <span class="badge">${esc(it.subject)}</span>
             <span class="badge">${esc(it.topic)}</span>
-            <span class="badge ${it.is_free_preview ? 'pro' : ''}">${esc(it.tag || it.type)}</span>
+            <span class="badge">${esc((it.type || '').toUpperCase())}</span>
+            <span class="badge">${it.marking_source === 'official' ? '📋 Official Scheme' : '🤖 AI Scheme'}</span>
+            ${it.tag ? `<span class="badge">${esc(it.tag)}</span>` : ''}
           </div>
           <span class="muted small">[${it.total_marks} Marks]</span>
         </div>
