@@ -565,6 +565,7 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
   <button class="nav-btn" data-view="desk" onclick="go('desk')"><span class="ico">📖</span><span data-i18n="nav_desk">මේසය</span></button>
   <button class="nav-btn" data-view="plan" onclick="go('plan')"><span class="ico">📅</span><span data-i18n="nav_plan">සැලැස්ම</span></button>
   <button class="nav-btn" data-view="mistakes" onclick="go('mistakes')"><span class="ico">🎯</span><span data-i18n="nav_mistakes">වැරදුණු ප්‍රශ්න</span></button>
+  <button class="nav-btn" data-view="walkthrough" onclick="go('walkthrough')"><span class="ico">🧭</span><span data-i18n="nav_walkthrough">Walkthrough</span></button>
   <button class="nav-btn" data-view="top" onclick="go('top')"><span class="ico">📊</span><span data-i18n="nav_top">ප්‍රගතිය</span></button>
   <button class="nav-btn" data-view="pro" onclick="go('pro')"><span class="ico">⭐</span><span>Pro</span></button>
   <button class="nav-btn" data-view="teacher" id="navTeacher" onclick="go('teacher')"><span class="ico">👨‍🏫</span><span data-i18n="nav_teacher">ගුරු</span></button>
@@ -1112,6 +1113,42 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
         <button class="btn-ghost" onclick="loadTop()">🔄 Refresh</button>
       </div>
       <table><thead><tr><th>#</th><th>ශිෂ්‍යයා</th><th>විභාගය</th><th>නිවැරදි</th><th>Streak</th></tr></thead><tbody id="topBody"></tbody></table>
+    </div>
+  </section>
+
+  <!-- TOPICAL WALKTHROUGH VIEW -->
+  <section id="view-walkthrough" class="view">
+    <div class="panel">
+      <div class="row-between" style="gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0 0 3px;">🧭 Topical Past Paper Walkthroughs</h3>
+          <div class="muted small">Topic අනුව කඩපු ප්‍රශ්න + පියවරෙන් පියවර ලකුණු දෙන ක්‍රමය (0ms Static Cache — DB load නෑ)</div>
+        </div>
+        <span class="badge pro" id="wtCountBadge">0 ප්‍රශ්න</span>
+      </div>
+
+      <div class="grid2" style="margin-bottom:12px;">
+        <div>
+          <label for="wtSubFilter">විෂය (Subject)</label>
+          <select id="wtSubFilter" onchange="renderWalkthroughs()">
+            <option value="">සියලුම විෂයන් (All Subjects)</option>
+            <option value="Physics">Physics</option>
+            <option value="Chemistry">Chemistry</option>
+            <option value="Biology">Biology</option>
+            <option value="Combined Maths">Combined Maths</option>
+          </select>
+        </div>
+        <div>
+          <label for="wtTypeFilter">වර්ගය (Type)</label>
+          <select id="wtTypeFilter" onchange="renderWalkthroughs()">
+            <option value="">සියල්ල (All)</option>
+            <option value="mcq">MCQ + Option Elimination</option>
+            <option value="structured">Structured / Part A Step-by-Step</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="wtList" style="display:grid; gap:12px;"></div>
     </div>
   </section>
 
@@ -1672,6 +1709,7 @@ function go(name){
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === name));
   view.classList.add('active');
   if (name === 'mistakes' && typeof renderMistakeBank === 'function') renderMistakeBank();
+  if (name === 'walkthrough' && typeof loadWalkthroughs === 'function') loadWalkthroughs();
   try{ history.replaceState(null, '', name === 'home' ? location.pathname + location.search : '#' + name); }catch(_){}
   window.scrollTo({ top: 0 });
   if (name === 'top') loadTop();
@@ -2373,6 +2411,127 @@ function copyProAccount(){
   const no = ($('payAccNo')?.textContent || '160200110095866').trim();
   navigator.clipboard?.writeText(no);
   toast('Account No copied: ' + no, 'ok');
+}
+
+let WT_DATA = null;
+const WT_OPEN = {};
+
+async function loadWalkthroughs(){
+  const box = $('wtList');
+  if (!WT_DATA){
+    if (box) box.innerHTML = '<div class="muted small">⏳ Walkthroughs load වෙමින්...</div>';
+    try{
+      const r = await fetch('./walkthroughs.json');
+      WT_DATA = await r.json();
+      if (!Array.isArray(WT_DATA)) WT_DATA = [];
+    }catch(_){
+      WT_DATA = [];
+      if (box) box.innerHTML = '<div class="muted small">⚠️ walkthroughs.json load කරගත නොහැකි විය.</div>';
+      return;
+    }
+  }
+  renderWalkthroughs();
+}
+
+function toggleWtReveal(id){
+  WT_OPEN[id] = !WT_OPEN[id];
+  renderWalkthroughs();
+}
+
+function saveWtToMistakes(id){
+  const item = (WT_DATA || []).find(x => x.id === id);
+  if (!item || !Array.isArray(item.options)) return;
+  if (typeof saveMistakeQuestion === 'function'){
+    saveMistakeQuestion({
+      exam_level: item.exam_level || 'AL',
+      subject: item.subject || 'General',
+      source: 'Topical Walkthrough',
+      question: item.question,
+      options: item.options,
+      correct_index: item.correct_index,
+      wrong_index: -1,
+      explanation: item.examiner_tip || item.final_answer || ''
+    });
+    toast(tt('වැරදුණු ප්‍රශ්න වලට එකතු කළා!', 'Saved to Mistake Bank!'), 'ok');
+  }
+}
+
+function renderWalkthroughs(){
+  const box = $('wtList');
+  if (!box || !WT_DATA) return;
+  const sub = ($('wtSubFilter')?.value || '').trim().toLowerCase();
+  const tp = ($('wtTypeFilter')?.value || '').trim().toLowerCase();
+  const items = WT_DATA.filter(x => (!sub || (x.subject || '').toLowerCase() === sub) && (!tp || (x.type || '').toLowerCase() === tp));
+  if ($('wtCountBadge')) $('wtCountBadge').textContent = items.length + ' ප්‍රශ්න';
+  if (!items.length){
+    box.innerHTML = '<div class="muted small">මේ filter එකට walkthroughs තවම නැත.</div>';
+    return;
+  }
+  box.innerHTML = items.map(it => {
+    const isOpen = !!WT_OPEN[it.id];
+    const unlocked = !!PRO_ACTIVE || !!it.is_free_preview;
+    const stepsHtml = (it.steps || []).map(st => `
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding:8px 10px; border-radius:8px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07);">
+        <div style="flex:1; min-width:0;">
+          <div style="font-weight:700; font-size:13px; color:var(--text);">${esc(st.label)}</div>
+          <div style="font-size:13px; color:var(--muted); margin-top:2px; line-height:1.5;">${esc(st.detail)}</div>
+        </div>
+        <span class="badge pro" style="white-space:nowrap;">+${st.marks}</span>
+      </div>`).join('');
+
+    const elimHtml = (it.type === 'mcq' && Array.isArray(it.option_eliminations) && it.option_eliminations.length)
+      ? `<div style="margin-top:10px;">
+          <div style="font-weight:700; font-size:12.5px; color:var(--accent); margin-bottom:6px;">❌ අනිත් Options වැරදි ඇයි? (Elimination)</div>
+          <div style="display:grid; gap:5px;">
+            ${it.option_eliminations.map((e, i) => `
+              <div style="font-size:12.5px; padding:6px 9px; border-radius:7px; background:${i === it.correct_index ? 'rgba(34,197,94,.08)' : 'rgba(255,255,255,.025)'}; border-left:3px solid ${i === it.correct_index ? 'var(--green)' : 'rgba(239,68,68,.5)'};">
+                <strong>(${i + 1})</strong> ${esc(e)}
+              </div>`).join('')}
+          </div>
+        </div>` : '';
+
+    const optsPreview = (it.type === 'mcq' && Array.isArray(it.options))
+      ? `<div style="display:grid; gap:5px; margin:10px 0;">
+          ${it.options.map((o, i) => `<div style="font-size:13px; padding:6px 10px; border-radius:8px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08);"><strong>(${i + 1})</strong> ${esc(o)}</div>`).join('')}
+        </div>` : '';
+
+    const bodyReveal = isOpen ? `
+      <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--line);">
+        <div class="lock-box" style="margin:0 0 10px; border-color:rgba(34,197,94,.4); background:rgba(34,197,94,.07); font-size:13.5px;">
+          ✅ <strong>Final Answer:</strong> ${esc(it.final_answer || '')}
+        </div>
+        ${unlocked ? `
+          <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">📋 Step-by-Step Marking Scheme (${it.total_marks} Marks)</div>
+          <div style="display:grid; gap:6px;">${stepsHtml}</div>
+          ${elimHtml}
+          ${it.examiner_tip ? `<div class="lock-box" style="margin:10px 0 0; border-color:rgba(250,204,21,.4); background:rgba(250,204,21,.06); font-size:13px;">💡 <strong>Examiner Tip:</strong> ${esc(it.examiner_tip)}</div>` : ''}
+        ` : `
+          <div class="lock-box" style="margin:0; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span>🔒 <strong>Step-by-Step Marking Scheme, Option Elimination &amp; Examiner Tip</strong> — ⭐ Pro සඳහා</span>
+            <button type="button" class="btn-accent btn-sm" onclick="go('pro')">⭐ Pro Unlock</button>
+          </div>
+        `}
+      </div>` : '';
+
+    return `
+      <div class="q-card" style="margin-top:0;">
+        <div class="row-between" style="gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+          <div class="row" style="gap:6px; flex-wrap:wrap;">
+            <span class="badge">${esc(it.subject)}</span>
+            <span class="badge">${esc(it.topic)}</span>
+            <span class="badge ${it.is_free_preview ? 'pro' : ''}">${esc(it.tag || it.type)}</span>
+          </div>
+          <span class="muted small">[${it.total_marks} Marks]</span>
+        </div>
+        <div style="font-size:14.5px; line-height:1.65; white-space:pre-line; font-weight:500;">${esc(it.question)}</div>
+        ${optsPreview}
+        <div class="row" style="gap:8px; flex-wrap:wrap; margin-top:10px;">
+          <button type="button" class="btn-accent btn-sm" onclick="toggleWtReveal('${esc(it.id)}')">${isOpen ? '🙈 Hide Walkthrough' : '👁️ Answer & Marking Walkthrough'}</button>
+          ${it.type === 'mcq' ? `<button type="button" class="btn-ghost btn-sm" onclick="saveWtToMistakes('${esc(it.id)}')">🎯 Mistake Bank</button>` : ''}
+        </div>
+        ${bodyReveal}
+      </div>`;
+  }).join('');
 }
 
 async function loadProView(){
