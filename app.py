@@ -1669,6 +1669,36 @@ def admin_create_invite(req: AdminInviteReq, x_admin_secret: str = Header("")):
     return {"ok": True, "invite": inv}
 
 
+
+
+# ---------------- TOPICAL WALKTHROUGHS (AUTO-SYNC + 60s CACHE) ----------------
+
+_WT_CACHE: Dict[str, Any] = {"ts": 0.0, "items": []}
+
+
+class WalkthroughIngestReq(BaseModel):
+    items: List[Dict[str, Any]]
+
+
+@app.post("/api/admin/walkthroughs/ingest")
+def ingest_walkthroughs(req: WalkthroughIngestReq, x_admin_secret: str = Header("")):
+    _check_admin(x_admin_secret)
+    saved = db.upsert_walkthroughs(req.items)
+    _WT_CACHE["ts"] = 0.0  # invalidate cache immediately
+    return {"ok": True, "saved": saved}
+
+
+@app.get("/api/walkthroughs/live")
+def live_walkthroughs(subject: str = "", wtype: str = "", limit: int = 300):
+    now = time.time()
+    if not subject and not wtype and (now - _WT_CACHE["ts"]) < 60 and _WT_CACHE["items"]:
+        return {"ok": True, "items": _WT_CACHE["items"][:limit], "cached": True}
+    items = db.list_walkthroughs(subject=subject, wtype=wtype, limit=min(max(limit, 1), 500))
+    if not subject and not wtype:
+        _WT_CACHE["ts"] = now
+        _WT_CACHE["items"] = items
+    return {"ok": True, "items": items, "cached": False}
+
 @app.delete("/api/admin/teacher-invites/{invite_id}")
 def admin_delete_invite(invite_id: int, x_admin_secret: str = Header("")):
     _check_admin(x_admin_secret)

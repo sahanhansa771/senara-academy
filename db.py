@@ -647,6 +647,15 @@ def _migrate_v4() -> None:
     _exec("CREATE INDEX IF NOT EXISTS idx_tutorials_lesson ON teacher_tutorials (lesson_id)")
     _exec("CREATE INDEX IF NOT EXISTS idx_lessons_teacher ON lessons (teacher_id)")
     _exec("CREATE INDEX IF NOT EXISTS idx_pro_requests_student ON pro_requests (student_key)")
+    _exec("""CREATE TABLE IF NOT EXISTS topical_walkthroughs (
+        id TEXT PRIMARY KEY,
+        exam_level TEXT NOT NULL DEFAULT 'AL',
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL DEFAULT '',
+        type TEXT NOT NULL DEFAULT 'mcq',
+        data_json TEXT NOT NULL,
+        created_at {ts}
+    )""".format(ts="TIMESTAMPTZ DEFAULT NOW()" if is_postgres() else "DATETIME DEFAULT CURRENT_TIMESTAMP"))
     _exec("""CREATE TABLE IF NOT EXISTS ai_daily_usage (
         student_key TEXT NOT NULL,
         day TEXT NOT NULL,
@@ -1598,3 +1607,51 @@ def save_timing_questions(exam_level: str, subject: str, paper_type: str, lang: 
         )
         saved += 1
     return saved
+
+
+# ---------------------------------------------------------------- topical walkthroughs
+
+def upsert_walkthroughs(items: List[Dict[str, Any]]) -> int:
+    saved = 0
+    for it in (items or []):
+        wid = str(it.get("id") or "").strip()[:80]
+        if not wid or not it.get("question") or not it.get("subject"):
+            continue
+        _exec(
+            """INSERT INTO topical_walkthroughs (id, exam_level, subject, topic, type, data_json)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT (id) DO UPDATE SET data_json = EXCLUDED.data_json, topic = EXCLUDED.topic""",
+            (
+                wid,
+                str(it.get("exam_level") or "AL").upper()[:10],
+                str(it.get("subject") or "Physics")[:60],
+                str(it.get("topic") or "")[:120],
+                str(it.get("type") or "mcq").lower()[:20],
+                json.dumps(it, ensure_ascii=False),
+            ),
+        )
+        saved += 1
+    return saved
+
+
+def list_walkthroughs(subject: str = "", wtype: str = "", limit: int = 300) -> List[Dict[str, Any]]:
+    clauses, params = [], []
+    if subject.strip():
+        clauses.append("LOWER(subject) = LOWER(?)")
+        params.append(subject.strip())
+    if wtype.strip():
+        clauses.append("LOWER(type) = LOWER(?)")
+        params.append(wtype.strip())
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    rows = _exec(
+        f"SELECT data_json FROM topical_walkthroughs {where} ORDER BY created_at DESC LIMIT ?",
+        tuple(params + [int(limit)]),
+        "all",
+    ) or []
+    out = []
+    for r in rows:
+        try:
+            out.append(json.loads(r["data_json"]))
+        except Exception:
+            pass
+    return out

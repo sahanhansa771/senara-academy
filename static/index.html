@@ -1136,6 +1136,8 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
             <option value="Chemistry">Chemistry</option>
             <option value="Biology">Biology</option>
             <option value="Combined Maths">Combined Maths</option>
+            <option value="Science">Science (O/L)</option>
+            <option value="Mathematics">Mathematics (O/L)</option>
           </select>
         </div>
         <div>
@@ -2416,6 +2418,7 @@ function copyProAccount(){
 let WT_DATA = null;
 const WT_OPEN = {};
 
+let _wtLiveLoaded = false;
 async function loadWalkthroughs(){
   const box = $('wtList');
   if (!WT_DATA){
@@ -2426,11 +2429,24 @@ async function loadWalkthroughs(){
       if (!Array.isArray(WT_DATA)) WT_DATA = [];
     }catch(_){
       WT_DATA = [];
-      if (box) box.innerHTML = '<div class="muted small">⚠️ walkthroughs.json load කරගත නොහැකි විය.</div>';
-      return;
     }
   }
   renderWalkthroughs();
+  if (!_wtLiveLoaded){
+    _wtLiveLoaded = true;
+    try{
+      const r2 = await fetch(apiUrl('/api/walkthroughs/live?limit=500'));
+      if (r2.ok){
+        const d2 = await r2.json();
+        const liveItems = Array.isArray(d2.items) ? d2.items : [];
+        if (liveItems.length){
+          const seen = new Set(liveItems.map(x => x.id));
+          WT_DATA = [...liveItems, ...(WT_DATA || []).filter(x => !seen.has(x.id))];
+          renderWalkthroughs();
+        }
+      }
+    }catch(_){}
+  }
 }
 
 function toggleWtReveal(id){
