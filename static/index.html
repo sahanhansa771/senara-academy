@@ -2487,6 +2487,12 @@ function wtQLabel(it){
   return m ? ('Q' + m[1]) : 'Q';
 }
 
+function wtYearLabel(it){
+  if (it && it.year) return String(it.year);
+  const m = (String(it?.tag || '') + ' ' + String(it?.id || '')).match(/\b(19|20)\d{2}\b/);
+  return m ? m[0] : (it?.tag || '');
+}
+
 function syncWtUnits(){
   const sel = $('wtUnitFilter');
   if (!sel || !WT_DATA) return;
@@ -2566,11 +2572,7 @@ function renderWalkthroughs(){
         <div class="row-between" style="gap:6px; flex-wrap:wrap; margin-bottom:8px;">
           <div class="row" style="gap:6px; flex-wrap:wrap;">
             <span class="badge pro" style="font-weight:800;">${esc(wtQLabel(it))}</span>
-            <span class="badge">${esc(it.subject)}</span>
-            <span class="badge">${esc(it.topic)}</span>
-            <span class="badge">${esc((it.type || '').toUpperCase())}</span>
-            <span class="badge">${it.marking_source === 'official' ? '📋 Official Scheme' : '🤖 AI Scheme'}</span>
-            ${it.tag ? `<span class="badge">${esc(it.tag)}</span>` : ''}
+            ${wtYearLabel(it) ? `<span class="badge">${esc(wtYearLabel(it))}</span>` : ''}
           </div>
           <span class="muted small">[${it.total_marks} Marks]</span>
         </div>
