@@ -4,7 +4,7 @@
     "exam_level": "AL",
     "subject": "Physics",
     "topic": "Mechanics (යාන්ත්‍ර විද්‍යාව)",
-    "tag": "Sample Walkthrough • Free Preview",
+    "tag": "Sample",
     "type": "mcq",
     "is_free_preview": true,
     "total_marks": 1,
@@ -39,14 +39,15 @@
     "final_answer": "(3) 20 m s⁻¹",
     "examiner_tip": "කෙටි ක්‍රමය: ආවේගය = ගම්‍යතා වෙනස (Ft = mv − mu). එනම් 10×4 = 2v ⇒ v = 20 m s⁻¹. මේකෙන් තත්පර 10ක් ඇතුළත උත්තරේ ගන්න පුළුවන්!",
     "q_num": "Q12",
-    "marking_source": "ai_generated"
+    "marking_source": "ai_generated",
+    "year": ""
   },
   {
     "id": "wt-phy-02",
     "exam_level": "AL",
     "subject": "Physics",
     "topic": "Current Electricity (ධාරා විද්‍යුතය)",
-    "tag": "Past Paper Style • Structured",
+    "tag": "Sample",
     "type": "structured",
     "is_free_preview": false,
     "total_marks": 5,
@@ -71,56 +72,15 @@
     "final_answer": "(a) 2 A   |   (b) 10 V   |   (c) 4 W",
     "examiner_tip": "බහුතරයක් සිසුන් (a) කොටසේදී අභ්‍යන්තර ප්‍රතිරෝධය r = 1 Ω එකතු කිරීමට අමතක කරයි. ඒ වගේම අවසන් උත්තරයට ඒකකය (A, V, W) නැත්නම් ලකුණු කැපේ.",
     "q_num": "Q03",
-    "marking_source": "ai_generated"
-  },
-  {
-    "id": "wt-maths-01",
-    "exam_level": "AL",
-    "subject": "Combined Maths",
-    "topic": "Calculus (කලනය)",
-    "tag": "Part A Style • Step-by-Step",
-    "type": "structured",
-    "is_free_preview": false,
-    "total_marks": 6,
-    "question": "f(x) = 2x³ − 9x² + 12x + 1 ලෙස අර්ථ දක්වා ඇත.\n\n(a) f'(x) සොයා ස්ථාවර ලක්ෂ්‍යවල x-ඛණ්ඩාංක නිර්ණය කරන්න. [03]\n\n(b) දෙවන ව්‍යුත්පන්න පරීක්ෂාව මගින් එම ලක්ෂ්‍යවල ස්වභාවය (උපරිම / අවම) හඳුනාගන්න. [03]",
-    "steps": [
-      {
-        "label": "(a) පළමු ව්‍යුත්පන්නය [M1]",
-        "detail": "f'(x) = 6x² − 18x + 12 = 6(x² − 3x + 2) = 6(x − 1)(x − 2)",
-        "marks": 2
-      },
-      {
-        "label": "(a) ස්ථාවර ලක්ෂ්‍ය [A1]",
-        "detail": "f'(x) = 0 විට x = 1 හෝ x = 2",
-        "marks": 1
-      },
-      {
-        "label": "(b) දෙවන ව්‍යුත්පන්නය [M1]",
-        "detail": "f''(x) = 12x − 18",
-        "marks": 1
-      },
-      {
-        "label": "(b) x = 1 හි ස්වභාවය [A1]",
-        "detail": "f''(1) = 12(1) − 18 = −6 < 0 ⇒ ස්ථානීය උපරිමයකි (Local Maximum).",
-        "marks": 1
-      },
-      {
-        "label": "(b) x = 2 හි ස්වභාවය [A1]",
-        "detail": "f''(2) = 12(2) − 18 = +6 > 0 ⇒ ස්ථානීය අවමයකි (Local Minimum).",
-        "marks": 1
-      }
-    ],
-    "final_answer": "x = 1 (උපරිමය)  |  x = 2 (අවමය)",
-    "examiner_tip": "f''(x) < 0 නම් උපරිමය, f''(x) > 0 නම් අවමය — ලකුණු කපාගන්නේ මේ දෙක මාරු කිරීමෙන්. f''(x) = 0 වුණොත් පළමු ව්‍යුත්පන්නයේ ලකුණු වෙනස පරීක්ෂා කරන්න.",
-    "q_num": "Q04",
-    "marking_source": "ai_generated"
+    "marking_source": "ai_generated",
+    "year": ""
   },
   {
     "id": "wt-chem-01",
     "exam_level": "AL",
     "subject": "Chemistry",
     "topic": "Chemical Equilibrium (රසායනික සමතුලිතතාව)",
-    "tag": "Past Paper Style • MCQ",
+    "tag": "Sample",
     "type": "mcq",
     "is_free_preview": false,
     "total_marks": 1,
@@ -155,14 +115,15 @@
     "final_answer": "(2) උෂ්ණත්වය අඩු කිරීම සහ පීඩනය වැඩි කිරීම",
     "examiner_tip": "Examiner trap: 'උත්ප්‍රේරකය සමතුලිතතා නියතය K වෙනස් කරයි' කියන ප්‍රකාශය හැමවිටම වැරදියි. K වෙනස් කරන්නේ උෂ්ණත්වය පමණයි!",
     "q_num": "Q19",
-    "marking_source": "ai_generated"
+    "marking_source": "ai_generated",
+    "year": ""
   },
   {
     "id": "wt-bio-01",
     "exam_level": "AL",
     "subject": "Biology",
     "topic": "Molecular Biology (අණුක ජීව විද්‍යාව)",
-    "tag": "Past Paper Style • Structured",
+    "tag": "Sample",
     "type": "structured",
     "is_free_preview": false,
     "total_marks": 4,
@@ -187,6 +148,7 @@
     "final_answer": "(a) H-බන්ධන බිඳ පටි වෙන් කිරීම  |  (b) මාතෘ 1 + නව 1  |  (c) 5' → 3'",
     "examiner_tip": "DNA පොලිමරේස් කියවන්නේ (reads) 3' → 5' දිශාවට, හැබැයි නව පටිය හදන්නේ (synthesizes) 5' → 3' දිශාවට. මේ වචන දෙක පටලවා ගන්න එපා!",
     "q_num": "Q02",
-    "marking_source": "ai_generated"
+    "marking_source": "ai_generated",
+    "year": ""
   }
 ]

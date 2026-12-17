@@ -1135,9 +1135,6 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
             <option value="Physics">Physics</option>
             <option value="Chemistry">Chemistry</option>
             <option value="Biology">Biology</option>
-            <option value="Combined Maths">Combined Maths</option>
-            <option value="Science">Science (O/L)</option>
-            <option value="Mathematics">Mathematics (O/L)</option>
           </select>
         </div>
         <div>
@@ -2488,9 +2485,9 @@ function wtQLabel(it){
 }
 
 function wtYearLabel(it){
-  if (it && it.year) return String(it.year);
+  if (it && it.year && /^\d{4}$/.test(String(it.year).trim())) return String(it.year).trim();
   const m = (String(it?.tag || '') + ' ' + String(it?.id || '')).match(/\b(19|20)\d{2}\b/);
-  return m ? m[0] : (it?.tag || '');
+  return m ? m[0] : 'Sample';
 }
 
 function syncWtUnits(){
