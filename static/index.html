@@ -2576,8 +2576,8 @@ function renderWalkthroughs(){
           </div>
           <span class="muted small">[${it.total_marks} Marks]</span>
         </div>
+        ${it.image_url ? `<div style="margin:4px 0 12px; display:flex; justify-content:center;"><img src="${esc(it.image_url)}" alt="Question diagram" loading="lazy" style="max-width:min(100%, 580px); max-height:420px; width:auto; height:auto; object-fit:contain; border-radius:12px; border:1px solid rgba(255,255,255,.14); background:#fff; padding:8px; display:block; box-shadow:0 6px 20px rgba(0,0,0,.22);"></div>` : ''}
         <div style="font-size:14.5px; line-height:1.65; white-space:pre-line; font-weight:500;">${esc(formatStructuredText(it.question))}</div>
-        ${it.image_url ? `<div style="margin:10px 0;"><img src="${esc(it.image_url)}" alt="Question diagram" loading="lazy" style="max-width:100%; max-height:360px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:#fff; padding:4px; display:block;"></div>` : ''}
         ${optsPreview}
         <div class="row" style="gap:8px; flex-wrap:wrap; margin-top:10px;">
           <button type="button" class="btn-accent btn-sm" onclick="toggleWtReveal('${esc(it.id)}')">${isOpen ? '🙈 Hide Walkthrough' : '👁️ Answer & Marking Walkthrough'}</button>
