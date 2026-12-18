@@ -1778,7 +1778,7 @@ function renderHomeSubjects(){
     const pct = Math.min(100, Number(mastery[s.id] || 0));
     const title = LANG==='si' ? s.nameSi : s.name;
     const baseQ = s.topics.reduce((a,t) => a + (t.questions||[]).length, 0);
-    const liveQ = LIVE_BANK.filter(x => (x.subject||'').toLowerCase() === s.name.toLowerCase()).length;
+    const liveQ = Number(LIVE_COUNTS[(s.name||'').toLowerCase()] || 0) || LIVE_BANK.filter(x => (x.subject||'').toLowerCase() === s.name.toLowerCase()).length;
     const totalQ = baseQ + liveQ;
     return `<div class="sub-card" onclick="openSubject('${s.id}')"><div class="sub-head"><div class="sub-ico">${ICONS[s.id]||'📘'}</div><div><div style="font-weight:700;font-size:15.5px;">${title}</div><div style="font-size:12px;color:var(--muted);">${s.topics.length} ඒකක • ${totalQ} MCQs${liveQ ? ` <span style="color:var(--green);">(+${liveQ} Live)</span>` : ''}</div></div></div><div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
   }).join('');
@@ -2479,9 +2479,17 @@ function saveWtToMistakes(id){
 }
 
 function wtQLabel(it){
-  if (it && it.q_num) return String(it.q_num).toUpperCase().startsWith('Q') ? String(it.q_num).toUpperCase() : ('Q' + it.q_num);
-  const m = String(it?.id || '').match(/q(\d+)/i);
-  return m ? ('Q' + m[1]) : 'Q';
+  const raw = String(it?.q_num || '').trim();
+  const numMatch = raw.match(/(\d{1,3})/);
+  if (numMatch) return 'Q' + numMatch[1];
+  const idMatch = String(it?.id || '').match(/q(\d{1,3})/i);
+  if (idMatch) return 'Q' + idMatch[1];
+  if (raw){
+    const cleaned = raw.replace(/^Q\s*/i, '').replace(/[()]/g, ' ').trim();
+    if (/^[A-C]$/i.test(cleaned)) return 'Part ' + cleaned.toUpperCase();
+    return cleaned.slice(0, 12);
+  }
+  return 'Q';
 }
 
 function wtYearLabel(it){
@@ -2570,9 +2578,11 @@ function renderWalkthroughs(){
     return `
       <div class="q-card" style="margin-top:0;">
         <div class="row-between" style="gap:6px; flex-wrap:wrap; margin-bottom:8px;">
-          <div class="row" style="gap:6px; flex-wrap:wrap;">
+          <div class="row" style="gap:6px; flex-wrap:wrap; align-items:center;">
             <span class="badge pro" style="font-weight:800;">${esc(wtQLabel(it))}</span>
             ${wtYearLabel(it) ? `<span class="badge">${esc(wtYearLabel(it))}</span>` : ''}
+            ${it.subject ? `<span class="badge" style="background:rgba(56,189,248,.14); color:#7dd3fc; border:1px solid rgba(56,189,248,.28); font-weight:700;">${esc(it.subject)}</span>` : ''}
+            ${it.topic ? `<span class="badge" style="background:rgba(167,139,250,.12); color:#c4b5fd; border:1px solid rgba(167,139,250,.24); max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${esc(it.topic)}">${esc(it.topic)}</span>` : ''}
           </div>
           <span class="muted small">[${it.total_marks} Marks]</span>
         </div>
@@ -4171,10 +4181,16 @@ async function loadMyProfileHistory(){
 function formatStructuredText(txt){
   let s = String(txt || '').replace(/\r\n/g, '\n').trim();
   if (!s) return '';
-  // Break inline sub-parts like (අ) (ආ) (ඇ) (a) (b) (c) (i) (ii) (1) (2) onto clean lines
-  s = s.replace(/\s+(\((?:[අආඇඈඉඊඋඌඑඒඔඕ]|[A-Ha-h]|[ivx]{1,4}|\d{1,2})\))/g, '\n\n$1');
+  // Clean common leaked LaTeX commands and numeric subscripts
+  const subMap = {'0':'₀','1':'₁','2':'₂','3':'₃','4':'₄','5':'₅','6':'₆','7':'₇','8':'₈','9':'₉'};
+  s = s.replace(/\\Omega/g, 'Ω').replace(/\\mu/g, 'μ').replace(/\\theta/g, 'θ')
+       .replace(/\\alpha/g, 'α').replace(/\\beta/g, 'β').replace(/\\gamma/g, 'γ')
+       .replace(/\\lambda/g, 'λ').replace(/\\Delta/g, 'Δ').replace(/\\pi/g, 'π')
+       .replace(/\\times/g, '×').replace(/\^\\circ|\\degree/g, '°')
+       .replace(/([A-Za-z])_([0-9])/g, (_, a, d) => a + (subMap[d] || d));
+  // Break inline sub-parts ONLY after sentence-ending punctuation (never mid-sentence like "ඉහත (a)(iii) හි")
+  s = s.replace(/([.:?;\]])\s+(\((?:[අආඇඈඉඊඋඌඑඒඔඕ]|[A-Ha-h]|[ivx]{1,4}|\d{1,2})\))/g, '$1\n\n$2');
   s = s.replace(/([.:?\];,])\s+([a-h]\)\s+)/g, '$1\n\n$2');
-  // Break numbered items after sentence end / colon / bracket e.g. "... කරන්න. 2. ..."
   s = s.replace(/([.:?\]])\s+(\d{1,2}[.)]\s+)/g, '$1\n\n$2');
   return s.replace(/\n{3,}/g, '\n\n');
 }
@@ -4235,11 +4251,13 @@ async function loadBotFeed(silent=false){
 }
 
 
+let LIVE_COUNTS = {};
 let _liveBankSig = '';
 async function refreshLiveBank(){
   try{
-    const lr = await fetch(apiUrl('/api/bank/live?limit=2000'));
+    const lr = await fetch(apiUrl('/api/bank/live?limit=600'));
     const ld = await lr.json();
+    if (ld.by_subject && typeof ld.by_subject === 'object') LIVE_COUNTS = ld.by_subject;
     const items = ld.items || [];
     const sig = (ld.total || items.length) + '|' + (items[0] ? items[0].prompt : '') + '|' + items.length;
     if (sig !== _liveBankSig || items.length !== LIVE_BANK.length){

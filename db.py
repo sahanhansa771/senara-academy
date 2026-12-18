@@ -543,6 +543,14 @@ def list_harvested_mcqs(exam_level: str = "", subject: str = "", limit: int = 30
         return rows
 
 
+def count_harvested_mcqs_by_subject(exam_level: str = "") -> Dict[str, int]:
+    el = (exam_level or "").strip().upper()
+    where = "WHERE UPPER(exam_level) = ?" if el else ""
+    params = (el,) if el else ()
+    rows = _exec(f"SELECT LOWER(subject) AS sub, COUNT(*) AS cnt FROM generated_bank {where} GROUP BY LOWER(subject)", params, fetch="all") or []
+    return {str(r.get("sub") or "").strip(): int(r.get("cnt") or 0) for r in rows if r.get("sub")}
+
+
 def count_harvested_mcqs() -> int:
     if is_postgres():
         with _pg_conn() as conn:

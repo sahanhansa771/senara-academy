@@ -1508,7 +1508,28 @@ def bank_live(exam_level: str = "", subject: str = "", limit: int = 2000):
             })
         except Exception:
             pass
-    return {"ok": True, "total": db.count_harvested_mcqs(), "items": items}
+    return {
+        "ok": True,
+        "total": db.count_harvested_mcqs(),
+        "by_subject": db.count_harvested_mcqs_by_subject(exam_level=exam_level),
+        "items": items,
+    }
+
+
+_LIVE_CNT_CACHE: Dict[str, Any] = {}
+
+
+@app.get("/api/bank/counts")
+def bank_counts(exam_level: str = ""):
+    key = (exam_level or "").strip().upper()
+    now = time.time()
+    cached = _LIVE_CNT_CACHE.get(key)
+    if cached and (now - cached["ts"]) < 60:
+        return cached["data"]
+    by_sub = db.count_harvested_mcqs_by_subject(exam_level=key)
+    data = {"ok": True, "total": sum(by_sub.values()), "by_subject": by_sub}
+    _LIVE_CNT_CACHE[key] = {"ts": now, "data": data}
+    return data
 
 
 @app.get("/api/admin/export-bank")
