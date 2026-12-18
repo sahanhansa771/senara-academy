@@ -1688,6 +1688,31 @@ def ingest_walkthroughs(req: WalkthroughIngestReq, x_admin_secret: str = Header(
     return {"ok": True, "saved": saved}
 
 
+@app.get("/api/wt-img/{file_id}")
+async def wt_diagram_image(file_id: str):
+    if not TG_BOT_TOKEN:
+        raise HTTPException(status_code=503, detail="Telegram storage not configured")
+    fid = (file_id or "").strip()
+    if not re.match(r"^[A-Za-z0-9_-]{10,160}$", fid):
+        raise HTTPException(status_code=400, detail="Invalid file_id")
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            r1 = await client.get(f"https://api.telegram.org/bot{TG_BOT_TOKEN}/getFile", params={"file_id": fid})
+            d1 = r1.json()
+            if not d1.get("ok"):
+                raise HTTPException(status_code=404, detail="Image not found")
+            fp = d1["result"]["file_path"]
+            r2 = await client.get(f"https://api.telegram.org/file/bot{TG_BOT_TOKEN}/{fp}")
+            if r2.status_code != 200:
+                raise HTTPException(status_code=404, detail="File fetch failed")
+            mime = "image/png" if fp.lower().endswith(".png") else "image/jpeg"
+            return Response(content=r2.content, media_type=mime, headers={"Cache-Control": "public, max-age=86400"})
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Image proxy error: {e}")
+
+
 @app.get("/api/walkthroughs/live")
 def live_walkthroughs(subject: str = "", wtype: str = "", limit: int = 300):
     now = time.time()
