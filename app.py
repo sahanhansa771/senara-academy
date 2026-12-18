@@ -1688,6 +1688,15 @@ def ingest_walkthroughs(req: WalkthroughIngestReq, x_admin_secret: str = Header(
     return {"ok": True, "saved": saved}
 
 
+@app.post("/api/admin/walkthroughs/clear")
+def clear_walkthroughs(x_admin_secret: str = Header("")):
+    _check_admin(x_admin_secret)
+    deleted = db.clear_walkthroughs()
+    _WT_CACHE["ts"] = 0.0
+    _WT_CACHE["items"] = []
+    return {"ok": True, "deleted": deleted}
+
+
 @app.get("/api/wt-img/{file_id}")
 async def wt_diagram_image(file_id: str):
     if not TG_BOT_TOKEN:

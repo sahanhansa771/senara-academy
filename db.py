@@ -1655,3 +1655,9 @@ def list_walkthroughs(subject: str = "", wtype: str = "", limit: int = 300) -> L
         except Exception:
             pass
     return out
+
+def clear_walkthroughs() -> int:
+    row = _query_one('SELECT COUNT(*) AS cnt FROM topical_walkthroughs')
+    cnt = int((row or {}).get('cnt') or 0)
+    _exec('DELETE FROM topical_walkthroughs')
+    return cnt
