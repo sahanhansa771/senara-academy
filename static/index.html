@@ -2528,7 +2528,8 @@ function renderWalkthroughs(){
   }
   box.innerHTML = items.map(it => {
     const isOpen = !!WT_OPEN[it.id];
-    const unlocked = !!PRO_ACTIVE || !!it.is_free_preview;
+    const WT_REQUIRE_PRO = false; // Flip to true later to re-enable Pro gating on walkthrough markings
+    const unlocked = !WT_REQUIRE_PRO || !!PRO_ACTIVE || !!it.is_free_preview;
     const stepsHtml = (it.steps || []).map(st => `
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding:8px 10px; border-radius:8px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07);">
         <div style="flex:1; min-width:0;">
