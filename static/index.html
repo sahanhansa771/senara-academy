@@ -546,6 +546,9 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
   #ttDots > span { flex: 0 0 auto; }
 }
 
+  .frac { display:inline-flex; flex-direction:column; align-items:center; vertical-align:middle; margin:0 2px; line-height:1.1; font-size:0.92em; }
+  .frac .num { border-bottom:1.25px solid currentColor; padding:0 4px 1px; }
+  .frac .den { padding:1px 4px 0; }
 </style>
 </head>
 <body>
@@ -616,29 +619,29 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
     <div class="hero-grid">
       <div class="paper-card">
         <div>
-          <div class="paper-kicker" data-i18n="slip_kicker">අද රාත්‍රියේ ස්ලිප්</div>
+          <div class="paper-kicker" data-i18n="slip_kicker">අද දවසේ අභියෝගය</div>
           <h2 class="paper-title" data-i18n="slip_title">අද ප්‍රශ්න 5</h2>
-          <p class="paper-desc" data-i18n="slip_desc">මිශ්‍ර ප්‍රශ්න පහක් — ක්ෂණික offline බැංකුවෙන් හෝ AI වලින්. අවසානයේ WhatsApp Score Card එකක්!</p>
+          <p class="paper-desc" data-i18n="slip_desc">වේගයෙන් ප්‍රශ්න 5ක් කරලා බලන්න — අවසානයේ WhatsApp Score Card එකක් share කරන්න!</p>
           <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-            <button class="btn-accent" onclick="startDailySlip()" data-i18n="slip_btn">අද පත්‍රය අරඹන්න</button>
-            <span style="font-size:12.5px; color:var(--paper-mute);">මිනිත්තු 5ක් පමණ</span>
+            <button class="btn-accent" onclick="startDailySlip()" data-i18n="slip_btn">පටන් ගන්න</button>
+            <span style="font-size:12.5px; color:var(--paper-mute);">විනාඩි 5යි</span>
           </div>
         </div>
         <div class="days-ring" onclick="go('plan')" title="විභාග දිනය තෝරන්න"><div class="days-num" id="daysRing">250</div><div class="days-lbl">දින</div></div>
       </div>
 
       <div class="pomo-card">
-        <div style="font-size:13px; color:var(--muted);">මිනිත්තු 25 අවධානය (Pomodoro)</div>
+        <div style="font-size:13px; color:var(--muted);">විනාඩි 25 Focus Timer</div>
         <div class="pomo-time" id="pomoTime">25:00</div>
         <div style="display:flex; gap:8px; align-items:center;">
           <button class="btn-accent" id="pomoBtn" onclick="togglePomo()">අරඹන්න</button>
-          <button class="btn-ghost" onclick="resetPomo()">යළි</button>
+          <button class="btn-ghost" onclick="resetPomo()">Reset</button>
           <span style="margin-left:auto; font-size:13px; color:var(--muted);">🔥 <strong id="streakVal" style="color:var(--text);">0</strong></span>
         </div>
       </div>
     </div>
 
-    <div style="font-size:14px; color:var(--muted); margin-bottom:10px;" data-i18n="pick_sub">විෂයක් තෝරා ක්ෂණිකව පුහුණු වන්න (Offline Bank + AI)</div>
+    <div style="font-size:14px; color:var(--muted); margin-bottom:10px;" data-i18n="pick_sub">විෂයක් තෝරලා දැන්ම පුහුණු වෙන්න</div>
     <div class="sub-grid" id="homeSubjects"></div>
 
     <div class="senara-marquee" aria-hidden="true">
@@ -1546,7 +1549,7 @@ const I18N = {
   si: {
     greet_sub:'සුභ දවසක්',
     nav_home:'අද', nav_quiz:'ප්‍රශ්න', nav_papers:'ප්‍රශ්න පත්‍ර', nav_books:'පොත්', nav_timer:'කාල පුහුණුව', nav_desk:'මේසය', nav_plan:'සැලැස්ම', nav_mistakes:'වැරදුණු ප්‍රශ්න', nav_top:'ප්‍රගතිය', nav_lessons:'පාඩම්', nav_teacher:'ගුරු',
-    slip_kicker:'අද රාත්‍රියේ ස්ලිප්', slip_title:'අද ප්‍රශ්න 5', slip_desc:'මිශ්‍ර ප්‍රශ්න පහක් — ක්ෂණික offline බැංකුවෙන් හෝ AI වලින්. අවසානයේ WhatsApp Score Card එකක්!', slip_btn:'අද පත්‍රය අරඹන්න', pick_sub:'විෂයක් තෝරා ක්ෂණිකව පුහුණු වන්න (Offline Bank + AI)',
+    slip_kicker:'අද දවසේ අභියෝගය', slip_title:'අද ප්‍රශ්න 5ක්', slip_desc:'වේගයෙන් ප්‍රශ්න 5ක් කරලා බලන්න — අවසානයේ WhatsApp Score Card එකක් share කරන්න!', slip_btn:'පටන් ගන්න', pick_sub:'විෂයක් තෝරලා දැන්ම පුහුණු වෙන්න',
     pp_sub:'විභාගය සහ විෂය තෝරා PDF download කරගන්න',
     tt_title:'⏱️ Paper Timing Training (Exam Simulator)', tt_sub:'විභාගය, විෂය සහ Paper වර්ගය තෝරා Fullscreen කාල පුහුණුව අරඹන්න',
     tt_lbl_sub:'📚 විෂය (Subject)', tt_lbl_type:'📝 Paper වර්ගය (Type)', tt_lbl_paper:'📄 Past Paper (Optional)', tt_lbl_cnt:'🔢 ප්‍රශ්න ගණන (Questions)', tt_lbl_sec:'⏱️ ප්‍රශ්නයකට කාලය (Seconds)',
@@ -2533,8 +2536,8 @@ function renderWalkthroughs(){
     const stepsHtml = (it.steps || []).map(st => `
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding:8px 10px; border-radius:8px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07);">
         <div style="flex:1; min-width:0;">
-          <div style="font-weight:700; font-size:13px; color:var(--text);">${esc(st.label)}</div>
-          <div style="font-size:13px; color:var(--muted); margin-top:2px; line-height:1.5;">${esc(st.detail)}</div>
+          <div style="font-weight:700; font-size:13px; color:var(--text);">${renderMathHtml(st.label)}</div>
+          <div style="font-size:13px; color:var(--muted); margin-top:2px; line-height:1.5;">${renderMathHtml(st.detail)}</div>
         </div>
         <span class="badge pro" style="white-space:nowrap;">+${st.marks}</span>
       </div>`).join('');
@@ -2545,7 +2548,7 @@ function renderWalkthroughs(){
           <div style="display:grid; gap:5px;">
             ${it.option_eliminations.map((e, i) => `
               <div style="font-size:12.5px; padding:6px 9px; border-radius:7px; background:${i === it.correct_index ? 'rgba(34,197,94,.08)' : 'rgba(255,255,255,.025)'}; border-left:3px solid ${i === it.correct_index ? 'var(--green)' : 'rgba(239,68,68,.5)'};">
-                <strong>(${i + 1})</strong> ${esc(e)}
+                <strong>(${i + 1})</strong> ${renderMathHtml(e)}
               </div>`).join('')}
           </div>
         </div>` : '';
@@ -2554,20 +2557,20 @@ function renderWalkthroughs(){
       ? `<div style="display:grid; gap:5px; margin:10px 0;">
           ${it.options.map((o, i) => {
             const cleanO = String(o || '').replace(/^\(\s*\d+\s*\)\s*/, '');
-            return `<div style="font-size:13px; padding:6px 10px; border-radius:8px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08);"><strong>(${i + 1})</strong> ${esc(cleanO)}</div>`;
+            return `<div style="font-size:13px; padding:6px 10px; border-radius:8px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08);"><strong>(${i + 1})</strong> ${renderMathHtml(cleanO)}</div>`;
           }).join('')}
         </div>` : '';
 
     const bodyReveal = isOpen ? `
       <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--line);">
         <div class="lock-box" style="margin:0 0 10px; border-color:rgba(34,197,94,.4); background:rgba(34,197,94,.07); font-size:13.5px;">
-          ✅ <strong>Final Answer:</strong> ${esc(it.final_answer || '')}
+          ✅ <strong>Final Answer:</strong> ${renderMathHtml(it.final_answer || '')}
         </div>
         ${unlocked ? `
           <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">📋 Step-by-Step Marking Scheme (${it.total_marks} Marks)</div>
           <div style="display:grid; gap:6px;">${stepsHtml}</div>
           ${elimHtml}
-          ${it.examiner_tip ? `<div class="lock-box" style="margin:10px 0 0; border-color:rgba(250,204,21,.4); background:rgba(250,204,21,.06); font-size:13px;">💡 <strong>Examiner Tip:</strong> ${esc(it.examiner_tip)}</div>` : ''}
+          ${it.examiner_tip ? `<div class="lock-box" style="margin:10px 0 0; border-color:rgba(250,204,21,.4); background:rgba(250,204,21,.06); font-size:13px;">💡 <strong>Examiner Tip:</strong> ${renderMathHtml(it.examiner_tip)}</div>` : ''}
         ` : `
           <div class="lock-box" style="margin:0; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <span>🔒 <strong>Step-by-Step Marking Scheme, Option Elimination &amp; Examiner Tip</strong> — ⭐ Pro සඳහා</span>
@@ -2588,7 +2591,7 @@ function renderWalkthroughs(){
           <span class="muted small">[${it.total_marks} Marks]</span>
         </div>
         ${it.image_url ? `<div style="margin:4px 0 12px; display:flex; justify-content:center;"><img src="${esc(it.image_url)}" alt="Question diagram" loading="lazy" style="max-width:min(100%, 580px); max-height:420px; width:auto; height:auto; object-fit:contain; border-radius:12px; border:1px solid rgba(255,255,255,.14); background:#fff; padding:8px; display:block; box-shadow:0 6px 20px rgba(0,0,0,.22);"></div>` : ''}
-        <div style="font-size:14.5px; line-height:1.65; white-space:pre-line; font-weight:500;">${esc(formatStructuredText(it.question))}</div>
+        <div style="font-size:14.5px; line-height:1.65; white-space:pre-line; font-weight:500;">${renderMathHtml(it.question)}</div>
         ${optsPreview}
         <div class="row" style="gap:8px; flex-wrap:wrap; margin-top:10px;">
           <button type="button" class="btn-accent btn-sm" onclick="toggleWtReveal('${esc(it.id)}')">${isOpen ? '🙈 Hide Walkthrough' : '👁️ Answer & Marking Walkthrough'}</button>
@@ -4194,6 +4197,43 @@ function formatStructuredText(txt){
   s = s.replace(/([.:?\];,])\s+([a-h]\)\s+)/g, '$1\n\n$2');
   s = s.replace(/([.:?\]])\s+(\d{1,2}[.)]\s+)/g, '$1\n\n$2');
   return s.replace(/\n{3,}/g, '\n\n');
+}
+
+
+function renderMathHtml(txt){
+  let s = formatStructuredText(txt);
+  if (!s) return '';
+  s = esc(s);
+  // Strip stray inline $...$ wrappers
+  s = s.replace(/\$([^$\n]{1,120})\$/g, '$1');
+  // LaTeX \frac{a}{b} -> textbook stacked fraction
+  for (let pass = 0; pass < 3; pass++){
+    s = s.replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, '<span class="frac"><span class="num">$1</span><span class="den">$2</span></span>');
+  }
+  // Parenthesized simple fractions like (g)/(2r) or (3)/(4)
+  s = s.replace(/\(([^()]{1,18})\)\s*\/\s*\(([^()]{1,18})\)/g, '<span class="frac"><span class="num">$1</span><span class="den">$2</span></span>');
+  // Common LaTeX symbols
+  s = s.replace(/\\Omega/g, 'Ω').replace(/\\omega/g, 'ω')
+       .replace(/\\rho/g, 'ρ').replace(/\\mu/g, 'μ')
+       .replace(/\\theta/g, 'θ').replace(/\\alpha/g, 'α')
+       .replace(/\\beta/g, 'β').replace(/\\gamma/g, 'γ')
+       .replace(/\\lambda/g, 'λ').replace(/\\Delta/g, 'Δ')
+       .replace(/\\delta/g, 'δ').replace(/\\sigma/g, 'σ')
+       .replace(/\\varepsilon|\\epsilon/g, 'ε')
+       .replace(/\\pi/g, 'π').replace(/\\times/g, '×')
+       .replace(/\\cdot/g, '·').replace(/\\pm/g, '±')
+       .replace(/\\leq|\\le/g, '≤').replace(/\\geq|\\ge/g, '≥')
+       .replace(/\\neq|\\ne/g, '≠').replace(/\\approx/g, '≈')
+       .replace(/\\propto/g, '∝').replace(/\\infty/g, '∞')
+       .replace(/\\rightarrow|\\to/g, '→').replace(/\\Rightarrow/g, '⇒')
+       .replace(/\\degree|\^\\circ/g, '°')
+       .replace(/\\sqrt\{([^{}]+)\}/g, '√($1)');
+  // Superscripts & subscripts
+  s = s.replace(/\^\{([^{}]+)\}/g, '<sup>$1</sup>')
+       .replace(/\^(-?\d+|[a-zA-Z])/g, '<sup>$1</sup>')
+       .replace(/_\{([^{}]+)\}/g, '<sub>$1</sub>')
+       .replace(/([A-Za-z0-9α-ωΑ-Ω])_([A-Za-z0-9]{1,3})\b/g, '$1<sub>$2</sub>');
+  return s;
 }
 
 function fmtFeedTime(ts){
