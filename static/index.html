@@ -4506,11 +4506,16 @@ let TT_STATE = {
 function getTtPaperTypes(exam, subject){
   const sub = (subject || '').toLowerCase();
   if (exam === 'AL'){
+    const isChem = sub.includes('chem');
+    const isPhy = sub.includes('phys');
+    const sLbl = isPhy ? '20 marks' : '100 marks';
+    const eLbl = isPhy ? '30 marks' : '150 marks';
+    const ePart = isChem ? 'Part B+C (3+3, Answer 2+2)' : 'Part B (6 Qs, Answer 4)';
     return [
       { v: 'MCQ', label: 'Paper I — 50 MCQs (2 Hours • 5 Options)', sec: 144, cnt: 50, hint: 'A/L Paper I: ප්‍රශ්න 50ට පැය 2 (ප්‍රශ්නයකට 2m 24s).' },
-      { v: 'Structured Essay', label: 'Paper II Part A — 5 Structured Essay (1 Hour)', sec: 720, cnt: 5, hint: 'A/L Paper II Part A: ව්‍යුහගත රචනා 5 (ප්‍රශ්නයකට 12m).' },
-      { v: 'Essay', label: 'Paper II Part B — 7 Essay (2 Hours)', sec: 1020, cnt: 7, hint: 'A/L Paper II Part B: රචනා ප්‍රශ්න 7 (පැය 2).' },
-      { v: 'Full Paper II', label: 'Paper II Full — 5 Structured + 7 Essay (3 Hours)', sec: 900, cnt: 12, hint: 'A/L Full Paper II: පැය 3 (Structured 5 + Essay 7).' }
+      { v: 'Structured Essay', label: `Paper II Part A — 4 Structured (${sLbl} • 1 Hour)`, sec: 900, cnt: 4, hint: `A/L Part A: අනිවාර්ය ව්‍යුහගත රචනා 4 (${sLbl} • ප්‍රශ්නයකට 15m).` },
+      { v: 'Essay', label: `Paper II ${ePart} (${eLbl} • 30m/Q)`, sec: 1800, cnt: 6, hint: `A/L Essay: ප්‍රශ්න 6න් 4කට පිළිතුරු (${eLbl} • ප්‍රශ්නයකට 30m).` },
+      { v: 'Full Paper II', label: `Paper II Full — 4 Structured + 6 Essay (3 Hours • Answer 4+4)`, sec: 1080, cnt: 10, hint: 'A/L Full Paper II: පැය 3 + 10m කියවීම (Part A 4ම + Essay 6න් 4ක්).' }
     ];
   }
   if (sub === 'science'){
@@ -4822,7 +4827,15 @@ function ttRenderQuestion(){
   if ($('ttAutoNotice')) $('ttAutoNotice').textContent = '';
   if ($('ttNextBtn')) $('ttNextBtn').textContent = (s.idx === totalDisp - 1) ? tt('🏁 අවසන් කරන්න (Finish)', '🏁 Finish') : tt('⏭️ ඊළඟ ප්‍රශ්නය', '⏭️ Next Question');
 
-  if ($('ttQText')) $('ttQText').textContent = formatStructuredText(q.question || '');
+  if ($('ttQText')) {
+    const _rawQ = formatStructuredText(q.question || '')
+      .replace(/\s+(?=\([a-eA-E]\)\s)/g, '\n\n')
+      .replace(/\s+(?=\((?:i|ii|iii|iv|v|vi)\)\s)/g, '\n  ');
+    const _qHtml = (typeof renderMathHtml === 'function')
+      ? renderMathHtml(_rawQ).replace(/\n/g, '<br>')
+      : escHtml(_rawQ).replace(/\n/g, '<br>');
+    $('ttQText').innerHTML = _qHtml;
+  }
   const optWrap = $('ttOptions');
   const scratchWrap = $('ttScratchWrap');
   const scratch = $('ttScratch');
@@ -4834,7 +4847,7 @@ function ttRenderQuestion(){
       const sel = s.answers[s.idx] === oi;
       return `<button onclick="ttSelectOpt(${oi})" style="text-align:left; padding:13px 16px; border-radius:12px; border:1px solid ${sel ? '#f97316' : 'rgba(255,255,255,.12)'}; background:${sel ? 'rgba(249,115,22,.18)' : 'rgba(255,255,255,.04)'}; color:#f3f4f6; font-size:15.5px; cursor:pointer; display:flex; gap:12px; align-items:flex-start;">
         <span style="font-weight:800; color:${sel ? '#fb923c' : '#9ca3af'};">${letters[oi] || (oi+1)}.</span>
-        <span>${escHtml(opt)}</span>
+        <span>${typeof renderMathHtml === 'function' ? renderMathHtml(opt) : escHtml(opt)}</span>
       </button>`;
     }).join('');
   } else {
@@ -4862,7 +4875,7 @@ function ttRenderQuestionKeepTimer(){
     const sel = s.answers[s.idx] === oi;
     return `<button onclick="ttSelectOpt(${oi})" style="text-align:left; padding:13px 16px; border-radius:12px; border:1px solid ${sel ? '#f97316' : 'rgba(255,255,255,.12)'}; background:${sel ? 'rgba(249,115,22,.18)' : 'rgba(255,255,255,.04)'}; color:#f3f4f6; font-size:15.5px; cursor:pointer; display:flex; gap:12px; align-items:flex-start;">
       <span style="font-weight:800; color:${sel ? '#fb923c' : '#9ca3af'};">${letters[oi] || (oi+1)}.</span>
-      <span>${escHtml(opt)}</span>
+      <span>${typeof renderMathHtml === 'function' ? renderMathHtml(opt) : escHtml(opt)}</span>
     </button>`;
   }).join('');
   ttRenderDots();

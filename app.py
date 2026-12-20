@@ -1168,35 +1168,87 @@ def _sl_paper_spec(exam: str, subject: str, ptype: str, req_count: int):
     sub_l = subject.lower()
     pt_l = ptype.lower()
     if exam == "AL":
+        is_phy = "phys" in sub_l
+        is_chem = "chem" in sub_l
+        is_bio = "bio" in sub_l
+        s_marks = 20 if is_phy else (100 if (is_chem or is_bio) else 25)
+        e_marks = 30 if is_phy else (150 if (is_chem or is_bio) else 100)
+        if is_phy:
+            s_style = (
+                "REAL DoE A/L Physics Part A style (20 marks, 15 min = 900s): ONE practical/experimental setup "
+                "(e.g. micrometer, vernier, calorimeter, spectrometer, meter bridge, resonance tube) with sub-parts "
+                "(a), (b)(i)(ii), (c), (d), (e), (f)(i)(ii), (g), (h) testing instrument reading, zero error, graph gradient/intercept, "
+                "experimental precautions, and numerical calculation with units. NO trivial Unit 1 'what is a scientific theory' questions!"
+            )
+            e_style = (
+                "REAL DoE A/L Physics Part B Essay style (30 marks, 30 min = 1800s): ONE deep multi-part real-world/physics problem "
+                "with sub-parts (a), (b)(i)(ii)(iii), (c), (d), (e) requiring derivations, vector/circuit/field/thermo/wave analysis, "
+                "numerical calculations with SI units, and explanation. NO shallow definition-only questions!"
+            )
+        elif is_chem:
+            s_style = (
+                "REAL DoE A/L Chemistry Part A style (100 marks, 15 min = 900s): structured inorganic/physical/organic problem "
+                "with sub-parts (a)(i)(ii)(iii), (b)(i)(ii), (c)(i)(ii) testing bonding/Lewis/VSEPR, periodic trends, balanced equations "
+                "with state symbols, stoichiometry/titration calculations, and chemical tests/observations. Use proper Unicode subscripts (Al₂O₃, CH₃COOH, H₂SO₄)."
+            )
+            e_style = (
+                "REAL DoE A/L Chemistry Part B/C Essay style (150 marks, 30 min = 1800s): multi-step physical/inorganic/organic problem "
+                "(e.g. Kc/Kp + PV=nRT + Hess's Law, kinetics order/half-life, electrochemistry/Faraday's law, qualitative cation analysis flowchart, "
+                "or <=4-step organic synthesis/mechanism) with sub-parts (a)(i)-(iv), (b)(i)-(iii), (c). Use proper Unicode subscripts and state symbols."
+            )
+        elif is_bio:
+            s_style = (
+                "REAL DoE A/L Biology Part A style (100 marks = 40 points x 2.5, 15 min = 900s): organize into sections (A), (B), (C) "
+                "with nested sub-parts (i)-(v) and (a)/(b) covering core syllabus facts, mechanisms, comparisons, and applied physiology/genetics/ecology. "
+                "Include official Sri Lankan Sinhala terms (ජන්මාණු, නිර්වායුජීවීන්, ප්‍රවේණිදර්ශය, රූපාණුදර්ශය)."
+            )
+            e_style = (
+                "REAL DoE A/L Biology Part B Essay style (150 marks, 30 min = 1800s): TWO substantial parts (a) and (b) "
+                "(or three short notes (a), (b), (c) like Q10) requiring deep physiological, biochemical, genetic, ecological, or microbiological explanation "
+                "with labeled diagram guidance. NO shallow 2-line recall essays!"
+            )
+        else:
+            s_style = f"Authentic A/L Structured Essay ({s_marks} marks, 15 min = 900s) with nested sub-parts (a)(i)(ii), (b)(i)(ii), (c)."
+            e_style = f"Authentic A/L Essay ({e_marks} marks, 30 min = 1800s) with substantial multi-part sub-questions (a), (b), (c)."
+
         if "full paper ii" in pt_l:
+            part_note = (
+                "Q5-Q7 section='Part B - Essay (Choose 2 of 3)' and Q8-Q10 section='Part C - Essay (Choose 2 of 3)'"
+                if is_chem else
+                "Q5-Q10 section='Part B - Essay (Choose 4 of 6)'"
+            )
             return (
                 10, 1080,
-                "Sri Lankan GCE A/L Paper II (3 Hours, DoE Exact Pattern): Total 10 questions — "
-                "Q1 to Q4 MUST be section='Part A - Structured Essay (Compulsory)' (25 marks each, sub-parts (a),(b),(c) with [marks], recommended_sec=900 each); "
-                "Q5 to Q10 MUST be section='Part B - Essay (Choose 4 of 6)' (150 marks / full essay with structured sub-parts, recommended_sec=1200 each). Use options=[] and correct_index=-1."
+                "Sri Lankan GCE A/L Paper II (3 Hours + 10 min reading, DoE Exact Pattern): Total 10 questions — "
+                f"Q1 to Q4 MUST be section='Part A - Structured Essay (Compulsory)' ({s_marks} marks each, recommended_sec=900). {s_style} "
+                f"{part_note} ({e_marks} marks each, recommended_sec=1800). {e_style} "
+                "Put every major part (A)/(a)/(b)/(c) and sub-part (i)/(ii) on its OWN line separated by \n. Use options=[] and correct_index=-1."
             )
         if "structured" in pt_l:
             cnt = min(max(req_count, 1), 10)
             return (
                 cnt, 900,
-                f"Sri Lankan GCE A/L Paper II Part A (Structured Essay, DoE Exact Pattern): Generate {cnt} compulsory structured questions, "
-                "each with numbered sub-parts (a)(i)(ii), (b)(i)(ii), (c) and explicit [marks] totaling 100 marks (15 min = 900s each), "
-                "section='Part A - Structured Essay', options=[], correct_index=-1."
+                f"Sri Lankan GCE A/L Paper II Part A (Structured Essay, DoE Exact Pattern): Generate {cnt} compulsory structured questions "
+                f"({s_marks} marks each, recommended_sec=900). {s_style} "
+                "Put every major part (A)/(a)/(b)/(c) and sub-part (i)/(ii) on its OWN line separated by \n. "
+                "Include explicit [marks] or (ලකුණු X) at end of each sub-part summing to total_marks. section='Part A - Structured Essay', options=[], correct_index=-1."
             )
         if "essay" in pt_l:
             cnt = min(max(req_count, 1), 10)
             return (
-                cnt, 1200,
-                f"Sri Lankan GCE A/L Paper II Part B (Essay, DoE Exact Pattern): Generate {cnt} authentic A/L Essay questions "
-                "with realistic multi-part sub-questions (a), (b), (c) and [marks] (20-25 min = 1200s each), "
-                "section='Part B - Essay', options=[], correct_index=-1."
+                cnt, 1800,
+                f"Sri Lankan GCE A/L Paper II Part B/C (Essay, DoE Exact Pattern): Generate {cnt} authentic A/L Essay questions "
+                f"({e_marks} marks each, recommended_sec=1800). {e_style} "
+                "Put every major part (a)/(b)/(c) and sub-part (i)/(ii) on its OWN line separated by \n. "
+                "Include explicit [marks] or (ලකුණු X) at end of each part summing to total_marks. section='Part B - Essay', options=[], correct_index=-1."
             )
         cnt = min(max(req_count, 1), 50)
         return (
             cnt, 144,
             f"Sri Lankan GCE A/L Paper I (MCQ, 50 Qs / 2 Hours, DoE Exact Pattern): Generate {cnt} authentic A/L MCQs with EXACTLY 5 options (1-5). "
-            "Follow real A/L Paper I progression: early questions test core concepts/definitions, middle questions test calculations/graphs/experiments, "
-            "and later questions include A/L style multi-statement (A),(B),(C),(D) combination MCQs ('Which of the above are correct?'). "
+            "Follow real A/L Paper I progression: Q1-30 core concepts, calculations, graphs, mechanisms, and experiments; "
+            "Q31-40 multi-statement (A),(B),(C),(D) / (a),(b),(c),(d) combination MCQs; "
+            "Q41-50 Assertion-Reason (Chemistry/Physics) or multi-statement True/False MCQs (Biology). "
             "section='Paper I - MCQ', recommended_sec=144."
         )
     else:
