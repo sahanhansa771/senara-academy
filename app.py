@@ -1143,7 +1143,7 @@ async def api_translate(req: TranslateReq, request: Request):
         f"Preserve numbers, units, chemical formulas, and emojis. Return ONLY valid JSON: {{\"translations\": [...]}} with the exact same length ({len(items)}).\n"
         f"Input: {json.dumps(items, ensure_ascii=False)}"
     )
-    raw = await call_gemini(prompt, json_mode=True, max_tokens=4096)
+    raw = await call_gemini(prompt, json_mode=True, max_tokens=16384)
     data = _extract_json(raw)
     tr = data.get("translations") or []
     if len(tr) < len(items):
@@ -1324,7 +1324,10 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
     if not req.force_new:
         raw_cached = db.get_timing_questions(exam, subject, ptype, lang_code, paper_id=pid, limit=max(count * 3, 80))
         unseen_cached = []
+        _is_al_written = (exam == "AL") and any(t in ptype.lower() for t in ("structured", "essay", "full paper ii"))
         for cq in raw_cached:
+            if _is_al_written and len(str((cq or {}).get("question") or "").strip()) < 280:
+                continue
             k = _q_norm(cq)
             if k and k not in seen_set:
                 seen_set.add(k)
@@ -1439,6 +1442,7 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
             f"Generate EXACTLY {needed} BRAND-NEW authentic Sri Lankan Department of Examinations (DoE) GCE {exam} {subject} questions in {lang_label}, "
             f"specifically for question numbers q_num = {cur_start} through {cur_end} (out of {count} total).\n"
             f"STRICT PAST PAPER PATTERN SPECIFICATION:\n{spec_text}\n"
+            f"HARD DEPTH RULE (DO NOT VIOLATE): Match REAL 2024/2025 DoE A/L exam length and difficulty. For A/L Structured Essay write a COMPLETE multi-part paper question (600-1400 chars with nested (a)(i)(ii), (b)(i)(ii), (c)... or Biology (A)(i)-(v), (B)(i)-(v), (C)(i)-(v), realistic numerical data, practical steps, or calculations). For A/L Essay write a COMPLETE multi-part Part B/C essay (500-1200 chars, never trivial Unit 1 recall like 'define scientific theory'). Put every major part and sub-part on its own \\n line.\n"
             f"CRITICAL (50/50 PAST PAPER + SYLLABUS BALANCE):\n- 50% PAST PAPER PATTERN: Match the EXACT section, mark allocation, sub-part numbering (a)(i)(ii)/(b)/(c), phrasing, and difficulty level that belong to q_num {cur_start}..{cur_end} in a real Sri Lankan {exam} {subject} Past Paper.\n- 50% ROUND-ROBIN SYLLABUS COVERAGE: Ground each question across the different Grade/Unit Resource Book excerpts below so the syllabus stays balanced across the paper.\n"
             f"{ctx_block}"
             f"For each question return JSON object with:\n"
@@ -1447,7 +1451,7 @@ async def api_timing_prepare(req: TimingPrepareReq, request: Request):
             f"- question (string; for Structured/Essay include realistic sub-parts like (a), (b), (c) with marks)\n"
             f"- options (array of 5 choices for AL MCQ, 4 choices for OL MCQ, or [] for Structured/Essay/Maths Paper I & II)\n"
             f"- correct_index (0-based int for MCQ, -1 otherwise)\n"
-            f"- marking_points (concise marking scheme / final answer in {lang_label})\n"
+            f"- marking_points (FULL step-by-step actual answer in {lang_label}, NEVER rubric labels; include definitions, equations with state symbols, substitutions, SI units, ratios, examples, and exact mark per point on separate \\n lines)\n"
             f"- recommended_sec (int, realistic seconds per question)\n"
             f'Return STRICT JSON: {{"questions": [...]}}'
         )

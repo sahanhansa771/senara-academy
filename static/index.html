@@ -4681,7 +4681,7 @@ async function startTimingTraining(){
       paper_type: paperType,
       paper_id: paperIdRaw ? parseInt(paperIdRaw, 10) : null,
       count,
-      batch_size: initialBatch,
+      batch_size: (TT_EXAM === 'AL' && /structured|essay|full paper ii/i.test(paperType)) ? 1 : initialBatch,
       start_num: 1,
       lang,
       seen_questions: ttGetSeenKeys()
@@ -4757,7 +4757,7 @@ async function ttPrefetchLoop(){
   while (!s.exited && s.questions.length < s.targetCount){
     try{
       const nextStart = s.questions.length + 1;
-      const bSize = Math.min(10, s.targetCount - s.questions.length);
+      const bSize = (s.exam === 'AL' && /structured|essay|full paper ii/i.test(s.paperType)) ? 1 : Math.min(10, s.targetCount - s.questions.length);
       const data = await apiJson('/api/timing/prepare', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
