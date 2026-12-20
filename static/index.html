@@ -699,8 +699,7 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
         <div><label>ඒකකය / පාඩම</label><select id="qTopic"></select></div>
       </div>
       <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-        <button class="btn-accent" onclick="startInstantBankQuiz()">⚡ ක්ෂණික ප්‍රශ්න (Offline Bank)</button>
-        <button class="btn-ghost" onclick="startAiQuiz()">🤖 AI අලුත් ප්‍රශ්න 5ක්</button>
+        <button class="btn-accent" onclick="startInstantBankQuiz()">⚡ ප්‍රශ්න 20ක් පටන් ගන්න</button>
         <span id="qStatus" style="font-size:13px; color:var(--accent);"></span>
       </div>
       <div id="quizArea"></div>
@@ -708,7 +707,7 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
         <canvas id="scoreCanvas" width="720" height="420" style="max-width:100%; border-radius:16px; border:1px solid var(--line);"></canvas>
         <div style="margin-top:10px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
           <button class="btn-ghost" onclick="downloadScoreCard()">⬇️ Score Card PNG Download</button>
-          <button class="btn-accent" onclick="startAiQuiz()">🤖 AI තව ප්‍රශ්න 5ක්</button>
+          <button class="btn-accent" onclick="startInstantBankQuiz()">⚡ තව ප්‍රශ්න 20ක්</button>
         </div>
       </div>
     </div>
@@ -1899,26 +1898,26 @@ async function startInstantBankQuiz(){
   }
   if (LANG === 'en') pool = pool.filter(q => !hasSi(q.question));
   if (pool.length < 5){
-    await startAiQuiz();
+    await startAiQuiz(20);
     return;
   }
-  ACTIVE_QS = pickUnseen(pool, 5); Q_IDX = 0; SCORE = 0;
+  ACTIVE_QS = pickUnseen(pool, Math.min(20, pool.length)); Q_IDX = 0; SCORE = 0;
   document.getElementById('scoreArea').style.display = 'none';
   document.getElementById('qStatus').textContent = tt('⚡ ක්ෂණික Offline Bank (0ms)', '⚡ Instant Bank (0ms)');
   renderQ();
 }
 
-async function startAiQuiz(){
+async function startAiQuiz(targetCnt = 20){
   if ((document.getElementById('lvlSel')?.value || 'AL').toUpperCase() !== 'AL'){ syncQuizAlGate(); go('quiz'); return; }
   const { sub, top } = getSelectedSubTopic();
   const st = document.getElementById('qStatus');
-  st.textContent = tt('🤖 AI අලුත් ප්‍රශ්න 5 සකසමින් පවතී...', '🤖 Generating 5 fresh English questions with AI...');
+  st.textContent = tt(`🤖 AI අලුත් ප්‍රශ්න ${targetCnt} සකසමින් පවතී...`, `🤖 Generating ${targetCnt} fresh English questions with AI...`);
   document.getElementById('scoreArea').style.display = 'none';
   try{
     const topicName = LANG === 'en' ? (top ? (top.name || top.nameSi) : 'General') : (top ? (top.nameSi || top.name) : 'General');
     const r = await fetch(apiUrl('/api/quiz/generate'), {
       method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ exam_level: lvlSel.value, subject: sub ? sub.name : 'Physics', topic: topicName, count: 5, lang: LANG, student_key: STUDENT_KEY })
+      body: JSON.stringify({ exam_level: lvlSel.value, subject: sub ? sub.name : 'Physics', topic: topicName, count: targetCnt, lang: LANG, student_key: STUDENT_KEY })
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || 'AI busy');

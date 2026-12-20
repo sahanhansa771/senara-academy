@@ -306,7 +306,7 @@ async def generate_quiz(req: QuizReq):
         q_ph, exp_ph = "සිංහල ප්‍රශ්නය", "කෙටි සිංහල පැහැදිලි කිරීම"
     prompt = f"""You are a senior Sri Lankan Department of Examinations {req.exam_level} {req.subject} paper setter.
 Topic: "{req.topic}"
-Create EXACTLY {min(max(req.count, 3), 10)} distinct, exam-grade MCQs strictly inside this topic.
+Create EXACTLY {min(max(req.count, 3), 20)} distinct, exam-grade MCQs strictly inside this topic.
 RULES:
 {lang_rule}
 2. Each question MUST have EXACTLY {n_opts} distinct options.
@@ -324,7 +324,7 @@ Return ONLY valid JSON:
     }}
   ]
 }}"""
-    raw = await call_gemini(prompt, json_mode=True, max_tokens=3200)
+    raw = await call_gemini(prompt, json_mode=True, max_tokens=8192)
     data = _extract_json(raw)
     qs = [q for q in (data.get("questions") or []) if len(q.get("options") or []) == n_opts]
     if not qs:
