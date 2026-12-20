@@ -823,7 +823,7 @@ def get_student_status(student_key: str = "", sync_code: str = "") -> Dict[str, 
     }
 
 
-FREE_DAILY_AI_LIMIT = 5
+FREE_DAILY_AI_LIMIT = 20  # 20 calls x 5 MCQs = 100 MCQs/day
 
 
 def link_student_sync_code(student_key: str, sync_code: str, display_name: str = "Student") -> None:
