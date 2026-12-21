@@ -2631,7 +2631,7 @@ function renderWalkthroughs(){
           <span class="muted small">[${it.total_marks} Marks]</span>
         </div>
         ${it.image_url ? `<div style="margin:4px 0 12px; display:flex; justify-content:center;"><img src="${esc(it.image_url)}" alt="Question diagram" loading="lazy" style="max-width:min(100%, 580px); max-height:420px; width:auto; height:auto; object-fit:contain; border-radius:12px; border:1px solid rgba(255,255,255,.14); background:#fff; padding:8px; display:block; box-shadow:0 6px 20px rgba(0,0,0,.22);"></div>` : ''}
-        <div style="font-size:14.5px; line-height:1.65; white-space:pre-line; font-weight:500;">${renderInlineWtImages(colorizeSubQHtml(renderMathHtml(it.question)))}</div>
+        <div style="font-size:14.5px; line-height:1.65; white-space:pre-line; font-weight:500;">${renderWtQuestionHtml(it.question)}</div>
         ${optsPreview}
         <div class="row" style="gap:8px; flex-wrap:wrap; margin-top:10px;">
           <button type="button" class="btn-accent btn-sm" onclick="toggleWtReveal('${esc(it.id)}')">${isOpen ? '🙈 Hide Walkthrough' : '👁️ Answer & Marking Walkthrough'}</button>
@@ -4277,11 +4277,28 @@ function renderMathHtml(txt){
 }
 
 function renderInlineWtImages(html){
-  if (!html || !html.includes('[[IMG_URL:')) return html;
-  return String(html).replace(/\[\[IMG_URL:(https?:\/\/[^\]\s]+)\]\]/g, (_, url) => {
+  if (!html) return html;
+  return String(html).replace(/\[\[IMG(?:_URL|<sub>URL<\/sub>):(https?:\/\/[^\]\s<]+)\]\]/g, (_, url) => {
     const safeUrl = url.replace(/"/g, '&quot;');
     return `<div style="margin:10px 0 12px; display:flex; justify-content:center;"><img src="${safeUrl}" alt="Question diagram" loading="lazy" style="max-width:min(100%, 600px); max-height:420px; width:auto; height:auto; object-fit:contain; border-radius:12px; border:1px solid rgba(255,255,255,.14); background:#fff; padding:8px; display:block; box-shadow:0 6px 20px rgba(0,0,0,.22);"></div>`;
   });
+}
+
+function renderWtQuestionHtml(raw){
+  if (!raw) return '';
+  const imgs = [];
+  const shielded = String(raw).replace(/\[\[IMG_URL:(https?:\/\/[^\]\s]+)\]\]/g, (_, url) => {
+    const idx = imgs.length;
+    imgs.push(url.replace(/"/g, '&quot;'));
+    return `@@WTIMG${idx}@@`;
+  });
+  let out = colorizeSubQHtml(renderMathHtml(shielded));
+  out = out.replace(/@@WTIMG(\d+)@@/g, (_, idxStr) => {
+    const safeUrl = imgs[Number(idxStr)] || '';
+    if (!safeUrl) return '';
+    return `<div style="margin:10px 0 12px; display:flex; justify-content:center;"><img src="${safeUrl}" alt="Question diagram" loading="lazy" style="max-width:min(100%, 600px); max-height:420px; width:auto; height:auto; object-fit:contain; border-radius:12px; border:1px solid rgba(255,255,255,.14); background:#fff; padding:8px; display:block; box-shadow:0 6px 20px rgba(0,0,0,.22);"></div>`;
+  });
+  return renderInlineWtImages(out);
 }
 
 function colorizeSubQHtml(html){
