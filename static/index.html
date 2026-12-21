@@ -221,6 +221,29 @@
   @media (max-width: 560px) { .trow { grid-template-columns: auto 1fr; } .trow .sw { grid-column: 2; } .trow .tactions { grid-column: 1 / 3; } .unlock-bar input { max-width: none; flex: 1 1 100%; } }
   .brand-mark.mobile-only { align-items: center; justify-content: center; }
 
+  /* === SENARA v4.9.72: Sub-question Color Coding & Sidebar Toggle === */
+  .sq-tag { display: inline-block; font-weight: 800; padding: 0 5px; border-radius: 5px; line-height: 1.45; margin-right: 1px; letter-spacing: 0.01em; }
+  .sq-letter { color: #fbbf24; background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.28); }
+  .sq-roman  { color: #38bdf8; background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.28); }
+  .sq-num    { color: #4ade80; background: rgba(74,222,128,0.14); border: 1px solid rgba(74,222,128,0.28); }
+
+  .sidebar-toggle-btn {
+    border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+    border-radius: 8px; padding: 5px 8px; font-size: 13px; font-weight: 700;
+    cursor: pointer; line-height: 1; transition: 0.15s; flex-shrink: 0;
+  }
+  .sidebar-toggle-btn:hover { border-color: var(--accent); color: var(--text); }
+  .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #sidebarShowBtn { display: none; align-items: center; gap: 6px; margin-right: 4px; }
+  @media (min-width: 821px) {
+    body.sidebar-hidden aside { display: none; }
+    body.sidebar-hidden main { max-width: 1180px; }
+    body.sidebar-hidden #sidebarShowBtn { display: inline-flex; }
+  }
+  @media (max-width: 820px) {
+    #sidebarHideBtn, #sidebarShowBtn { display: none !important; }
+  }
+
   /* === SENARA v4.6 Awwwards-Style Editorial Motion System === */
   body {
     background-image:
@@ -555,9 +578,12 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
 <div id="senaraCursor" aria-hidden="true"></div>
 <div class="home-aurora" aria-hidden="true"><span class="orb1"></span><span class="orb2"></span><span class="orb3"></span></div>
 <aside aria-label="Main navigation">
-  <div class="brand secret-logo" id="logoSide">
-    <div class="brand-mark">S</div>
-    <div><div class="brand-name">SENARA</div><div class="brand-sub">Academy</div></div>
+  <div class="brand-row">
+    <div class="brand secret-logo" id="logoSide" style="padding-bottom:12px;">
+      <div class="brand-mark">S</div>
+      <div><div class="brand-name">SENARA</div><div class="brand-sub">Academy</div></div>
+    </div>
+    <button type="button" class="sidebar-toggle-btn" id="sidebarHideBtn" title="Menu හංගන්න" onclick="toggleSidebar(true)" aria-label="Hide sidebar">◀</button>
   </div>
   <button class="nav-btn active" data-view="home" onclick="go('home')"><span class="ico">☀️</span><span data-i18n="nav_home">අද</span></button>
   <button class="nav-btn" data-view="quiz" onclick="go('quiz')"><span class="ico">⚡</span><span data-i18n="nav_quiz">ප්‍රශ්න</span></button>
@@ -586,6 +612,7 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
 <main>
   <div class="topbar">
     <div style="display:flex; gap:12px; align-items:center;">
+      <button type="button" class="sidebar-toggle-btn" id="sidebarShowBtn" title="Menu පෙන්වන්න" onclick="toggleSidebar(false)" aria-label="Show sidebar">☰ Menu</button>
       <div class="brand-mark secret-logo mobile-only" id="logoMobile" aria-hidden="true">S</div>
       <div>
         <div class="greet-small" id="greetSmall">සුභ දවසක්</div>
@@ -2546,8 +2573,8 @@ function renderWalkthroughs(){
       return `
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:10px 12px; border-radius:9px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08); box-sizing:border-box; max-width:100%; min-width:0;">
         <div style="flex:1 1 0%; min-width:0; max-width:100%; overflow-wrap:break-word; word-wrap:break-word;">
-          <div style="font-weight:700; font-size:13.5px; color:var(--text); line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere;">${renderMathHtml(st.label)}</div>
-          ${ansPart ? `<div style="font-size:13.5px; color:rgba(255,255,255,.88); margin-top:5px; line-height:1.68; white-space:pre-wrap; overflow-wrap:anywhere; box-sizing:border-box; max-width:100%;">${renderMathHtml(ansPart)}</div>` : ''}
+          <div style="font-weight:700; font-size:13.5px; color:var(--text); line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere;">${colorizeSubQHtml(renderMathHtml(st.label))}</div>
+          ${ansPart ? `<div style="font-size:13.5px; color:rgba(255,255,255,.88); margin-top:5px; line-height:1.68; white-space:pre-wrap; overflow-wrap:anywhere; box-sizing:border-box; max-width:100%;">${colorizeSubQHtml(renderMathHtml(ansPart))}</div>` : ''}
           ${tipPart ? `<div style="font-size:12.8px; color:var(--muted); margin-top:7px; padding:6px 10px; border-radius:7px; background:rgba(250,204,21,.06); border-left:2.5px solid rgba(250,204,21,.45); line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; box-sizing:border-box; max-width:100%;">💡 ${renderMathHtml(tipPart)}</div>` : ''}
         </div>
         ${mkBadge}
@@ -2560,7 +2587,7 @@ function renderWalkthroughs(){
           <div style="display:grid; gap:5px;">
             ${it.option_eliminations.map((e, i) => `
               <div style="font-size:12.8px; padding:7px 10px; border-radius:7px; line-height:1.58; white-space:pre-line; background:${i === it.correct_index ? 'rgba(34,197,94,.08)' : 'rgba(255,255,255,.025)'}; border-left:3px solid ${i === it.correct_index ? 'var(--green)' : 'rgba(239,68,68,.5)'};">
-                <strong>(${i + 1})</strong> ${renderMathHtml(e)}
+                <span class="sq-tag sq-num">(${i + 1})</span> ${colorizeSubQHtml(renderMathHtml(e))}
               </div>`).join('')}
           </div>
         </div>` : '';
@@ -2569,7 +2596,7 @@ function renderWalkthroughs(){
       ? `<div style="display:grid; gap:5px; margin:10px 0;">
           ${it.options.map((o, i) => {
             const cleanO = String(o || '').replace(/^\(\s*\d+\s*\)\s*/, '');
-            return `<div style="font-size:13px; padding:6px 10px; border-radius:8px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08);"><strong>(${i + 1})</strong> ${renderMathHtml(cleanO)}</div>`;
+            return `<div style="font-size:13px; padding:6px 10px; border-radius:8px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08);"><span class="sq-tag sq-num">(${i + 1})</span> ${renderMathHtml(cleanO)}</div>`;
           }).join('')}
         </div>` : '';
 
@@ -2577,7 +2604,7 @@ function renderWalkthroughs(){
       <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--line);">
         <div class="lock-box" style="margin:0 0 10px; border-color:rgba(34,197,94,.4); background:rgba(34,197,94,.07); font-size:13.5px; line-height:1.68;">
           <div style="font-weight:700; margin-bottom:${(it.final_answer || '').includes('\n') ? '4px' : '0'}; display:${(it.final_answer || '').includes('\n') ? 'block' : 'inline'};">✅ Final Answer:</div>
-          <div style="white-space:pre-line; display:${(it.final_answer || '').includes('\n') ? 'block' : 'inline'};">${renderMathHtml(it.final_answer || '')}</div>
+          <div style="white-space:pre-line; display:${(it.final_answer || '').includes('\n') ? 'block' : 'inline'};">${colorizeSubQHtml(renderMathHtml(it.final_answer || ''))}</div>
         </div>
         ${unlocked ? `
           <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">📋 Step-by-Step Marking Scheme (${it.total_marks} Marks)</div>
@@ -2604,7 +2631,7 @@ function renderWalkthroughs(){
           <span class="muted small">[${it.total_marks} Marks]</span>
         </div>
         ${it.image_url ? `<div style="margin:4px 0 12px; display:flex; justify-content:center;"><img src="${esc(it.image_url)}" alt="Question diagram" loading="lazy" style="max-width:min(100%, 580px); max-height:420px; width:auto; height:auto; object-fit:contain; border-radius:12px; border:1px solid rgba(255,255,255,.14); background:#fff; padding:8px; display:block; box-shadow:0 6px 20px rgba(0,0,0,.22);"></div>` : ''}
-        <div style="font-size:14.5px; line-height:1.65; white-space:pre-line; font-weight:500;">${renderMathHtml(it.question)}</div>
+        <div style="font-size:14.5px; line-height:1.65; white-space:pre-line; font-weight:500;">${colorizeSubQHtml(renderMathHtml(it.question))}</div>
         ${optsPreview}
         <div class="row" style="gap:8px; flex-wrap:wrap; margin-top:10px;">
           <button type="button" class="btn-accent btn-sm" onclick="toggleWtReveal('${esc(it.id)}')">${isOpen ? '🙈 Hide Walkthrough' : '👁️ Answer & Marking Walkthrough'}</button>
@@ -4248,6 +4275,40 @@ function renderMathHtml(txt){
        .replace(/([A-Za-z0-9α-ωΑ-Ω])_([A-Za-z0-9]{1,3})\b/g, '$1<sub>$2</sub>');
   return s;
 }
+
+function colorizeSubQHtml(html){
+  if (!html) return '';
+  // Split on HTML tags so we never touch attributes or <span>/<sup>/<sub> tags
+  const parts = String(html).split(/(<[^>]+>)/g);
+  const tokPart = '(?:x|ix|viii|vii|vi|iv|iii|ii|v|i|[a-hj-uwyz]|[1-9]\\d?)';
+  const runRx = new RegExp(`(^|[\\n\\r\\s|;])((?:\\(${tokPart}\\))+)(?=[\\s.,:;\\-–—]|$)`, 'g');
+  const oneRx = new RegExp(`\\((${tokPart})\\)`, 'g');
+  for (let idx = 0; idx < parts.length; idx += 2){
+    parts[idx] = parts[idx].replace(runRx, (m, pre, run) => {
+      const colored = run.replace(oneRx, (_, tok) => {
+        let cls = 'sq-letter';
+        if (/^\d+$/.test(tok)) cls = 'sq-num';
+        else if (/^(?:x|ix|viii|vii|vi|iv|iii|ii|v|i)$/.test(tok)) cls = 'sq-roman';
+        return `<span class="sq-tag ${cls}">(${tok})</span>`;
+      });
+      return pre + colored;
+    });
+  }
+  return parts.join('');
+}
+
+function toggleSidebar(hide){
+  const shouldHide = (typeof hide === 'boolean') ? hide : !document.body.classList.contains('sidebar-hidden');
+  document.body.classList.toggle('sidebar-hidden', shouldHide);
+  try { localStorage.setItem('senara_sidebar_hidden', shouldHide ? '1' : '0'); } catch(_) {}
+}
+(function initSidebarState(){
+  try {
+    if (localStorage.getItem('senara_sidebar_hidden') === '1' && window.innerWidth > 820){
+      document.body.classList.add('sidebar-hidden');
+    }
+  } catch(_) {}
+})();
 
 function fmtFeedTime(ts){
   const raw = String(ts || '').trim();
