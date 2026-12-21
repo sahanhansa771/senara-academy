@@ -2544,11 +2544,11 @@ function renderWalkthroughs(){
       const mk = Number(st.marks);
       const mkBadge = (mk > 0) ? `<span class="badge pro" style="white-space:nowrap; flex-shrink:0;">+${mk}</span>` : '';
       return `
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:10px 12px; border-radius:9px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08);">
-        <div style="flex:1; min-width:0;">
-          <div style="font-weight:700; font-size:13.5px; color:var(--text); line-height:1.45; white-space:pre-line;">${renderMathHtml(st.label)}</div>
-          ${ansPart ? `<div style="font-size:13.5px; color:rgba(255,255,255,.88); margin-top:5px; line-height:1.68; white-space:pre-line;">${renderMathHtml(ansPart)}</div>` : ''}
-          ${tipPart ? `<div style="font-size:12.8px; color:var(--muted); margin-top:7px; padding:6px 9px; border-radius:7px; background:rgba(250,204,21,.06); border-left:2.5px solid rgba(250,204,21,.45); line-height:1.6; white-space:pre-line;">💡 ${renderMathHtml(tipPart)}</div>` : ''}
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:10px 12px; border-radius:9px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08); box-sizing:border-box; max-width:100%; min-width:0;">
+        <div style="flex:1 1 0%; min-width:0; max-width:100%; overflow-wrap:break-word; word-wrap:break-word;">
+          <div style="font-weight:700; font-size:13.5px; color:var(--text); line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere;">${renderMathHtml(st.label)}</div>
+          ${ansPart ? `<div style="font-size:13.5px; color:rgba(255,255,255,.88); margin-top:5px; line-height:1.68; white-space:pre-wrap; overflow-wrap:anywhere; box-sizing:border-box; max-width:100%;">${renderMathHtml(ansPart)}</div>` : ''}
+          ${tipPart ? `<div style="font-size:12.8px; color:var(--muted); margin-top:7px; padding:6px 10px; border-radius:7px; background:rgba(250,204,21,.06); border-left:2.5px solid rgba(250,204,21,.45); line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; box-sizing:border-box; max-width:100%;">💡 ${renderMathHtml(tipPart)}</div>` : ''}
         </div>
         ${mkBadge}
       </div>`;
