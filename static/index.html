@@ -2457,22 +2457,31 @@ const WT_OPEN = {};
 let _wtLiveLoaded = false;
 async function loadWalkthroughs(){
   const box = $('wtList');
+  let staticOk = false;
   if (!WT_DATA){
     if (box) box.innerHTML = '<div class="muted small">⏳ Walkthroughs load වෙමින්...</div>';
     try{
       const r = await fetch('./walkthroughs.json');
-      WT_DATA = await r.json();
-      if (!Array.isArray(WT_DATA)) WT_DATA = [];
+      if (r.ok){
+        const raw = await r.json();
+        WT_DATA = Array.isArray(raw) ? raw : (Array.isArray(raw?.items) ? raw.items : []);
+        if (WT_DATA.length >= 10) staticOk = true;
+      } else {
+        WT_DATA = [];
+      }
     }catch(_){
       WT_DATA = [];
     }
+  } else if (WT_DATA.length >= 10){
+    staticOk = true;
   }
   syncWtUnits();
   renderWalkthroughs();
-  if (!_wtLiveLoaded){
+  // Zero Neon DB transfer: only hit live API if static/walkthroughs.json is empty/placeholder (<10 items)
+  if (!staticOk && !_wtLiveLoaded){
     _wtLiveLoaded = true;
     try{
-      const r2 = await fetch(apiUrl('/api/walkthroughs/live?limit=500'));
+      const r2 = await fetch(apiUrl('/api/walkthroughs/live?limit=2000'));
       if (r2.ok){
         const d2 = await r2.json();
         const liveItems = Array.isArray(d2.items) ? d2.items : [];
