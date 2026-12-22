@@ -4329,10 +4329,23 @@ function _findFracLeft(str, slashIdx){
     // Allow optional simple multiplier right before paren ONLY if it's a single letter/number? No — keep paren clean so r(r+a)/(ab) only wraps (r+a) if needed.
     return { start, end: i + 1, inner: str.slice(start + 1, i), wrapped: true };
   }
-  // Plain atom: number (with · or .), single letter with optional subscript digit/letter, Δx, etc.
+  // Plain atom: number (with ·, ., or thousands spaces like 27 000), single letter with optional subscript digit/letter, Δx, etc.
   const end = i + 1;
   while (i >= 0 && /[A-Za-z0-9ΔθρμπωΩαβγλ·.₀-₉⁰-⁹⁻¹²³⁴⁵⁶⁷⁸⁹]/.test(str[i])) i--;
-  const start = i + 1;
+  let start = i + 1;
+  // Pull in space-separated thousands groups immediately to the left (e.g., "27 000")
+  if (/^\d{3}(?:[·.]\d+)?$/.test(str.slice(start, end))){
+    let j = start;
+    while (j >= 2 && str[j - 1] === ' '){
+      let k = j - 2;
+      while (k >= 0 && /\d/.test(str[k])) k--;
+      const grpLen = (j - 1) - (k + 1);
+      if (grpLen >= 1 && grpLen <= 3){
+        start = k + 1;
+        j = start;
+      } else break;
+    }
+  }
   if (start >= end) return null;
   const tok = str.slice(start, end);
   // Don't match if preceded by ':' or '/' (URL) or inside a word/tag
@@ -4424,16 +4437,26 @@ function renderWtAnsHtml(raw){
       out.push('<div style="height:6px;"></div>');
       continue;
     }
-    // Split two formulas joined by " සහ " when both sides contain "="
-    const andParts = ln.split(/\s+සහ\s+/);
-    let subLines = [ln];
-    if (andParts.length === 2 && andParts[0].includes('=') && andParts[1].includes('=')){
-      // Keep any Sinhala lead-in phrase (e.g., "තාප ප්‍රතිරෝධය ") before first formula on its own line
-      const leadM = andParts[0].match(/^([^A-Za-z0-9ΔθρμπωΩαβγλ(]+)\s+([A-Za-z0-9ΔθρμπωΩαβγλ₁-₉₀-₉]+\s*=.*)$/);
-      if (leadM){
-        subLines = [leadM[1].trim() + ':', leadM[2].trim(), andParts[1].trim().replace(/\.$/, '')];
+    // Pre-split separate sentences (e.g. "27 000 N. x = 0.2 m") and " ⇒ " clauses onto their own lines
+    const preChunks = ln
+      .replace(/([A-Za-z0-9)⁻¹²³⁴⁵⁶⁷⁸⁹])\.\s+(?=[A-Za-zΔθρμπωΩαβγλ])/g, '$1.\n')
+      .replace(/\s+⇒\s+(?=[^⇒]*=)/g, '\n⇒ ')
+      .split('\n')
+      .map(c => c.trim())
+      .filter(Boolean);
+
+    const subLines = [];
+    for (const chunk of preChunks){
+      const andParts = chunk.split(/\s+සහ\s+/);
+      if (andParts.length === 2 && andParts[0].includes('=') && andParts[1].includes('=')){
+        const leadM = andParts[0].match(/^([^A-Za-z0-9ΔθρμπωΩαβγλ(]+)\s+([A-Za-z0-9ΔθρμπωΩαβγλ₁-₉₀-₉]+\s*=.*)$/);
+        if (leadM){
+          subLines.push(leadM[1].trim() + ':', leadM[2].trim(), andParts[1].trim().replace(/\.$/, ''));
+        } else {
+          subLines.push(andParts[0].trim(), andParts[1].trim().replace(/\.$/, ''));
+        }
       } else {
-        subLines = [andParts[0].trim(), andParts[1].trim().replace(/\.$/, '')];
+        subLines.push(chunk);
       }
     }
     for (const sLn of subLines){
