@@ -2530,6 +2530,64 @@ function wtYearLabel(it){
   return m ? m[0] : 'Sample';
 }
 
+function normWtTopic(raw){
+  const t = String(raw || '').trim();
+  if (!t) return '';
+  const low = t.toLowerCase();
+  const map = {
+    'measurement': 'මිනුම්',
+    'measurements': 'මිනුම්',
+    'units and measurements': 'මිනුම්',
+    'units & measurements': 'මිනුම්',
+    'mechanics': 'යාන්ත්‍ර විද්‍යාව',
+    'oscillations and waves': 'දෝලන හා තරංග',
+    'waves and oscillations': 'දෝලන හා තරංග',
+    'oscillations & waves': 'දෝලන හා තරංග',
+    'waves & oscillations': 'දෝලන හා තරංග',
+    'optics': 'ආලෝකය',
+    'light': 'ආලෝකය',
+    'thermal physics': 'තාප භෞතිකය',
+    'heat': 'තාප භෞතිකය',
+    'gravitational field': 'ගුරුත්වාකර්ෂණ ක්ෂේත්‍ර',
+    'gravitational fields': 'ගුරුත්වාකර්ෂණ ක්ෂේත්‍ර',
+    'electric field': 'ස්ථිති විද්‍යුත් ක්ෂේත්‍ර',
+    'electric fields': 'ස්ථිති විද්‍යුත් ක්ෂේත්‍ර',
+    'electrostatic field': 'ස්ථිති විද්‍යුත් ක්ෂේත්‍ර',
+    'electrostatic fields': 'ස්ථිති විද්‍යුත් ක්ෂේත්‍ර',
+    'magnetic field': 'විද්‍යුත් චුම්බකත්වය',
+    'magnetic fields': 'විද්‍යුත් චුම්බකත්වය',
+    'electromagnetism': 'විද්‍යුත් චුම්බකත්වය',
+    'magnetic field / em induction': 'විද්‍යුත් චුම්බක ප්‍රේරණය',
+    'electromagnetic induction': 'විද්‍යුත් චුම්බක ප්‍රේරණය',
+    'em induction': 'විද්‍යුත් චුම්බක ප්‍රේරණය',
+    'current electricity': 'ධාරා විද්‍යුතය',
+    'electronics': 'ඉලෙක්ට්‍රොනික විද්‍යාව',
+    'mechanical properties of matter': 'පදාර්ථයේ ගුණ',
+    'properties of matter': 'පදාර්ථයේ ගුණ',
+    'matter and radiation': 'පදාර්ථ හා විකිරණ',
+    'matter & radiation': 'පදාර්ථ හා විකිරණ'
+  };
+  if (map[low]) return map[low];
+  // If bilingual like "Current Electricity (ධාරා විද්‍යුතය)", use the Sinhala part
+  const paren = t.match(/\(([^)]*[\u0D80-\u0DFF][^)]*)\)/);
+  if (paren) return paren[1].trim();
+  const baseLow = low.replace(/\s*\([^)]*\)\s*/g, '').trim();
+  if (map[baseLow]) return map[baseLow];
+  if (low.includes('em induction') || low.includes('electromagnetic induction')) return 'විද්‍යුත් චුම්බක ප්‍රේරණය';
+  if (low.includes('magnetic')) return 'විද්‍යුත් චුම්බකත්වය';
+  if (low.includes('electrostatic') || low.includes('electric field')) return 'ස්ථිති විද්‍යුත් ක්ෂේත්‍ර';
+  if (low.includes('gravitation')) return 'ගුරුත්වාකර්ෂණ ක්ෂේත්‍ර';
+  if (low.includes('current electricity')) return 'ධාරා විද්‍යුතය';
+  if (low.includes('electronic')) return 'ඉලෙක්ට්‍රොනික විද්‍යාව';
+  if (low.includes('thermal')) return 'තාප භෞතිකය';
+  if (low.includes('wave') || low.includes('oscillation')) return 'දෝලන හා තරංග';
+  if (low.includes('properties of matter')) return 'පදාර්ථයේ ගුණ';
+  if (low.includes('matter and radiation') || low.includes('radiation')) return 'පදාර්ථ හා විකිරණ';
+  if (low.includes('measurement') || low.includes('unit')) return 'මිනුම්';
+  if (low.includes('mechanic')) return 'යාන්ත්‍ර විද්‍යාව';
+  return t;
+}
+
 function syncWtUnits(){
   const sel = $('wtUnitFilter');
   if (!sel || !WT_DATA) return;
@@ -2538,7 +2596,7 @@ function syncWtUnits(){
   const units = [];
   (WT_DATA || []).forEach(x => {
     if (sub && (x.subject || '').toLowerCase() !== sub) return;
-    const t = String(x.topic || '').trim();
+    const t = normWtTopic(x.topic);
     if (t && !units.includes(t)) units.push(t);
   });
   units.sort((a, b) => a.localeCompare(b));
@@ -2552,7 +2610,7 @@ function renderWalkthroughs(){
   const sub = ($('wtSubFilter')?.value || '').trim().toLowerCase();
   const unit = ($('wtUnitFilter')?.value || '').trim().toLowerCase();
   const tp = ($('wtTypeFilter')?.value || '').trim().toLowerCase();
-  const items = WT_DATA.filter(x => (!sub || (x.subject || '').toLowerCase() === sub) && (!unit || (x.topic || '').trim().toLowerCase() === unit) && (!tp || (x.type || '').toLowerCase() === tp));
+  const items = WT_DATA.filter(x => (!sub || (x.subject || '').toLowerCase() === sub) && (!unit || normWtTopic(x.topic).toLowerCase() === unit) && (!tp || (x.type || '').toLowerCase() === tp));
   if ($('wtCountBadge')) $('wtCountBadge').textContent = items.length + ' ප්‍රශ්න';
   if (!items.length){
     box.innerHTML = '<div class="muted small">මේ filter එකට walkthroughs තවම නැත.</div>';
@@ -2629,7 +2687,7 @@ function renderWalkthroughs(){
             <span class="badge pro" style="font-weight:800;">${esc(wtQLabel(it))}</span>
             ${wtYearLabel(it) ? `<span class="badge">${esc(wtYearLabel(it))}</span>` : ''}
             ${it.subject ? `<span class="badge" style="background:rgba(56,189,248,.14); color:#7dd3fc; border:1px solid rgba(56,189,248,.28); font-weight:700;">${esc(it.subject)}</span>` : ''}
-            ${it.topic ? `<span class="badge" style="background:rgba(167,139,250,.12); color:#c4b5fd; border:1px solid rgba(167,139,250,.24); max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${esc(it.topic)}">${esc(it.topic)}</span>` : ''}
+            ${it.topic ? `<span class="badge" style="background:rgba(167,139,250,.12); color:#c4b5fd; border:1px solid rgba(167,139,250,.24); max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${esc(normWtTopic(it.topic))}">${esc(normWtTopic(it.topic))}</span>` : ''}
           </div>
           <span class="muted small">[${it.total_marks} Marks]</span>
         </div>
