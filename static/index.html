@@ -1920,7 +1920,7 @@ async function startAiQuiz(targetCnt = 20){
         count: targetCnt,
         lang: LANG,
         student_key: STUDENT_KEY,
-        exclude_ids: (()=>{ try{ return JSON.parse(localStorage.getItem('senara_seen_mcq_ids') || '[]').slice(-400); }catch(_){ return []; } })()
+        exclude_ids: (()=>{ try{ return JSON.parse(localStorage.getItem('senara_seen_mcq_ids') || '[]').slice(-2000); }catch(_){ return []; } })()
       })
     });
     const d = await r.json();
