@@ -1900,23 +1900,37 @@ async function startInstantBankQuiz(){
   if (!sub) return;
   const hasSi = s => /[\u0D80-\u0DFF]/.test(String(s || ''));
   const subLive = LIVE_BANK.filter(x => (x.subject || '').toLowerCase() === sub.name.toLowerCase());
-  const stopW = new Set(['unit','lesson','chapter','part','the','and','for','with','from','into','about','general','all','random','mix','වීම','කිරීම','දීම','ගැනීම','යාම','වන','සහ','හෝ','හා','පිළිබඳ','හැඳින්වීම','වර්ග','ලක්ෂණ','ක්‍රම','භාවිතය','ප්‍රශ්න','පාඩම','ඒකකය','කොටස']);
+  const stopW = new Set([
+    'unit','lesson','chapter','part','the','and','for','with','from','into','about','general','all','random','mix',
+    'biology','physics','chemistry','maths','combined','science','al','ol','basic','basics','intro','introduction',
+    'වීම','කිරීම','දීම','ගැන','සහ','හා','වල','යන','ලෙස','පිළිබඳ','මත','ජීව','විද්‍යාව','විද්‍යා','භෞතික','රසායන','රසායනය','ගණිතය','සංයුක්ත','පාඩම','ඒකකය','උප','කෙටි','සටහන්','ගේ','වන','හි','යනු','කුමක්ද','ගැනීම','යාම','හෝ','හැඳින්වීම','වර්ග','ලක්ෂණ','ක්\u200dරම','භාවිතය','ප්\u200dරශ්න','කොටස'
+  ]);
+  const genericTopics = new Set([
+    'biology','physics','chemistry','maths','combined maths','science','general','all','cross-unit mix',
+    'ජීව විද්‍යාව','භෞතික විද්‍යාව','රසායන විද්‍යාව','සංයුක්ත ගණිතය','විද්‍යාව','අ.පො.ස.','සාමාන්‍ය'
+  ]);
   const topRaw = top ? String((top.name || '') + ' ' + (top.nameSi || '')).toLowerCase() : '';
-  const topKws = top ? (topRaw.match(/[a-z0-9]{2,}|[\u0d80-\u0dff\u200d]{4,}/g) || []).filter(w => !stopW.has(w)) : [];
+  const topKws = top ? Array.from(new Set((topRaw.match(/[a-z0-9]{3,}|[\u0d80-\u0dff\u200d]{4,}/g) || []).filter(w => !stopW.has(w)))) : [];
   const tEn = (top?.name || '').trim().toLowerCase();
   const tSi = (top?.nameSi || '').trim().toLowerCase();
-  let extraRaw = subLive.filter(x => {
+  const cleanLive = subLive.filter(x => {
+    const xt = (x.topic || '').trim().toLowerCase();
+    const xb = (x.branch || '').trim().toLowerCase();
+    if (xt.includes('කෙටි සටහන්') || xb.includes('කෙටි සටහන්')) return false;
+    return true;
+  });
+  let extraRaw = cleanLive.filter(x => {
     if (!top) return true;
     const xt = (x.topic || '').trim().toLowerCase();
-    if (xt.length < 2) return false;
-    return (tEn && (xt.includes(tEn) || tEn.includes(xt))) || (tSi && (xt.includes(tSi) || tSi.includes(xt)));
+    if (xt.length < 4 || genericTopics.has(xt)) return false;
+    return (tEn && xt.includes(tEn)) || (tSi && xt.includes(tSi));
   });
-  // Strict topic-only matching: NEVER pull unrelated units via prompt/why substring match
+  // Strict distinctive keyword match on topic ONLY (subject names & generic words stripped)
   if (extraRaw.length < 5 && topKws.length){
-    const kwHits = subLive.filter(x => {
+    const kwHits = cleanLive.filter(x => {
       if (extraRaw.includes(x)) return false;
-      const xt = (x.topic || '').toLowerCase();
-      if (!xt) return false;
+      const xt = (x.topic || '').trim().toLowerCase();
+      if (xt.length < 4 || genericTopics.has(xt)) return false;
       return topKws.some(kw => xt.includes(kw));
     });
     extraRaw = [...extraRaw, ...kwHits];
@@ -1966,7 +1980,7 @@ async function startAiQuiz(targetCnt = 20){
         why: q.explanation || ''
       }));
       LIVE_BANK = [...added.filter(a => !LIVE_BANK.some(x => x.prompt === a.prompt)), ...LIVE_BANK];
-      try{ localStorage.setItem('senara_live_bank_cache', JSON.stringify(LIVE_BANK.slice(0, 600))); }catch(_){}
+      try{ localStorage.setItem('senara_live_bank_cache_v2', JSON.stringify(LIVE_BANK.slice(0, 600))); }catch(_){}
       renderHomeSubjects();
       refreshLiveBank();
     }
@@ -4720,7 +4734,7 @@ async function refreshLiveBank(){
     if (sig !== _liveBankSig || items.length !== LIVE_BANK.length){
       _liveBankSig = sig;
       LIVE_BANK = items;
-      try{ localStorage.setItem('senara_live_bank_cache', JSON.stringify(items.slice(0, 600))); }catch(_){}
+      try{ localStorage.setItem('senara_live_bank_cache_v2', JSON.stringify(items.slice(0, 600))); }catch(_){}
       renderHomeSubjects();
     }
   }catch(_){}
@@ -4747,7 +4761,7 @@ async function boot(){
   addXp(0, 0);
   updateCountdown();
   try{
-    const cachedLb = localStorage.getItem('senara_live_bank_cache');
+    const cachedLb = localStorage.getItem('senara_live_bank_cache_v2');
     if (cachedLb){ const arr = JSON.parse(cachedLb); if (Array.isArray(arr)) LIVE_BANK = arr; }
   }catch(_){}
   try{
