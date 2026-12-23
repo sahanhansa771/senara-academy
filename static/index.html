@@ -1911,12 +1911,13 @@ async function startInstantBankQuiz(){
     if (xt.length < 2) return false;
     return (tEn && (xt.includes(tEn) || tEn.includes(xt))) || (tSi && (xt.includes(tSi) || tSi.includes(xt)));
   });
+  // Strict topic-only matching: NEVER pull unrelated units via prompt/why substring match
   if (extraRaw.length < 5 && topKws.length){
     const kwHits = subLive.filter(x => {
       if (extraRaw.includes(x)) return false;
       const xt = (x.topic || '').toLowerCase();
-      const hay = (xt + ' ' + (x.prompt || '') + ' ' + (x.why || '')).toLowerCase();
-      return topKws.some(kw => xt.includes(kw) || (((/^[a-z0-9]+$/.test(kw) && kw.length >= 2) || kw.length >= 5) && hay.includes(kw)));
+      if (!xt) return false;
+      return topKws.some(kw => xt.includes(kw));
     });
     extraRaw = [...extraRaw, ...kwHits];
   }
@@ -1969,7 +1970,9 @@ async function startAiQuiz(targetCnt = 20){
       renderHomeSubjects();
       refreshLiveBank();
     }
-    st.textContent = tt('✨ Live AI ප්‍රශ්න (Bank එකටත් save වුණා)', '✨ Live AI Questions (Saved to Bank)');
+    st.textContent = (d.source === 'vm_bank')
+      ? tt('⚡ Clean Bank ප්‍රශ්න (0 API Calls)', '⚡ Clean Bank Questions (0 API Calls)')
+      : tt('✨ Live AI ප්‍රශ්න (Bank එකටත් save වුණා)', '✨ Live AI Questions (Saved to Bank)');
     renderQ();
   }catch(e){ st.textContent = '⚠️ ' + e.message; }
 }

@@ -293,8 +293,32 @@ def get_subjects():
 async def generate_quiz(req: QuizReq):
     if (req.exam_level or "").strip().upper() != "AL":
         raise HTTPException(status_code=403, detail="Quiz generator is available for A/L only.")
-    _enforce_ai_quota(req.student_key)
     n_opts = 5 if req.exam_level.upper() == "AL" else 4
+    want_cnt = min(max(req.count, 3), 20)
+    # 1) Bank-first: check cleaned Azure VM question_bank (0 Gemini API calls!)
+    if PAST_PAPERS_API_URL and n_opts == 5:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as _vc:
+                _vr = await _vc.get(
+                    f"{PAST_PAPERS_API_URL}/bank/mcqs",
+                    params={"exam_level": req.exam_level, "subject": req.subject, "topic": req.topic, "limit": want_cnt},
+                )
+                if _vr.status_code == 200:
+                    _vitems = (_vr.json() or {}).get("items") or []
+                    _vclean = [
+                        {
+                            "question": q.get("question", ""),
+                            "options": q.get("options", []),
+                            "correct_index": int(q.get("correct_index", 0)),
+                            "explanation": str(q.get("explanation") or ""),
+                        }
+                        for q in _vitems if len(q.get("options") or []) == 5
+                    ]
+                    if len(_vclean) >= min(want_cnt, 5):
+                        return {"ok": True, "questions": _vclean[:want_cnt], "saved_to_bank": 0, "source": "vm_bank"}
+        except Exception:
+            pass
+    _enforce_ai_quota(req.student_key)
     is_en = (req.lang or "si").lower().startswith("en")
     if is_en:
         lang_rule = "1. Write EVERYTHING in clear, syllabus-accurate Sri Lankan English-medium textbook English. Use clean Unicode math (e.g. H₂SO₄, vₛ, 10⁻³, ΔH, λ) — NO raw LaTeX."
@@ -334,7 +358,26 @@ Return ONLY valid JSON:
         saved_cnt = db.save_harvested_mcqs(req.exam_level, req.subject, req.topic, "User AI Quiz", qs)
     except Exception:
         pass
-    return {"ok": True, "questions": qs, "saved_to_bank": saved_cnt}
+    # Also persist newly generated 5-option MCQs back to shared VM studybot.db (0 API calls for future users!)
+    vm_saved = 0
+    if PAST_PAPERS_API_URL and n_opts == 5:
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as _vc:
+                _pr = await _vc.post(
+                    f"{PAST_PAPERS_API_URL}/bank/save",
+                    headers={"X-Admin-Secret": ADMIN_SECRET, "Content-Type": "application/json"},
+                    json={
+                        "exam_level": req.exam_level,
+                        "subject": req.subject,
+                        "topic_key": req.topic,
+                        "items": qs,
+                    },
+                )
+                if _pr.status_code == 200:
+                    vm_saved = int((_pr.json() or {}).get("saved") or 0)
+        except Exception:
+            pass
+    return {"ok": True, "questions": qs, "saved_to_bank": saved_cnt, "vm_saved": vm_saved, "source": "ai"}
 
 
 @app.post("/api/quiz/submit")
