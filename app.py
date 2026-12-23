@@ -238,6 +238,7 @@ class QuizReq(BaseModel):
     count: int = 5
     lang: str = "si"
     student_key: str = ""
+    exclude_ids: List[int] = []
 
 
 class SubmitReq(BaseModel):
@@ -301,12 +302,19 @@ async def generate_quiz(req: QuizReq):
             async with httpx.AsyncClient(timeout=8.0) as _vc:
                 _vr = await _vc.get(
                     f"{PAST_PAPERS_API_URL}/bank/mcqs",
-                    params={"exam_level": req.exam_level, "subject": req.subject, "topic": req.topic, "limit": want_cnt},
+                    params={
+                        "exam_level": req.exam_level,
+                        "subject": req.subject,
+                        "topic": req.topic,
+                        "limit": want_cnt,
+                        **({"exclude_ids": ",".join(str(int(i)) for i in (req.exclude_ids or [])[-400:])} if (req.exclude_ids or []) else {}),
+                    },
                 )
                 if _vr.status_code == 200:
                     _vitems = (_vr.json() or {}).get("items") or []
                     _vclean = [
                         {
+                            "id": q.get("id"),
                             "question": q.get("question", ""),
                             "options": q.get("options", []),
                             "correct_index": int(q.get("correct_index", 0)),

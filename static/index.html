@@ -1913,11 +1913,28 @@ async function startAiQuiz(targetCnt = 20){
     const topicName = LANG === 'en' ? (top ? (top.name || top.nameSi) : 'General') : (top ? (top.nameSi || top.name) : 'General');
     const r = await fetch(apiUrl('/api/quiz/generate'), {
       method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ exam_level: lvlSel.value, subject: sub ? sub.name : 'Physics', topic: topicName, count: targetCnt, lang: LANG, student_key: STUDENT_KEY })
+      body: JSON.stringify({
+        exam_level: lvlSel.value,
+        subject: sub ? sub.name : 'Physics',
+        topic: topicName,
+        count: targetCnt,
+        lang: LANG,
+        student_key: STUDENT_KEY,
+        exclude_ids: (()=>{ try{ return JSON.parse(localStorage.getItem('senara_seen_mcq_ids') || '[]').slice(-400); }catch(_){ return []; } })()
+      })
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || 'AI busy');
-    const newQs = d.questions || [];
+    const rawNewQs = d.questions || [];
+    try{
+      const seenIds = new Set(JSON.parse(localStorage.getItem('senara_seen_mcq_ids') || '[]'));
+      rawNewQs.forEach(q => { if (q && q.id) seenIds.add(Number(q.id)); });
+      localStorage.setItem('senara_seen_mcq_ids', JSON.stringify([...seenIds].slice(-2000)));
+      const seenTxt = new Set(JSON.parse(localStorage.getItem('senara_seen_qs') || '[]'));
+      rawNewQs.forEach(q => { const k = String(q.question || '').trim().slice(0, 80); if (k) seenTxt.add(k); });
+      localStorage.setItem('senara_seen_qs', JSON.stringify([...seenTxt].slice(-1000)));
+    }catch(_){}
+    const newQs = rawNewQs;
     ACTIVE_QS = newQs.map(q => ({ ...q, subId: sub ? sub.id : '' })); Q_IDX = 0; SCORE = 0;
     if (sub && newQs.length){
       const added = newQs.map(q => ({
