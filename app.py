@@ -1908,7 +1908,7 @@ def live_walkthroughs(subject: str = "", wtype: str = "", limit: int = 300):
     now = time.time()
     if not subject and not wtype and (now - _WT_CACHE["ts"]) < 60 and _WT_CACHE["items"]:
         return {"ok": True, "items": _WT_CACHE["items"][:limit], "cached": True}
-    items = db.list_walkthroughs(subject=subject, wtype=wtype, limit=min(max(limit, 1), 500))
+    items = db.list_walkthroughs(subject=subject, wtype=wtype, limit=min(max(limit, 1), 2000))
     if not subject and not wtype:
         _WT_CACHE["ts"] = now
         _WT_CACHE["items"] = items
