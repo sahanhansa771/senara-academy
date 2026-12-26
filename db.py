@@ -448,14 +448,26 @@ def link_student_code(student_key: str, display_name: str, sync_code: str) -> No
                 cur.execute("""
                     INSERT INTO users (student_key, display_name, sync_code)
                     VALUES (%s, %s, %s)
-                    ON CONFLICT (student_key) DO UPDATE SET sync_code = EXCLUDED.sync_code, display_name = EXCLUDED.display_name;
+                    ON CONFLICT (student_key) DO UPDATE SET
+                        sync_code = CASE WHEN EXCLUDED.sync_code <> '' THEN EXCLUDED.sync_code ELSE users.sync_code END,
+                        display_name = CASE
+                            WHEN EXCLUDED.display_name IS NOT NULL AND EXCLUDED.display_name <> '' AND EXCLUDED.display_name <> 'Student'
+                            THEN EXCLUDED.display_name
+                            ELSE users.display_name
+                        END;
                 """, (sk, dn, sc))
     else:
         conn = _sqlite_conn()
         conn.execute("""
             INSERT INTO users (student_key, display_name, sync_code)
             VALUES (?, ?, ?)
-            ON CONFLICT(student_key) DO UPDATE SET sync_code = excluded.sync_code, display_name = excluded.display_name;
+            ON CONFLICT(student_key) DO UPDATE SET
+                sync_code = CASE WHEN excluded.sync_code <> '' THEN excluded.sync_code ELSE users.sync_code END,
+                display_name = CASE
+                    WHEN excluded.display_name IS NOT NULL AND excluded.display_name <> '' AND excluded.display_name <> 'Student'
+                    THEN excluded.display_name
+                    ELSE users.display_name
+                END;
         """, (sk, dn, sc))
         conn.commit()
         conn.close()

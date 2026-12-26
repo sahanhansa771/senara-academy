@@ -1718,10 +1718,28 @@ const I18N = {
 
 function apiUrl(p){ return (API_BASE || '').replace(/\/$/, '') + p; }
 
-function saveName(v){
+let _nameSyncTimer = null;
+function _syncNameToServer(clean){
+  if (!clean || clean === 'Student') return;
+  try {
+    const sc = (typeof activeCode === 'function' ? activeCode() : ('WEB-' + STUDENT_KEY.replace(/^stu_/i, '').toUpperCase()));
+    fetch(apiUrl('/api/student/link'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ student_key: STUDENT_KEY, display_name: clean, sync_code: sc })
+    }).catch(()=>{});
+  } catch(_){}
+}
+function saveName(v, immediate){
   const clean = (v || 'Student').trim();
   localStorage.setItem('senara_stu_name', clean);
-  document.getElementById('greetName').textContent = clean;
+  const gn = document.getElementById('greetName');
+  if (gn) gn.textContent = clean;
+  if (_nameSyncTimer) clearTimeout(_nameSyncTimer);
+  if (clean && clean !== 'Student'){
+    if (immediate) _syncNameToServer(clean);
+    else _nameSyncTimer = setTimeout(() => _syncNameToServer(clean), 450);
+  }
 }
 
 function setLang(l){
@@ -4525,40 +4543,64 @@ function updateSyncWarnBanner(){
 async function restoreWebId(){
   const raw = ($('wRestoreId')?.value || '').trim().toUpperCase();
   if (!raw){ toast('Web ID හෝ Sync Code එක ඇතුළත් කරන්න (උදා: WEB-OPH82499)', 'err'); return; }
-  // Support Telegram SN-XXXX sync code directly
-  if (/^SN-/i.test(raw)){
-    toast('Telegram Sync Code සම්බන්ධ කරමින්...', 'ok');
-    localStorage.setItem('senara_welcomed', '1');
-    await connectSyncCode(raw);
-    try { $('welcomeDlg')?.close(); } catch(_){}
-    const nextUrl = location.pathname + '?_r=' + Date.now() + (location.hash || '');
-    setTimeout(() => location.replace(nextUrl), 350);
-    return;
-  }
-  let clean = raw.replace(/\s+/g, '');
-  let key = clean;
-  if (/^WEB-/i.test(clean)) key = 'stu_' + clean.slice(4).toLowerCase();
-  else if (/^STU_/i.test(clean)) key = 'stu_' + clean.slice(4).toLowerCase();
-  else key = 'stu_' + clean.toLowerCase();
-  if (!/^stu_[a-z0-9_]{3,}$/i.test(key)){
-    toast('නිවැරදි Web ID එකක් ඇතුළත් කරන්න (උදා: WEB-OPH82499)', 'err');
-    return;
-  }
-  localStorage.setItem('senara_stu_key', key);
-  localStorage.removeItem('senara_sync_code');
-  localStorage.setItem('senara_welcomed', '1');
-  // Verify & pull saved display name / Pro status from backend before reloading
+  const btn = document.querySelector('button[onclick*="restoreWebId"]');
+  const oldLbl = btn ? btn.textContent : '';
+  if (btn){ btn.disabled = true; btn.textContent = '⏳ පරීක්ෂා කරමින්...'; }
   try {
-    const r = await fetch(apiUrl('/api/pro/status?student_key=' + encodeURIComponent(key)), { cache: 'no-store' });
-    if (r.ok){
-      const d = await r.json();
-      if (d && d.display_name && d.display_name !== 'Student') localStorage.setItem('senara_stu_name', d.display_name);
-      if (d && d.sync_code) localStorage.setItem('senara_sync_code', String(d.sync_code).toUpperCase());
+    if (/^SN-/i.test(raw)){
+      const r = await fetch(apiUrl('/api/student/profile?sync_code=' + encodeURIComponent(raw)), { cache: 'no-store' });
+      const d = r.ok ? await r.json() : {};
+      const p = d.profile || {};
+      localStorage.setItem('senara_sync_code', raw);
+      localStorage.setItem('senara_last_tg_code', raw);
+      if (p.display_name && p.display_name !== 'Student') localStorage.setItem('senara_stu_name', p.display_name);
+      localStorage.setItem('senara_welcomed', '1');
+      await connectSyncCode(raw);
+      try { $('welcomeDlg')?.close(); } catch(_){}
+      toast('✅ Telegram Sync restored: ' + (p.display_name || raw), 'ok');
+      const nextUrl = location.pathname + '?_r=' + Date.now() + (location.hash || '');
+      setTimeout(() => location.replace(nextUrl), 400);
+      return;
     }
-  } catch(_){}
-  toast('✅ Web ID restored! Reloading…', 'ok');
-  const nextUrl = location.pathname + '?_r=' + Date.now() + (location.hash || '');
-  setTimeout(() => location.replace(nextUrl), 350);
+
+    let clean = raw.replace(/\s+/g, '');
+    let key = clean;
+    if (/^WEB-/i.test(clean)) key = 'stu_' + clean.slice(4).toLowerCase();
+    else if (/^STU_/i.test(clean)) key = 'stu_' + clean.slice(4).toLowerCase();
+    else key = 'stu_' + clean.toLowerCase();
+
+    if (!/^stu_[a-z0-9_]{3,}$/i.test(key)){
+      toast('නිවැරදි Web ID එකක් ඇතුළත් කරන්න (උදා: WEB-OPH82499)', 'err');
+      return;
+    }
+    const webCode = 'WEB-' + key.slice(4).toUpperCase();
+    const r = await fetch(apiUrl('/api/student/profile?sync_code=' + encodeURIComponent(webCode) + '&student_key=' + encodeURIComponent(key)), { cache: 'no-store' });
+    const d = r.ok ? await r.json() : {};
+    const p = d.profile || {};
+
+    localStorage.setItem('senara_stu_key', key);
+    localStorage.setItem('senara_welcomed', '1');
+    if (p.sync_code && /^SN-/i.test(String(p.sync_code))){
+      localStorage.setItem('senara_sync_code', String(p.sync_code).toUpperCase());
+      localStorage.setItem('senara_last_tg_code', String(p.sync_code).toUpperCase());
+    } else {
+      localStorage.removeItem('senara_sync_code');
+    }
+    if (p.display_name && p.display_name !== 'Student'){
+      localStorage.setItem('senara_stu_name', p.display_name);
+    }
+    if (typeof p.streak === 'number' && p.streak > 0){
+      localStorage.setItem('senara_streak', String(p.streak));
+    }
+    try { $('welcomeDlg')?.close(); } catch(_){}
+    toast('✅ Restored: ' + (p.display_name || webCode) + ' — Reloading…', 'ok');
+    const nextUrl = location.pathname + '?_r=' + Date.now() + (location.hash || '');
+    setTimeout(() => location.replace(nextUrl), 400);
+  } catch (e) {
+    toast('Restore කළ නොහැක — Internet connection පරීක්ෂා කරන්න.', 'err');
+  } finally {
+    if (btn){ btn.disabled = false; btn.textContent = oldLbl || '🔄 Restore'; }
+  }
 }
 function openWelcome(){
   const n = localStorage.getItem('senara_stu_name') || '';
@@ -4571,7 +4613,7 @@ function openWelcome(){
 function finishWelcome(){
   const n = $('wName').value.trim();
   if (!n){ $('wName').focus(); toast('නම ඇතුළත් කරන්න'); return; }
-  saveName(n); $('qName').value = n;
+  saveName(n, true); if ($('qName')) $('qName').value = n;
   $('lvlSel').value = W_LVL; onLevelChange();
   localStorage.setItem('senara_welcomed', '1'); $('welcomeDlg').close();
   toast(`ආයුබෝවන්, ${n}! 🎓`, 'ok');
@@ -6691,6 +6733,31 @@ async function loadResourceBooks(){
     lb.classList.add('open');
     hideLens();
   });
+})();
+
+/* __vm_profile_sync__ */
+(function(){
+  setTimeout(async () => {
+    try {
+      const r = await fetch(apiUrl('/api/student/profile?sync_code=' + encodeURIComponent(activeCode()) + '&student_key=' + encodeURIComponent(STUDENT_KEY)), { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = await r.json();
+      const p = d && d.profile;
+      if (!p) return;
+      const curLocal = (localStorage.getItem('senara_stu_name') || '').trim();
+      if (p.display_name && p.display_name !== 'Student' && (!curLocal || curLocal === 'Student')){
+        localStorage.setItem('senara_stu_name', p.display_name);
+        if (document.getElementById('greetName')) document.getElementById('greetName').textContent = p.display_name;
+        if (document.getElementById('qName')) document.getElementById('qName').value = p.display_name;
+      } else if (curLocal && curLocal !== 'Student' && (!p.display_name || p.display_name === 'Student')){
+        _syncNameToServer(curLocal);
+      }
+      if (p.sync_code && /^SN-/i.test(String(p.sync_code)) && !localStorage.getItem('senara_sync_code')){
+        localStorage.setItem('senara_sync_code', String(p.sync_code).toUpperCase());
+        if (typeof updateSyncUI === 'function') updateSyncUI();
+      }
+    } catch(_){}
+  }, 600);
 })();
 </script>
 </body>
