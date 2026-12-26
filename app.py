@@ -1914,6 +1914,31 @@ def live_walkthroughs(subject: str = "", wtype: str = "", limit: int = 300):
         _WT_CACHE["items"] = items
     return {"ok": True, "items": items, "cached": False}
 
+
+class WalkthroughDoneReq(BaseModel):
+    student_key: str
+    question_id: str
+    done: bool = True
+
+
+@app.get("/api/walkthroughs/done")
+def get_walkthroughs_done(student_key: str = ""):
+    sk = (student_key or "").strip()
+    if not sk:
+        return {"ok": True, "ids": []}
+    ids = db.list_walkthrough_done(sk)
+    return {"ok": True, "ids": ids}
+
+
+@app.post("/api/walkthroughs/done")
+def mark_walkthrough_done(req: WalkthroughDoneReq):
+    sk = (req.student_key or "").strip()
+    qid = (req.question_id or "").strip()
+    if not sk or not qid:
+        raise HTTPException(status_code=400, detail="student_key and question_id required")
+    ok = db.set_walkthrough_done(sk, qid, bool(req.done))
+    return {"ok": ok, "question_id": qid, "done": bool(req.done)}
+
 @app.delete("/api/admin/teacher-invites/{invite_id}")
 def admin_delete_invite(invite_id: int, x_admin_secret: str = Header("")):
     _check_admin(x_admin_secret)

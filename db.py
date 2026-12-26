@@ -664,6 +664,13 @@ def _migrate_v4() -> None:
         data_json TEXT NOT NULL,
         created_at {ts}
     )""".format(ts="TIMESTAMPTZ DEFAULT NOW()" if is_postgres() else "DATETIME DEFAULT CURRENT_TIMESTAMP"))
+    _exec("""CREATE TABLE IF NOT EXISTS walkthrough_done (
+        student_key TEXT NOT NULL,
+        question_id TEXT NOT NULL,
+        done_at {ts},
+        PRIMARY KEY (student_key, question_id)
+    )""".format(ts="TIMESTAMPTZ DEFAULT NOW()" if is_postgres() else "DATETIME DEFAULT CURRENT_TIMESTAMP"))
+    _exec("CREATE INDEX IF NOT EXISTS idx_wt_done_student ON walkthrough_done (student_key)")
     _exec("""CREATE TABLE IF NOT EXISTS ai_daily_usage (
         student_key TEXT NOT NULL,
         day TEXT NOT NULL,
@@ -1669,3 +1676,35 @@ def clear_walkthroughs() -> int:
     cnt = int((row or {}).get('cnt') or 0)
     _exec('DELETE FROM topical_walkthroughs')
     return cnt
+
+
+def list_walkthrough_done(student_key: str) -> List[str]:
+    sk = str(student_key or "").strip()[:120]
+    if not sk:
+        return []
+    rows = _exec(
+        "SELECT question_id FROM walkthrough_done WHERE student_key = ?",
+        (sk,),
+        fetch="all",
+    ) or []
+    return [r["question_id"] for r in rows if r and r.get("question_id")]
+
+
+def set_walkthrough_done(student_key: str, question_id: str, done: bool) -> bool:
+    sk = str(student_key or "").strip()[:120]
+    qid = str(question_id or "").strip()[:120]
+    if not sk or not qid:
+        return False
+    if done:
+        _exec(
+            """INSERT INTO walkthrough_done (student_key, question_id)
+               VALUES (?, ?)
+               ON CONFLICT (student_key, question_id) DO NOTHING""",
+            (sk, qid),
+        )
+    else:
+        _exec(
+            "DELETE FROM walkthrough_done WHERE student_key = ? AND question_id = ?",
+            (sk, qid),
+        )
+    return True

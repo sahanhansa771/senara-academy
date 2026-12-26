@@ -609,6 +609,12 @@ main { min-width: 0; max-width: 100%; }
 .hc-dot.active { width: 22px; background: var(--accent, #ea580c); }
 .hc-arrow { width: 24px; height: 24px; border-radius: 999px; border: 1px solid rgba(0,0,0,0.14); background: rgba(255,255,255,0.65); color: #333; font-size: 13px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
 .hc-arrow:hover { background: #fff; }
+
+/* v4.9.94: Walkthrough Done Checkbox & card highlight */
+.wt-done-lbl { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.04); color: var(--muted); font-size: 12.5px; font-weight: 700; cursor: pointer; user-select: none; transition: background .18s, border-color .18s, color .18s; }
+.wt-done-lbl input[type="checkbox"] { width: 15px; height: 15px; accent-color: #22c55e; cursor: pointer; margin: 0; }
+.wt-done-lbl.is-done { background: rgba(34,197,94,.16); border-color: rgba(34,197,94,.45); color: #86efac; }
+.q-card.wt-card-done { border-left: 3px solid #22c55e; }
 </style>
 </head>
 <body>
@@ -1236,6 +1242,14 @@ main { min-width: 0; max-width: 100%; }
           <label for="wtYearFilter">වර්ෂය (Year)</label>
           <select id="wtYearFilter" onchange="WT_SHOW_LIMIT=40;renderWalkthroughs()">
             <option value="">සියලුම වර්ෂ (All Years)</option>
+          </select>
+        </div>
+        <div>
+          <label for="wtStatusFilter">තත්ත්වය (Status)</label>
+          <select id="wtStatusFilter" onchange="WT_SHOW_LIMIT=40;renderWalkthroughs()">
+            <option value="">සියල්ල (All)</option>
+            <option value="done">✅ කළ ප්‍රශ්න (Done)</option>
+            <option value="todo">⬜ නොකළ ප්‍රශ්න (Not Done)</option>
           </select>
         </div>
       </div>
@@ -2576,6 +2590,51 @@ const WT_FILES = {
 };
 let WT_SHOW_LIMIT = 40;
 const WT_OPEN = {};
+const _WT_DONE_LS_KEY = 'senara_wt_done_v1';
+let WT_DONE_SET = new Set();
+let _wtDoneSyncedKey = '';
+try{
+  const _arr = JSON.parse(localStorage.getItem(_WT_DONE_LS_KEY) || '[]');
+  if (Array.isArray(_arr)) WT_DONE_SET = new Set(_arr.map(String));
+}catch(_){}
+
+function _saveWtDoneLocal(){
+  try{ localStorage.setItem(_WT_DONE_LS_KEY, JSON.stringify([...WT_DONE_SET])); }catch(_){}
+}
+
+async function syncWtDoneFromDb(){
+  const sk = (typeof STUDENT_KEY !== 'undefined' && STUDENT_KEY) ? String(STUDENT_KEY).trim() : '';
+  if (!sk || _wtDoneSyncedKey === sk) return;
+  _wtDoneSyncedKey = sk;
+  try{
+    const r = await fetch(apiUrl('/api/walkthroughs/done?student_key=' + encodeURIComponent(sk)));
+    if (!r.ok) return;
+    const d = await r.json();
+    if (d && Array.isArray(d.ids)){
+      d.ids.forEach(id => { if (id) WT_DONE_SET.add(String(id)); });
+      _saveWtDoneLocal();
+      if ($('view-walkthrough') && $('view-walkthrough').classList.contains('active')) renderWalkthroughs();
+    }
+  }catch(_){}
+}
+
+async function toggleWtDone(id, checked){
+  const qid = String(id || '').trim();
+  if (!qid) return;
+  if (checked) WT_DONE_SET.add(qid);
+  else WT_DONE_SET.delete(qid);
+  _saveWtDoneLocal();
+  renderWalkthroughs();
+  const sk = (typeof STUDENT_KEY !== 'undefined' && STUDENT_KEY) ? String(STUDENT_KEY).trim() : '';
+  if (!sk) return;
+  try{
+    await fetch(apiUrl('/api/walkthroughs/done'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ student_key: sk, question_id: qid, done: Boolean(checked) })
+    });
+  }catch(_){}
+}
 
 let _wtLiveLoaded = {};
 function _rebuildWtData(){
@@ -2665,6 +2724,7 @@ async function loadWalkthroughs(){
       }
     }catch(_){}
   }
+  syncWtDoneFromDb();
   syncWtUnits();
   renderWalkthroughs();
 }
@@ -2843,7 +2903,8 @@ function renderWalkthroughs(){
   const unit = ($('wtUnitFilter')?.value || '').trim().toLowerCase();
   const tp = ($('wtTypeFilter')?.value || '').trim().toLowerCase();
   const yr = ($('wtYearFilter')?.value || '').trim();
-  if (!sub && !unit && !tp && !yr){
+  const stFilt = ($('wtStatusFilter')?.value || '').trim();
+  if (!sub && !unit && !tp && !yr && !stFilt){
     if ($('wtCountBadge')) $('wtCountBadge').textContent = WT_DATA.length + ' ප්‍රශ්න';
     box.innerHTML = `
       <div class="lock-box" style="margin:4px 0 0; padding:18px 20px; border-color:rgba(249,115,22,.32); background:rgba(249,115,22,.05); line-height:1.8;">
@@ -2856,7 +2917,7 @@ function renderWalkthroughs(){
       </div>`;
     return;
   }
-  const items = WT_DATA.filter(x => (!sub || (x.subject || '').toLowerCase() === sub) && (!unit || normWtTopic(x.topic, x.sub_unit).toLowerCase() === unit) && (!tp || (x.type || '').toLowerCase() === tp) && (!yr || String(x.year || (typeof wtYearLabel === 'function' ? wtYearLabel(x) : '') || '').trim() === yr))
+  const items = WT_DATA.filter(x => (!sub || (x.subject || '').toLowerCase() === sub) && (!unit || normWtTopic(x.topic, x.sub_unit).toLowerCase() === unit) && (!tp || (x.type || '').toLowerCase() === tp) && (!yr || String(x.year || (typeof wtYearLabel === 'function' ? wtYearLabel(x) : '') || '').trim() === yr) && (!stFilt || (stFilt === 'done' ? WT_DONE_SET.has(String(x.id)) : !WT_DONE_SET.has(String(x.id)))))
     .sort((a, b) => {
       const ya = parseInt(a.year || (typeof wtYearLabel === 'function' ? wtYearLabel(a) : 0), 10) || 0;
       const yb = parseInt(b.year || (typeof wtYearLabel === 'function' ? wtYearLabel(b) : 0), 10) || 0;
@@ -2876,6 +2937,7 @@ function renderWalkthroughs(){
     : '';
   box.innerHTML = shownItems.map(it => {
     const isOpen = !!WT_OPEN[it.id];
+    const isDone = WT_DONE_SET.has(String(it.id));
     const WT_REQUIRE_PRO = false; // Flip to true later to re-enable Pro gating on walkthrough markings
     const unlocked = !WT_REQUIRE_PRO || !!PRO_ACTIVE || !!it.is_free_preview;
     const rawStepsArr = Array.isArray(it.steps) ? it.steps : (it.steps ? [it.steps] : []);
@@ -2945,7 +3007,7 @@ function renderWalkthroughs(){
       </div>` : '';
 
     return `
-      <div class="q-card" style="margin-top:0;">
+      <div class="q-card${isDone ? ' wt-card-done' : ''}" style="margin-top:0;">
         <div class="row-between" style="gap:6px; flex-wrap:wrap; margin-bottom:8px;">
           <div class="row" style="gap:6px; flex-wrap:wrap; align-items:center;">
             <span class="badge pro" style="font-weight:800;">${esc(wtQLabel(it))}</span>
@@ -2961,6 +3023,10 @@ function renderWalkthroughs(){
         <div class="row" style="gap:8px; flex-wrap:wrap; margin-top:10px;">
           <button type="button" class="btn-accent btn-sm" onclick="toggleWtReveal('${esc(it.id)}')">${isOpen ? '🙈 Hide Walkthrough' : '👁️ Answer & Marking Walkthrough'}</button>
           ${it.type === 'mcq' ? `<button type="button" class="btn-ghost btn-sm" onclick="saveWtToMistakes('${esc(it.id)}')">🎯 Mistake Bank</button>` : ''}
+          <label class="wt-done-lbl${isDone ? ' is-done' : ''}" title="ප්‍රශ්නය කළා කියලා mark කරන්න">
+            <input type="checkbox" ${isDone ? 'checked' : ''} onchange="toggleWtDone('${esc(it.id)}', this.checked)">
+            <span>${isDone ? 'කළා' : 'කළා ද?'}</span>
+          </label>
         </div>
         ${bodyReveal}
       </div>`;
