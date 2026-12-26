@@ -729,7 +729,7 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
         <div><label>ඒකකය / පාඩම</label><select id="qTopic"></select></div>
       </div>
       <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-        <button class="btn-accent" onclick="startInstantBankQuiz()">⚡ ප්‍රශ්න 20ක් පටන් ගන්න</button>
+        <button class="btn-accent" onclick="startInstantBankQuiz()">⚡ ප්‍රශ්න 5ක් පටන් ගන්න</button>
         <span id="qStatus" style="font-size:13px; color:var(--accent);"></span>
       </div>
       <div id="quizArea"></div>
@@ -737,7 +737,7 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
         <canvas id="scoreCanvas" width="720" height="420" style="max-width:100%; border-radius:16px; border:1px solid var(--line);"></canvas>
         <div style="margin-top:10px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
           <button class="btn-ghost" onclick="downloadScoreCard()">⬇️ Score Card PNG Download</button>
-          <button class="btn-accent" onclick="startInstantBankQuiz()">⚡ තව ප්‍රශ්න 20ක්</button>
+          <button class="btn-accent" onclick="startInstantBankQuiz()">⚡ තව ප්‍රශ්න 5ක්</button>
         </div>
       </div>
     </div>
@@ -1910,14 +1910,14 @@ async function startInstantBankQuiz(){
   if (!sub) return;
   // ALWAYS go through backend /api/quiz/generate -> clean Azure VM /bank/mcqs FIRST (0 Gemini calls when cached)
   // This bypasses the old dirty Neon harvested_mcqs cache that mixed [p.22] wrong-unit questions into topics.
-  await startAiQuiz(20);
+  await startAiQuiz(5);
 }
 
-async function startAiQuiz(targetCnt = 20){
+async function startAiQuiz(targetCnt = 5){
   if ((document.getElementById('lvlSel')?.value || 'AL').toUpperCase() !== 'AL'){ syncQuizAlGate(); go('quiz'); return; }
   const { sub, top } = getSelectedSubTopic();
   const st = document.getElementById('qStatus');
-  st.textContent = tt(`🤖 AI අලුත් ප්‍රශ්න ${targetCnt} සකසමින් පවතී...`, `🤖 Generating ${targetCnt} fresh English questions with AI...`);
+  st.textContent = '';
   document.getElementById('scoreArea').style.display = 'none';
   try{
     const topicName = LANG === 'en' ? (top ? (top.name || top.nameSi) : 'General') : (top ? (top.nameSi || top.name) : 'General');
