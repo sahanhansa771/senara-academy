@@ -212,7 +212,7 @@
     body { flex-direction: column; padding-bottom: 76px; }
     aside { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; top: auto; width: 100%; height: auto; flex-direction: row; flex-wrap: nowrap; gap: 2px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--line); background: rgba(16,20,28,0.96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); overflow-x: auto; scroll-snap-type: x proximity; }
     aside .brand, aside .side-bottom { display: none; }
-    .nav-btn { flex-direction: column; justify-content: center; gap: 2px; width: auto; min-width: 64px; min-height: 54px; padding: 6px 8px; font-size: 11px; text-align: center; scroll-snap-align: start; white-space: nowrap; }
+    .nav-btn { flex-direction: column; justify-content: center; align-items: center; gap: 2px; width: auto; min-width: 66px; max-width: 96px; min-height: 54px; padding: 6px 6px; font-size: 9.5px; line-height: 1.2; text-align: center; scroll-snap-align: start; flex-shrink: 0; overflow: hidden; } .nav-btn span:not(.ico) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .nav-btn .ico { font-size: 19px; }
     .hero-grid { grid-template-columns: 1fr; }
     .mobile-only { display: flex; }
@@ -575,6 +575,11 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
   .frac .den { padding:2px 5px 0; white-space:nowrap; }
   .wt-step-line { margin:3px 0; line-height:1.9; }
   .wt-step-cont { padding-left:18px; margin:2px 0; line-height:1.9; }
+
+@media (max-width: 900px) {
+  .tt-exit-side-btn { display: inline-flex !important; align-items: center; justify-content: center; }
+  .tt-exit-desktop-btn { display: none !important; }
+}
 </style>
 </head>
 <body>
@@ -954,9 +959,12 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
 
       <!-- SIDE PANEL: TIMER + REMINDER + PAUSE -->
       <aside id="ttArenaAside" style="background:#11151d; border:1px solid rgba(255,255,255,.09); border-radius:18px; padding:20px; display:flex; flex-direction:column; gap:14px;">
-        <div style="text-align:center; padding:10px 12px; border-radius:12px; background:rgba(56,189,248,.08); border:1px solid rgba(56,189,248,.24);">
-          <div style="font-size:11px; color:#7dd3fc; text-transform:uppercase; letter-spacing:.08em; margin-bottom:2px;">📝 මුළු කාලය (Paper Time)</div>
-          <div id="ttTotalLeft" style="font-size:24px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:.5px; color:#e0f2fe;">02:00:00</div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <div style="flex:1; text-align:center; padding:8px 10px; border-radius:12px; background:rgba(56,189,248,.08); border:1px solid rgba(56,189,248,.24); min-width:0;">
+            <div style="font-size:10.5px; color:#7dd3fc; text-transform:uppercase; letter-spacing:.06em; margin-bottom:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">📝 මුළු කාලය (Paper Time)</div>
+            <div id="ttTotalLeft" style="font-size:22px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:.5px; color:#e0f2fe;">02:00:00</div>
+          </div>
+          <button type="button" onclick="ttExitArena(true)" class="tt-exit-side-btn" title="Exit Fullscreen" style="display:none; flex-shrink:0; padding:10px 12px; border-radius:12px; border:1px solid rgba(239,68,68,.4); background:rgba(239,68,68,.14); color:#fca5a5; font-weight:700; font-size:12px; cursor:pointer; white-space:nowrap;">✖ Exit</button>
         </div>
         <div style="text-align:center;">
           <div style="font-size:12px; color:#9ca3af; text-transform:uppercase; letter-spacing:.08em; margin-bottom:6px;">⏱️ Question Timer</div>
@@ -985,7 +993,7 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
           <b id="ttTotalElapsed" style="color:#f3f4f6;">00:00</b>
         </div>
 
-        <button onclick="ttExitArena(true)" style="padding:10px; border-radius:12px; border:1px solid rgba(239,68,68,.35); background:rgba(239,68,68,.12); color:#fca5a5; font-weight:600; cursor:pointer;">✖️ Exit Fullscreen</button>
+        <button class="tt-exit-desktop-btn" onclick="ttExitArena(true)" style="padding:10px; border-radius:12px; border:1px solid rgba(239,68,68,.35); background:rgba(239,68,68,.12); color:#fca5a5; font-weight:600; cursor:pointer;">✖️ Exit Fullscreen</button>
       </aside>
     </div>
   </div>
@@ -2812,7 +2820,15 @@ function renderWalkthroughs(){
       </div>`;
     return;
   }
-  const items = WT_DATA.filter(x => (!sub || (x.subject || '').toLowerCase() === sub) && (!unit || normWtTopic(x.topic, x.sub_unit).toLowerCase() === unit) && (!tp || (x.type || '').toLowerCase() === tp) && (!yr || String(x.year || (typeof wtYearLabel === 'function' ? wtYearLabel(x) : '') || '').trim() === yr));
+  const items = WT_DATA.filter(x => (!sub || (x.subject || '').toLowerCase() === sub) && (!unit || normWtTopic(x.topic, x.sub_unit).toLowerCase() === unit) && (!tp || (x.type || '').toLowerCase() === tp) && (!yr || String(x.year || (typeof wtYearLabel === 'function' ? wtYearLabel(x) : '') || '').trim() === yr))
+    .sort((a, b) => {
+      const ya = parseInt(a.year || (typeof wtYearLabel === 'function' ? wtYearLabel(a) : 0), 10) || 0;
+      const yb = parseInt(b.year || (typeof wtYearLabel === 'function' ? wtYearLabel(b) : 0), 10) || 0;
+      if (yb !== ya) return yb - ya;
+      const qa = parseInt(a.q_num || 0, 10) || 0;
+      const qb = parseInt(b.q_num || 0, 10) || 0;
+      return qa - qb;
+    });
   if ($('wtCountBadge')) $('wtCountBadge').textContent = items.length + ' ප්‍රශ්න';
   if (!items.length){
     box.innerHTML = '<div class="muted small">මේ filter එකට ප්‍රශ්න තවම නැත.</div>';
@@ -5747,7 +5763,7 @@ async function ttDownloadTempPdf(btnEl){
         </div>
         <button id="ttPdfDlNow" type="button" class="btn-accent" style="padding:7px 12px; font-size:12.5px;">⬇️ ${tt('Download PDF', 'Download PDF')}</button>
         <button id="ttPdfPrintBtn" type="button" class="btn btn-sm" style="padding:7px 11px; font-size:12.5px;">🖨️ ${tt('Print / Save', 'Print / Save')}</button>
-        <button type="button" class="btn btn-sm" onclick="document.getElementById('ttPdfModal').remove()" style="padding:7px 11px; font-size:12.5px;">✕</button>
+        <button type="button" class="btn btn-sm" id="ttPdfCloseBtn" onclick="window._ttPdfCancelled=true; const _m=document.getElementById('ttPdfModal'); if(_m) _m.remove();" style="padding:7px 12px; font-size:13px; position:relative; z-index:99;">✕</button>
       </div>
     </div>
     <div id="ttPdfViewport" style="flex:1; min-height:0; width:100%; overflow:auto; -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y pinch-zoom; padding:8px 12px 72px; box-sizing:border-box;">
@@ -5821,45 +5837,68 @@ async function ttDownloadTempPdf(btnEl){
     }
   }, { passive: false });
 
+  let _pdfDlBusy = false;
   async function runDownload(){
+    if (_pdfDlBusy) return;
+    _pdfDlBusy = true;
+    window._ttPdfCancelled = false;
+    const dlNowBtn = document.getElementById('ttPdfDlNow');
+    if (dlNowBtn) dlNowBtn.disabled = true;
     try{
       if (statusEl) statusEl.textContent = tt('⏳ PDF download සකසමින්...', '⏳ Building PDF file...');
+      // Yield a frame so UI & Close button stay responsive on mobile/WebView
+      await new Promise(r => setTimeout(r, 60));
+      if (window._ttPdfCancelled) return;
       await _loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js');
+      if (window._ttPdfCancelled) return;
       if (!window.html2pdf) throw new Error('PDF library unavailable');
       const prevZoom = pdfZoom;
+      const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || window.innerWidth < 768;
       sheet.style.transform = 'none';
       let pdfBlob;
       try {
         pdfBlob = await window.html2pdf().set({
           margin: [8, 8, 10, 8],
           filename: fileName,
-          image: { type: 'jpeg', quality: 0.95 },
-          html2canvas: { scale: 1.8, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-          pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+          image: { type: 'jpeg', quality: isMobile ? 0.78 : 0.88 },
+          html2canvas: { scale: isMobile ? 1.0 : 1.35, useCORS: true, logging: false, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
+          pagebreak: { mode: ['css', 'legacy'] }
         }).from(sheet).outputPdf('blob');
       } finally {
         applyPdfZoom(prevZoom);
       }
+      if (window._ttPdfCancelled) return;
 
-      const blobUrl = URL.createObjectURL(pdfBlob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = fileName;
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { try{ document.body.removeChild(a); URL.revokeObjectURL(blobUrl); }catch(_){} }, 5000);
-
-      if (navigator.share && navigator.canShare){
+      // Prefer native Share Sheet on mobile (works reliably in Android WebView!)
+      let shared = false;
+      if (isMobile && navigator.share && navigator.canShare){
         try{
           const fileObj = new File([pdfBlob], fileName, { type: 'application/pdf' });
-          if (navigator.canShare({ files: [fileObj] })) await navigator.share({ files: [fileObj], title: fileName });
+          if (navigator.canShare({ files: [fileObj] })){
+            await navigator.share({ files: [fileObj], title: fileName });
+            shared = true;
+          }
         }catch(_){}
       }
-      if (statusEl) statusEl.textContent = '✅ ' + tt('PDF Download ආරම්භ විය!', 'PDF Download started!');
+      if (!shared){
+        const blobUrl = URL.createObjectURL(pdfBlob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = fileName;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { try{ document.body.removeChild(a); URL.revokeObjectURL(blobUrl); }catch(_){} }, 8000);
+      }
+      if (statusEl) statusEl.textContent = '✅ ' + tt('PDF Download ආරම්භ විය! (Save නොවුණොත් Print / Save ඔබන්න)', 'PDF ready! If not saved, tap Print / Save.');
     }catch(err){
-      if (statusEl) statusEl.textContent = '⚠️ ' + tt('Auto download අසාර්ථකයි — Print / Save button එක ඔබන්න.', 'Auto download failed — use Print / Save.');
+      if (statusEl) statusEl.textContent = '⚠️ ' + tt('Auto download අසාර්ථකයි — Print / Save button එක ඔබන්න.', 'Auto download failed — tap Print / Save.');
+    }finally{
+      _pdfDlBusy = false;
+      if (dlNowBtn) dlNowBtn.disabled = false;
     }
   }
 
@@ -6002,7 +6041,13 @@ async function openPdfViewer(pid, title, fileName, customUrl){
   if ($('ppZoomLbl')) $('ppZoomLbl').textContent = '100%';
   if (zc) zc.style.display = 'none';
   if (titleEl) titleEl.textContent = title || fileName || 'Past Paper.pdf';
-  if (dlBtn) dlBtn.style.display = 'none';
+  const _directUrlEarly = customUrl || apiUrl('/api/past-papers/' + pid + '/download');
+  if (dlBtn){
+    dlBtn.href = _directUrlEarly;
+    dlBtn.setAttribute('target', '_blank');
+    dlBtn.setAttribute('rel', 'noopener');
+    dlBtn.style.display = 'inline-block';
+  }
   if (frame) frame.style.display = 'none';
   if (pages){ pages.innerHTML = ''; pages.style.display = 'none'; }
   if (msgBox) msgBox.style.display = 'none';
@@ -6068,7 +6113,10 @@ async function openPdfViewer(pid, title, fileName, customUrl){
     let dlName = (fileName || title || 'Past_Paper').trim();
     if (!dlName.toLowerCase().endsWith('.pdf')) dlName += '.pdf';
     if (dlBtn){
-      dlBtn.href = _ppBlobUrl;
+      const isWebView = /wv|Android.*Version\/[0-9]/i.test(navigator.userAgent || '');
+      dlBtn.href = isWebView ? url : (_ppBlobUrl || url);
+      dlBtn.setAttribute('target', '_blank');
+      dlBtn.setAttribute('rel', 'noopener');
       dlBtn.download = dlName;
       dlBtn.style.display = 'inline-block';
     }
