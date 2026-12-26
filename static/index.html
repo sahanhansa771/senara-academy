@@ -1162,7 +1162,7 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
       <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-bottom:12px;">
         <div>
           <label for="wtSubFilter">විෂය (Subject)</label>
-          <select id="wtSubFilter" onchange="syncWtUnits();renderWalkthroughs()">
+          <select id="wtSubFilter" onchange="onWtSubjectChange()">
             <option value="">සියලුම විෂයන් (All Subjects)</option>
             <option value="Physics">Physics</option>
             <option value="Chemistry">Chemistry</option>
@@ -1171,13 +1171,13 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
         </div>
         <div>
           <label for="wtUnitFilter">ඒකකය (Unit)</label>
-          <select id="wtUnitFilter" onchange="renderWalkthroughs()">
+          <select id="wtUnitFilter" onchange="WT_SHOW_LIMIT=40;renderWalkthroughs()">
             <option value="">සියලුම ඒකක (All Units)</option>
           </select>
         </div>
         <div>
           <label for="wtTypeFilter">වර්ගය (Type)</label>
-          <select id="wtTypeFilter" onchange="renderWalkthroughs()">
+          <select id="wtTypeFilter" onchange="WT_SHOW_LIMIT=40;renderWalkthroughs()">
             <option value="">සියල්ල (All)</option>
             <option value="mcq">MCQ</option>
             <option value="structured">Structured</option>
@@ -2437,48 +2437,85 @@ function copyProAccount(){
 }
 
 let WT_DATA = null;
+const WT_BY_SUB = {};
+const WT_FILES = { physics: './wt_physics.json', chemistry: './wt_chemistry.json', biology: './wt_biology.json' };
+let WT_SHOW_LIMIT = 40;
 const WT_OPEN = {};
 
-let _wtLiveLoaded = false;
-async function loadWalkthroughs(){
-  const box = $('wtList');
-  let staticOk = false;
-  if (!WT_DATA){
-    if (box) box.innerHTML = '<div class="muted small">⏳ Walkthroughs load වෙමින්...</div>';
+let _wtLiveLoaded = {};
+function _rebuildWtData(){
+  const seen = new Set();
+  const out = [];
+  Object.values(WT_BY_SUB).forEach(arr => {
+    (arr || []).forEach(x => {
+      if (x && x.id && !seen.has(x.id)){
+        seen.add(x.id);
+        out.push(x);
+      }
+    });
+  });
+  WT_DATA = out;
+}
+async function _fetchWtSubject(subKey){
+  if (Array.isArray(WT_BY_SUB[subKey]) && WT_BY_SUB[subKey].length >= 10) return true;
+  const f = WT_FILES[subKey];
+  if (f){
     try{
-      const r = await fetch('./walkthroughs.json');
+      const r = await fetch(f);
       if (r.ok){
         const raw = await r.json();
-        WT_DATA = Array.isArray(raw) ? raw : (Array.isArray(raw?.items) ? raw.items : []);
-        if (WT_DATA.length >= 10) staticOk = true;
-      } else {
-        WT_DATA = [];
-      }
-    }catch(_){
-      WT_DATA = [];
-    }
-  } else if (WT_DATA.length >= 10){
-    staticOk = true;
-  }
-  syncWtUnits();
-  renderWalkthroughs();
-  // Zero Neon DB transfer: only hit live API if static/walkthroughs.json is empty/placeholder (<10 items)
-  if (!staticOk && !_wtLiveLoaded){
-    _wtLiveLoaded = true;
-    try{
-      const r2 = await fetch(apiUrl('/api/walkthroughs/live?limit=2000'));
-      if (r2.ok){
-        const d2 = await r2.json();
-        const liveItems = Array.isArray(d2.items) ? d2.items : [];
-        if (liveItems.length){
-          const seen = new Set(liveItems.map(x => x.id));
-          WT_DATA = [...liveItems, ...(WT_DATA || []).filter(x => !seen.has(x.id))];
-          syncWtUnits();
-          renderWalkthroughs();
+        const arr = Array.isArray(raw) ? raw : (Array.isArray(raw?.items) ? raw.items : []);
+        if (arr.length >= 10){
+          WT_BY_SUB[subKey] = arr;
+          return true;
         }
       }
     }catch(_){}
   }
+  if (!_wtLiveLoaded[subKey]){
+    _wtLiveLoaded[subKey] = true;
+    try{
+      const cap = subKey.charAt(0).toUpperCase() + subKey.slice(1);
+      const r2 = await fetch(apiUrl('/api/walkthroughs/live?limit=3000&subject=' + encodeURIComponent(cap)));
+      if (r2.ok){
+        const d2 = await r2.json();
+        const liveItems = Array.isArray(d2.items) ? d2.items : [];
+        if (liveItems.length){
+          WT_BY_SUB[subKey] = liveItems;
+          return true;
+        }
+      }
+    }catch(_){}
+  }
+  return false;
+}
+async function onWtSubjectChange(){
+  WT_SHOW_LIMIT = 40;
+  await loadWalkthroughs();
+}
+async function loadWalkthroughs(){
+  const box = $('wtList');
+  const sub = ($('wtSubFilter')?.value || '').trim().toLowerCase();
+  const targets = sub && WT_FILES[sub] ? [sub] : Object.keys(WT_FILES);
+  const needFetch = targets.some(k => !Array.isArray(WT_BY_SUB[k]) || WT_BY_SUB[k].length < 10);
+  if (needFetch && box){
+    box.innerHTML = '<div class="muted small">⏳ Walkthroughs load වෙමින්...</div>';
+  }
+  await Promise.all(targets.map(k => _fetchWtSubject(k)));
+  _rebuildWtData();
+  if ((!WT_DATA || WT_DATA.length < 10) && !_wtLiveLoaded._legacy){
+    _wtLiveLoaded._legacy = true;
+    try{
+      const r = await fetch('./walkthroughs.json');
+      if (r.ok){
+        const raw = await r.json();
+        const arr = Array.isArray(raw) ? raw : (Array.isArray(raw?.items) ? raw.items : []);
+        if (arr.length) WT_DATA = arr;
+      }
+    }catch(_){}
+  }
+  syncWtUnits();
+  renderWalkthroughs();
 }
 
 function toggleWtReveal(id){
@@ -2646,7 +2683,11 @@ function renderWalkthroughs(){
     box.innerHTML = '<div class="muted small">මේ filter එකට walkthroughs තවම නැත.</div>';
     return;
   }
-  box.innerHTML = items.map(it => {
+  const shownItems = items.slice(0, WT_SHOW_LIMIT);
+  const moreBtn = items.length > shownItems.length
+    ? `<div style="text-align:center; margin:16px 0;"><button type="button" class="btn secondary" onclick="WT_SHOW_LIMIT+=40;renderWalkthroughs()">තවත් පෙන්වන්න (${items.length - shownItems.length} ඉතිරි)</button></div>`
+    : '';
+  box.innerHTML = shownItems.map(it => {
     const isOpen = !!WT_OPEN[it.id];
     const WT_REQUIRE_PRO = false; // Flip to true later to re-enable Pro gating on walkthrough markings
     const unlocked = !WT_REQUIRE_PRO || !!PRO_ACTIVE || !!it.is_free_preview;
@@ -2670,7 +2711,7 @@ function renderWalkthroughs(){
         </div>
         ${mkBadge}
       </div>`;
-    }).join('');
+    }).join('') + moreBtn;
 
     const elimHtml = (it.type === 'mcq' && Array.isArray(it.option_eliminations) && it.option_eliminations.length)
       ? `<div style="margin-top:10px;">

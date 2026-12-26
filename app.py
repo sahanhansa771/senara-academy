@@ -1896,7 +1896,7 @@ async def wt_diagram_image(file_id: str):
             if r2.status_code != 200:
                 raise HTTPException(status_code=404, detail="File fetch failed")
             mime = "image/png" if fp.lower().endswith(".png") else "image/jpeg"
-            return Response(content=r2.content, media_type=mime, headers={"Cache-Control": "public, max-age=86400"})
+            return Response(content=r2.content, media_type=mime, headers={"Cache-Control": "public, max-age=31536000, immutable"})
     except HTTPException:
         raise
     except Exception as e:
@@ -1908,7 +1908,7 @@ def live_walkthroughs(subject: str = "", wtype: str = "", limit: int = 300):
     now = time.time()
     if not subject and not wtype and (now - _WT_CACHE["ts"]) < 60 and _WT_CACHE["items"]:
         return {"ok": True, "items": _WT_CACHE["items"][:limit], "cached": True}
-    items = db.list_walkthroughs(subject=subject, wtype=wtype, limit=min(max(limit, 1), 2000))
+    items = db.list_walkthroughs(subject=subject, wtype=wtype, limit=min(max(limit, 1), 10000))
     if not subject and not wtype:
         _WT_CACHE["ts"] = now
         _WT_CACHE["items"] = items
