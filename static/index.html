@@ -1154,12 +1154,12 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
       <div class="row-between" style="gap:8px; flex-wrap:wrap; margin-bottom:12px;">
         <div>
           <h3 style="margin:0 0 3px;">🧭 Topical Past Paper Walkthroughs</h3>
-          <div class="muted small">Topic අනුව කඩපු ප්‍රශ්න + පියවරෙන් පියවර ලකුණු දෙන ක්‍රමය (0ms Static Cache — DB load නෑ)</div>
+          <div class="muted small">පාඩම් අනුව වෙන් කළ ප්‍රශ්න + පියවරෙන් පියවර ලකුණු දෙන ක්‍රමය (0ms Static Cache — DB load නෑ)</div>
         </div>
         <span class="badge pro" id="wtCountBadge">0 ප්‍රශ්න</span>
       </div>
 
-      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-bottom:12px;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:12px;">
         <div>
           <label for="wtSubFilter">විෂය (Subject)</label>
           <select id="wtSubFilter" onchange="onWtSubjectChange()">
@@ -1182,6 +1182,12 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
             <option value="mcq">MCQ</option>
             <option value="structured">Structured</option>
             <option value="essay">Essay</option>
+          </select>
+        </div>
+        <div>
+          <label for="wtYearFilter">වර්ෂය (Year)</label>
+          <select id="wtYearFilter" onchange="WT_SHOW_LIMIT=40;renderWalkthroughs()">
+            <option value="">සියලුම වර්ෂ (All Years)</option>
           </select>
         </div>
       </div>
@@ -2706,6 +2712,20 @@ function syncWtUnits(){
   units.sort((a, b) => a.localeCompare(b));
   sel.innerHTML = '<option value="">සියලුම ඒකක (All Units)</option>' + units.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('');
   if (prev && units.includes(prev)) sel.value = prev;
+
+  const ySel = $('wtYearFilter');
+  if (ySel){
+    const prevY = ySel.value;
+    const years = [];
+    (WT_DATA || []).forEach(x => {
+      if (sub && (x.subject || '').toLowerCase() !== sub) return;
+      const y = String(x.year || (typeof wtYearLabel === 'function' ? wtYearLabel(x) : '') || '').trim();
+      if (y && !years.includes(y)) years.push(y);
+    });
+    years.sort((a, b) => Number(b) - Number(a) || b.localeCompare(a));
+    ySel.innerHTML = '<option value="">සියලුම වර්ෂ (All Years)</option>' + years.map(y => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
+    if (prevY && years.includes(prevY)) ySel.value = prevY;
+  }
 }
 
 function renderWalkthroughs(){
@@ -2714,7 +2734,8 @@ function renderWalkthroughs(){
   const sub = ($('wtSubFilter')?.value || '').trim().toLowerCase();
   const unit = ($('wtUnitFilter')?.value || '').trim().toLowerCase();
   const tp = ($('wtTypeFilter')?.value || '').trim().toLowerCase();
-  const items = WT_DATA.filter(x => (!sub || (x.subject || '').toLowerCase() === sub) && (!unit || normWtTopic(x.topic, x.sub_unit).toLowerCase() === unit) && (!tp || (x.type || '').toLowerCase() === tp));
+  const yr = ($('wtYearFilter')?.value || '').trim();
+  const items = WT_DATA.filter(x => (!sub || (x.subject || '').toLowerCase() === sub) && (!unit || normWtTopic(x.topic, x.sub_unit).toLowerCase() === unit) && (!tp || (x.type || '').toLowerCase() === tp) && (!yr || String(x.year || (typeof wtYearLabel === 'function' ? wtYearLabel(x) : '') || '').trim() === yr));
   if ($('wtCountBadge')) $('wtCountBadge').textContent = items.length + ' ප්‍රශ්න';
   if (!items.length){
     box.innerHTML = '<div class="muted small">මේ filter එකට walkthroughs තවම නැත.</div>';
