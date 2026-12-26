@@ -580,6 +580,21 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
   .tt-exit-side-btn { display: inline-flex !important; align-items: center; justify-content: center; }
   .tt-exit-desktop-btn { display: none !important; }
 }
+
+/* v4.9.92: Strict mobile horizontal containment so cards, text & buttons fit phone width cleanly */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { max-width: 100%; overflow-x: clip; }
+main { min-width: 0; max-width: 100%; }
+.panel, .q-card, #wtList, #wtList > * { min-width: 0; max-width: 100%; overflow-wrap: break-word; }
+#view-walkthrough select { width: 100%; min-width: 0; max-width: 100%; }
+#view-walkthrough .q-card img { max-width: 100% !important; height: auto !important; }
+@media (max-width: 560px) {
+  #view-walkthrough .panel { padding: 14px 12px; border-radius: 14px; }
+  #view-walkthrough .q-card { padding: 14px 12px; border-radius: 12px; }
+  #view-walkthrough .btn-accent.btn-sm,
+  #view-walkthrough .btn-ghost.btn-sm { max-width: 100%; white-space: normal; text-align: center; }
+  #view-walkthrough .row { max-width: 100%; min-width: 0; }
+}
 </style>
 </head>
 <body>
@@ -1204,7 +1219,7 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
         </div>
       </div>
 
-      <div id="wtList" style="display:grid; gap:12px;"></div>
+      <div id="wtList" style="display:grid; grid-template-columns:minmax(0,1fr); gap:12px; width:100%; max-width:100%; min-width:0; box-sizing:border-box;"></div>
     </div>
   </section>
 
