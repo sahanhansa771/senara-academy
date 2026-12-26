@@ -1722,7 +1722,8 @@ let _nameSyncTimer = null;
 function _syncNameToServer(clean){
   if (!clean || clean === 'Student') return;
   try {
-    const sc = (typeof activeCode === 'function' ? activeCode() : ('WEB-' + STUDENT_KEY.replace(/^stu_/i, '').toUpperCase()));
+    const rawSc = (localStorage.getItem('senara_sync_code') || '').trim().toUpperCase();
+    const sc = /^SN-/i.test(rawSc) ? rawSc : '';
     fetch(apiUrl('/api/student/link'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2292,7 +2293,7 @@ function loadMistakes(){
 }
 function saveMistakesList(arr){
   const cap = PRO_ACTIVE ? 200 : 15;
-  try{ localStorage.setItem(MISTAKE_STORAGE_KEY, JSON.stringify((arr || []).slice(0, cap))); }catch(_){}
+  try{ localStorage.setItem(MISTAKE_STORAGE_KEY, JSON.stringify((arr || []).slice(0, cap))); if (typeof scheduleStatePush === 'function') scheduleStatePush(false); }catch(_){}
 }
 function saveMistakeQuestion(item){
   if (!item || !item.question || !Array.isArray(item.options) || !item.options.length || typeof item.correct_index !== 'number' || item.correct_index < 0) return;
@@ -3811,13 +3812,13 @@ async function loadAdminOverview(){
         <span class="muted" style="margin-left:6px;">${esc(st.exam_level || 'AL')} · 🔥 ${st.streak || 0}d · ${st.total_correct || 0}/${st.total_attempted || 0}</span>
         <div style="margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;">
           <span>Web ID: <code>${esc(st.student_key)}</code></span>
-          <span>Telegram Sync: ${st.sync_code ? `<code style="color:var(--green);">${esc(st.sync_code)}</code>` : '<span class="muted">Not linked</span>'}</span>
+          <span>Telegram Sync: ${(st.sync_code && /^SN-/i.test(String(st.sync_code))) ? `<code style="color:var(--green);">${esc(st.sync_code)}</code>` : '<span class="muted">Not linked</span>'}</span>
           ${st.tg_user_id ? `<span>TG User ID: <code>${esc(st.tg_user_id)}</code></span>` : ''}
         </div>
       </div>
       <div class="row">
         <button class="btn-ghost btn-sm" onclick="navigator.clipboard?.writeText('${esc(st.student_key)}');toast('Web ID copied!','ok')">📋 Web</button>
-        ${st.sync_code ? `<button class="btn-ghost btn-sm" onclick="navigator.clipboard?.writeText('${esc(st.sync_code)}');toast('Telegram ID copied!','ok')">📋 TG</button>` : ''}
+        ${(st.sync_code && /^SN-/i.test(String(st.sync_code))) ? `<button class="btn-ghost btn-sm" onclick="navigator.clipboard?.writeText('${esc(st.sync_code)}');toast('Telegram ID copied!','ok')">📋 TG</button>` : ''}
         ${st.is_pro
           ? `<button class="btn-ghost btn-sm" style="color:var(--red);" onclick="adminRevokePro('${esc(st.student_key)}')">❌ Remove Pro</button>`
           : `<button class="btn-ghost btn-sm" onclick="adminGrantPro('${esc(st.student_key)}', 30)">⭐ +30d</button>`}
@@ -4592,6 +4593,8 @@ async function restoreWebId(){
     if (typeof p.streak === 'number' && p.streak > 0){
       localStorage.setItem('senara_streak', String(p.streak));
     }
+    // Pull full personal backup (Mistake Bank, XP, mastery, notes, exam date, done tracker)
+    await pullPersonalState(key);
     try { $('welcomeDlg')?.close(); } catch(_){}
     toast('✅ Restored: ' + (p.display_name || webCode) + ' — Reloading…', 'ok');
     const nextUrl = location.pathname + '?_r=' + Date.now() + (location.hash || '');
@@ -6739,26 +6742,112 @@ async function loadResourceBooks(){
 (function(){
   setTimeout(async () => {
     try {
-      const r = await fetch(apiUrl('/api/student/profile?sync_code=' + encodeURIComponent(activeCode()) + '&student_key=' + encodeURIComponent(STUDENT_KEY)), { cache: 'no-store' });
-      if (!r.ok) return;
-      const d = await r.json();
-      const p = d && d.profile;
-      if (!p) return;
-      const curLocal = (localStorage.getItem('senara_stu_name') || '').trim();
-      if (p.display_name && p.display_name !== 'Student' && (!curLocal || curLocal === 'Student')){
-        localStorage.setItem('senara_stu_name', p.display_name);
-        if (document.getElementById('greetName')) document.getElementById('greetName').textContent = p.display_name;
-        if (document.getElementById('qName')) document.getElementById('qName').value = p.display_name;
-      } else if (curLocal && curLocal !== 'Student' && (!p.display_name || p.display_name === 'Student')){
-        _syncNameToServer(curLocal);
+      const r = await fetch(apiUrl('/api/student/profile?sync_code=' + encodeURIComponent(localStorage.getItem('senara_sync_code') || '') + '&student_key=' + encodeURIComponent(STUDENT_KEY)), { cache: 'no-store' });
+      if (r.ok){
+        const d = await r.json();
+        const p = d && d.profile;
+        if (p){
+          const curLocal = (localStorage.getItem('senara_stu_name') || '').trim();
+          if (p.display_name && p.display_name !== 'Student' && (!curLocal || curLocal === 'Student')){
+            localStorage.setItem('senara_stu_name', p.display_name);
+            if (document.getElementById('greetName')) document.getElementById('greetName').textContent = p.display_name;
+            if (document.getElementById('qName')) document.getElementById('qName').value = p.display_name;
+          } else if (curLocal && curLocal !== 'Student' && (!p.display_name || p.display_name === 'Student')){
+            _syncNameToServer(curLocal);
+          }
+          if (p.sync_code && /^SN-/i.test(String(p.sync_code)) && !localStorage.getItem('senara_sync_code')){
+            localStorage.setItem('senara_sync_code', String(p.sync_code).toUpperCase());
+            if (typeof updateSyncUI === 'function') updateSyncUI();
+          }
+        }
       }
-      if (p.sync_code && /^SN-/i.test(String(p.sync_code)) && !localStorage.getItem('senara_sync_code')){
-        localStorage.setItem('senara_sync_code', String(p.sync_code).toUpperCase());
-        if (typeof updateSyncUI === 'function') updateSyncUI();
+      // Keep personal state (Mistake Bank, XP, mastery, streak) backed up to cloud
+      const localMistakes = (typeof MISTAKE_STORAGE_KEY !== 'undefined') ? (localStorage.getItem(MISTAKE_STORAGE_KEY) || '[]') : '[]';
+      const localXp = Number(localStorage.getItem('senara_xp') || '0');
+      if (localMistakes === '[]' && localXp === 0){
+        const restored = await pullPersonalState(STUDENT_KEY);
+        if (restored && typeof renderMistakeBank === 'function'){
+          try { renderMistakeBank(); } catch(_){}
+        }
+      } else {
+        scheduleStatePush(false);
       }
     } catch(_){}
-  }, 600);
+  }, 650);
 })();
+
+/* __vm_state_sync__ */
+const _VM_STATE_KEYS = [
+  'senara_stu_name', 'senara_xp', 'senara_streak', 'senara_day',
+  'senara_mastery', 'senara_level', 'senara_exam_date',
+  'senara_plan_hours', 'senara_plan_subs', 'senara_seen_qs',
+  'senara_seen_mcq_ids', 'senara_seen_timing_qs'
+];
+function _collectPersonalState(){
+  const st = {};
+  for (const k of _VM_STATE_KEYS){
+    const v = localStorage.getItem(k);
+    if (v !== null) st[k] = v;
+  }
+  if (typeof MISTAKE_STORAGE_KEY !== 'undefined'){
+    const mv = localStorage.getItem(MISTAKE_STORAGE_KEY);
+    if (mv !== null) st['_mistakes_arr'] = mv;
+  }
+  // Include any wt_done_* keys
+  for (let i = 0; i < localStorage.length; i++){
+    const lk = localStorage.key(i);
+    if (lk && (lk.startsWith('senara_wt_done') || lk.startsWith('wt_done'))){
+      st[lk] = localStorage.getItem(lk);
+    }
+  }
+  return st;
+}
+function _applyPersonalState(st){
+  if (!st || typeof st !== 'object') return false;
+  let applied = false;
+  for (const k of Object.keys(st)){
+    const val = st[k];
+    if (val === null || val === undefined) continue;
+    if (k === '_mistakes_arr'){
+      if (typeof MISTAKE_STORAGE_KEY !== 'undefined'){
+        localStorage.setItem(MISTAKE_STORAGE_KEY, String(val));
+        applied = true;
+      }
+    } else if (k.startsWith('senara_') || k.startsWith('wt_done')){
+      if (k === 'senara_stu_name' && String(val).trim() === 'Student') continue;
+      localStorage.setItem(k, String(val));
+      applied = true;
+    }
+  }
+  return applied;
+}
+let _vmStatePushTimer = null;
+function scheduleStatePush(immediate){
+  if (_vmStatePushTimer) clearTimeout(_vmStatePushTimer);
+  const doPush = () => {
+    try {
+      fetch(apiUrl('/api/student/state'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_key: STUDENT_KEY, state: _collectPersonalState() })
+      }).catch(()=>{});
+    } catch(_){}
+  };
+  if (immediate) doPush();
+  else _vmStatePushTimer = setTimeout(doPush, 1200);
+}
+async function pullPersonalState(forKey){
+  const key = forKey || STUDENT_KEY;
+  try {
+    const r = await fetch(apiUrl('/api/student/state?student_key=' + encodeURIComponent(key)), { cache: 'no-store' });
+    if (!r.ok) return false;
+    const d = await r.json();
+    if (d && d.found && d.state){
+      return _applyPersonalState(d.state);
+    }
+  } catch(_){}
+  return false;
+}
 </script>
 </body>
 </html>

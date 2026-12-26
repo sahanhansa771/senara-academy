@@ -1627,6 +1627,24 @@ def student_link(req: LinkReq):
     return {"ok": True, "profile": db.get_student_profile_by_code(req.sync_code)}
 
 
+class StudentStateReq(BaseModel):
+    student_key: str
+    state: Dict[str, Any] = {}
+
+
+@app.get("/api/student/state")
+def api_get_student_state(student_key: str = ""):
+    return {"ok": True, **db.get_student_state(student_key)}
+
+
+@app.post("/api/student/state")
+def api_save_student_state(req: StudentStateReq):
+    import json as _json
+    db.save_student_state(req.student_key, _json.dumps(req.state, ensure_ascii=False))
+    return {"ok": True}
+
+
+
 
 
 # ---------------- AUTO-HARVESTED BRANCH MCQ BANK ----------------

@@ -437,10 +437,12 @@ def get_student_profile_by_code(sync_code: str, student_key: str = "") -> Dict[s
 
 
 def link_student_code(student_key: str, display_name: str, sync_code: str) -> None:
-    sc = (sync_code or "").strip().upper()[:20]
+    raw_sc = (sync_code or "").strip().upper()[:20]
+    # Only genuine Telegram SN-... codes belong in sync_code; never treat WEB-... as Telegram linked
+    sc = raw_sc if raw_sc.startswith("SN-") else ""
     sk = (student_key or "guest").strip()[:64]
     dn = (display_name or "Student").strip()[:40]
-    if not sc:
+    if not sk:
         return
     if is_postgres():
         with _pg_conn() as conn:
@@ -1720,3 +1722,84 @@ def set_walkthrough_done(student_key: str, question_id: str, done: bool) -> bool
             (sk, qid),
         )
     return True
+
+
+# ---------------- STUDENT PERSONAL STATE CLOUD SYNC ----------------
+
+def _ensure_student_state_table(cur_or_conn, pg: bool) -> None:
+    if pg:
+        cur_or_conn.execute("""
+            CREATE TABLE IF NOT EXISTS student_state (
+                student_key TEXT PRIMARY KEY,
+                state_json TEXT NOT NULL DEFAULT '{}',
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+    else:
+        cur_or_conn.execute("""
+            CREATE TABLE IF NOT EXISTS student_state (
+                student_key TEXT PRIMARY KEY,
+                state_json TEXT NOT NULL DEFAULT '{}',
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+
+
+def save_student_state(student_key: str, state_json: str) -> None:
+    sk = (student_key or "").strip()[:64]
+    if not sk:
+        return
+    sj = (state_json or "{}")[:400000]  # cap 400 KB safely
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                _ensure_student_state_table(cur, True)
+                cur.execute("""
+                    INSERT INTO student_state (student_key, state_json, updated_at)
+                    VALUES (%s, %s, CURRENT_TIMESTAMP)
+                    ON CONFLICT (student_key) DO UPDATE SET
+                        state_json = EXCLUDED.state_json,
+                        updated_at = CURRENT_TIMESTAMP;
+                """, (sk, sj))
+    else:
+        conn = _sqlite_conn()
+        _ensure_student_state_table(conn, False)
+        conn.execute("""
+            INSERT INTO student_state (student_key, state_json, updated_at)
+            VALUES (?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(student_key) DO UPDATE SET
+                state_json = excluded.state_json,
+                updated_at = CURRENT_TIMESTAMP;
+        """, (sk, sj))
+        conn.commit()
+        conn.close()
+
+
+def get_student_state(student_key: str) -> Dict[str, Any]:
+    sk = (student_key or "").strip()[:64]
+    if not sk:
+        return {"found": False, "state": {}}
+    import json as _json
+    if is_postgres():
+        with _pg_conn() as conn:
+            with conn.cursor() as cur:
+                _ensure_student_state_table(cur, True)
+                cur.execute("SELECT state_json, updated_at FROM student_state WHERE student_key = %s LIMIT 1;", (sk,))
+                row = cur.fetchone()
+                if not row:
+                    return {"found": False, "state": {}}
+                try:
+                    return {"found": True, "state": _json.loads(row["state_json"] or "{}"), "updated_at": str(row["updated_at"])}
+                except Exception:
+                    return {"found": False, "state": {}}
+    else:
+        conn = _sqlite_conn()
+        _ensure_student_state_table(conn, False)
+        row = conn.execute("SELECT state_json, updated_at FROM student_state WHERE student_key = ? LIMIT 1;", (sk,)).fetchone()
+        conn.close()
+        if not row:
+            return {"found": False, "state": {}}
+        try:
+            return {"found": True, "state": _json.loads(row[0] or "{}"), "updated_at": str(row[1])}
+        except Exception:
+            return {"found": False, "state": {}}
