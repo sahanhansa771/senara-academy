@@ -597,7 +597,7 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
   <button class="nav-btn" data-view="desk" onclick="go('desk')"><span class="ico">📖</span><span data-i18n="nav_desk">මේසය</span></button>
   <button class="nav-btn" data-view="plan" onclick="go('plan')"><span class="ico">📅</span><span data-i18n="nav_plan">සැලැස්ම</span></button>
   <button class="nav-btn" data-view="mistakes" onclick="go('mistakes')"><span class="ico">🎯</span><span data-i18n="nav_mistakes">වැරදුණු ප්‍රශ්න</span></button>
-  <button class="nav-btn" data-view="walkthrough" onclick="go('walkthrough')"><span class="ico">🧭</span><span data-i18n="nav_walkthrough">Walkthrough</span></button>
+  <button class="nav-btn" data-view="walkthrough" onclick="go('walkthrough')"><span class="ico">🧭</span><span data-i18n="nav_walkthrough">වෙන් කළ ප්‍රශ්න</span></button>
   <button class="nav-btn" data-view="top" onclick="go('top')"><span class="ico">📊</span><span data-i18n="nav_top">ප්‍රගතිය</span></button>
   <button class="nav-btn" data-view="pro" onclick="go('pro')"><span class="ico">⭐</span><span>Pro</span></button>
   <button class="nav-btn" data-view="teacher" id="navTeacher" onclick="go('teacher')"><span class="ico">👨‍🏫</span><span data-i18n="nav_teacher">ගුරු</span></button>
@@ -1153,8 +1153,8 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
     <div class="panel">
       <div class="row-between" style="gap:8px; flex-wrap:wrap; margin-bottom:12px;">
         <div>
-          <h3 style="margin:0 0 3px;">🧭 Topical Past Paper Walkthroughs</h3>
-          <div class="muted small">පාඩම් අනුව වෙන් කළ ප්‍රශ්න + පියවරෙන් පියවර ලකුණු දෙන ක්‍රමය (0ms Static Cache — DB load නෑ)</div>
+          <h3 style="margin:0 0 3px;">🧭 වෙන් කළ ප්‍රශ්න</h3>
+          <div class="muted small">පාඩම් අනුව වෙන් කළ ප්‍රශ්න + පියවරෙන් පියවර ලකුණු දෙන ක්‍රමය</div>
         </div>
         <span class="badge pro" id="wtCountBadge">0 ප්‍රශ්න</span>
       </div>
@@ -2542,7 +2542,7 @@ async function loadWalkthroughs(){
   const targets = sub && WT_FILES[sub] ? [sub] : Object.keys(WT_FILES);
   const needFetch = targets.some(k => !Array.isArray(WT_BY_SUB[k]) || WT_BY_SUB[k].length < 10);
   if (needFetch && box){
-    box.innerHTML = '<div class="muted small">⏳ Walkthroughs load වෙමින්...</div>';
+    box.innerHTML = '<div class="muted small">⏳ ප්‍රශ්න load වෙමින්...</div>';
   }
   await Promise.all(targets.map(k => _fetchWtSubject(k)));
   _rebuildWtData();
@@ -2735,10 +2735,23 @@ function renderWalkthroughs(){
   const unit = ($('wtUnitFilter')?.value || '').trim().toLowerCase();
   const tp = ($('wtTypeFilter')?.value || '').trim().toLowerCase();
   const yr = ($('wtYearFilter')?.value || '').trim();
+  if (!sub && !unit && !tp && !yr){
+    if ($('wtCountBadge')) $('wtCountBadge').textContent = WT_DATA.length + ' ප්‍රශ්න';
+    box.innerHTML = `
+      <div class="lock-box" style="margin:4px 0 0; padding:18px 20px; border-color:rgba(249,115,22,.32); background:rgba(249,115,22,.05); line-height:1.8;">
+        <div style="font-weight:800; font-size:14.5px; margin-bottom:8px; color:var(--text);">🧭 පාඩම් අනුව වෙන් කළ ප්‍රශ්න සොයාගන්නේ කොහොමද?</div>
+        <div class="small" style="color:rgba(255,255,255,.86); display:grid; gap:6px;">
+          <div>1️⃣ ඉහළ තියෙන <strong>විෂය (Subject)</strong>, <strong>ඒකකය (Unit)</strong>, <strong>වර්ගය (Type)</strong> හෝ <strong>වර්ෂය (Year)</strong> යන filters වලින් <strong>එකක් හෝ වැඩි ගණනක්</strong> තෝරන්න.</div>
+          <div>2️⃣ ඔබ තෝරන filter එකට අදාළ 2000–2025 A/L පසුගිය විභාග ප්‍රශ්න මෙහි පහළින් පෙනේවි.</div>
+          <div>3️⃣ සෑම ප්‍රශ්නයකම <strong>👁️ Answer &amp; Marking Walkthrough</strong> button එක ඔබා පිළිතුර, පියවරෙන් පියවර ලකුණු දෙන ක්‍රමය (Marking Scheme) සහ Examiner Tip එක බලන්න.</div>
+        </div>
+      </div>`;
+    return;
+  }
   const items = WT_DATA.filter(x => (!sub || (x.subject || '').toLowerCase() === sub) && (!unit || normWtTopic(x.topic, x.sub_unit).toLowerCase() === unit) && (!tp || (x.type || '').toLowerCase() === tp) && (!yr || String(x.year || (typeof wtYearLabel === 'function' ? wtYearLabel(x) : '') || '').trim() === yr));
   if ($('wtCountBadge')) $('wtCountBadge').textContent = items.length + ' ප්‍රශ්න';
   if (!items.length){
-    box.innerHTML = '<div class="muted small">මේ filter එකට walkthroughs තවම නැත.</div>';
+    box.innerHTML = '<div class="muted small">මේ filter එකට ප්‍රශ්න තවම නැත.</div>';
     return;
   }
   const shownItems = items.slice(0, WT_SHOW_LIMIT);
