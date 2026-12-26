@@ -595,6 +595,20 @@ main { min-width: 0; max-width: 100%; }
   #view-walkthrough .btn-ghost.btn-sm { max-width: 100%; white-space: normal; text-align: center; }
   #view-walkthrough .row { max-width: 100%; min-width: 0; }
 }
+
+/* v4.9.93: Rotating hero card styles */
+.paper-card { position: relative; transition: background 0.45s ease, border-color 0.45s ease; overflow: hidden; }
+.paper-card.hc-xmas { background: linear-gradient(135deg, #fff6f2 0%, #f1f8f3 100%); }
+.paper-card.hc-xmas .paper-kicker { color: #b91c1c; }
+.paper-card.hc-motive1 { background: linear-gradient(135deg, #fefaf0 0%, #f5f2e6 100%); }
+.paper-card.hc-motive2 { background: linear-gradient(135deg, #f3f7fc 0%, #f8f3eb 100%); }
+.paper-slide-body { transition: opacity 0.28s ease, transform 0.28s ease; }
+.paper-slide-body.hc-fade { opacity: 0; transform: translateY(6px); }
+.hc-nav { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.hc-dot { width: 8px; height: 8px; border-radius: 999px; border: none; padding: 0; background: rgba(0,0,0,0.18); cursor: pointer; transition: width 0.25s ease, background 0.25s ease; }
+.hc-dot.active { width: 22px; background: var(--accent, #ea580c); }
+.hc-arrow { width: 24px; height: 24px; border-radius: 999px; border: 1px solid rgba(0,0,0,0.14); background: rgba(255,255,255,0.65); color: #333; font-size: 13px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.hc-arrow:hover { background: #fff; }
 </style>
 </head>
 <body>
@@ -667,14 +681,21 @@ main { min-width: 0; max-width: 100%; }
       </div>
     </div>
     <div class="hero-grid">
-      <div class="paper-card">
-        <div>
-          <div class="paper-kicker" data-i18n="slip_kicker">අද දවසේ අභියෝගය</div>
-          <h2 class="paper-title" data-i18n="slip_title">අද ප්‍රශ්න 5</h2>
-          <p class="paper-desc" data-i18n="slip_desc">වේගයෙන් ප්‍රශ්න 5ක් කරලා බලන්න — අවසානයේ WhatsApp Score Card එකක් share කරන්න!</p>
-          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-            <button class="btn-accent" onclick="startDailySlip()" data-i18n="slip_btn">පටන් ගන්න</button>
-            <span style="font-size:12.5px; color:var(--paper-mute);">විනාඩි 5යි</span>
+      <div class="paper-card" id="heroRotateCard" onmouseenter="window._hcPaused=true" onmouseleave="window._hcPaused=false">
+        <div style="flex:1; min-width:0;">
+          <div id="heroSlideBody" class="paper-slide-body">
+            <div class="paper-kicker" id="hcKicker" data-i18n="slip_kicker">අද දවසේ අභියෝගය</div>
+            <h2 class="paper-title" id="hcTitle" data-i18n="slip_title">අද ප්‍රශ්න 5</h2>
+            <p class="paper-desc" id="hcDesc" data-i18n="slip_desc">වේගයෙන් ප්‍රශ්න 5ක් කරලා බලන්න — අවසානයේ WhatsApp Score Card එකක් share කරන්න!</p>
+            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+              <button class="btn-accent" id="hcBtn" onclick="startDailySlip()" data-i18n="slip_btn">පටන් ගන්න</button>
+              <span id="hcNote" style="font-size:12.5px; color:var(--paper-mute);">විනාඩි 5යි</span>
+            </div>
+          </div>
+          <div class="hc-nav" aria-label="Card switcher">
+            <button type="button" class="hc-arrow" onclick="hcStep(-1)" aria-label="Previous card">‹</button>
+            <div id="hcDots" style="display:flex; align-items:center; gap:5px;"></div>
+            <button type="button" class="hc-arrow" onclick="hcStep(1)" aria-label="Next card">›</button>
           </div>
         </div>
         <div class="days-ring" onclick="go('plan')" title="විභාග දිනය තෝරන්න"><div class="days-num" id="daysRing">250</div><div class="days-lbl">දින</div></div>
@@ -6279,6 +6300,124 @@ async function loadResourceBooks(){
     list.innerHTML = `<div style="color:#fca5a5; grid-column:1/-1; padding:18px; text-align:center;">⚠️ ${tt('Resource Books load කිරීමට නොහැකි විය.','Failed to load Resource Books.')}</div>`;
   }
 }
+</script>
+
+<script>
+(function initHeroRotator(){
+  const HERO_CARDS = [
+    {
+      cls: '',
+      kickerSi: 'අද දවසේ අභියෝගය', kickerEn: "Today's Challenge",
+      titleSi: 'අද ප්‍රශ්න 5ක්', titleEn: '5 Questions Today',
+      descSi: 'වේගයෙන් ප්‍රශ්න 5ක් කරලා බලන්න — අවසානයේ WhatsApp Score Card එකක් share කරන්න!',
+      descEn: 'Try 5 quick questions — share your WhatsApp Score Card at the end!',
+      btnSi: 'පටන් ගන්න', btnEn: 'Start',
+      noteSi: 'විනාඩි 5යි', noteEn: '5 mins',
+      action: () => { if (typeof startDailySlip === 'function') startDailySlip(); }
+    },
+    {
+      cls: 'hc-xmas',
+      kickerSi: '🎄 Merry Christmas 2026', kickerEn: '🎄 Merry Christmas 2026',
+      titleSi: 'සුභ නත්තලක්!', titleEn: 'Merry Christmas!',
+      descSi: 'මේ නත්තලේ සතුට, සාමය සහ විභාග ජයග්‍රහණයෙන් පිරුණු සුභ අනාගතයකට SENARA Academy වෙතින් උණුසුම් සුභ පැතුම්! 🎅✨',
+      descEn: 'Warm Christmas wishes from SENARA Academy — wishing you joy, peace, and exam success! 🎅✨',
+      btnSi: 'පුහුණු වෙන්න', btnEn: 'Practice Now',
+      noteSi: "Season's Greetings", noteEn: "Season's Greetings",
+      action: () => { if (typeof go === 'function') go('quiz'); }
+    },
+    {
+      cls: 'hc-motive1',
+      kickerSi: '💪 දිනපතා ධෛර්යය', kickerEn: '💪 Daily Motivation',
+      titleSi: 'අද කුඩා පියවරක්', titleEn: 'One Small Step Today',
+      descSi: 'දිනකට ප්‍රශ්න 5ක් කළත් මාසයකට ප්‍රශ්න 150ක්! අඛණ්ඩව ඉගෙන ගන්නා කෙනා අනිවාර්යයෙන්ම දිනනවා.',
+      descEn: 'Just 5 questions a day equals 150 a month! Consistency always beats cramming.',
+      btnSi: 'ප්‍රශ්න 5ක්', btnEn: 'Try 5 Questions',
+      noteSi: 'Consistency wins', noteEn: 'Consistency wins',
+      action: () => { if (typeof startDailySlip === 'function') startDailySlip(); }
+    },
+    {
+      cls: '',
+      kickerSi: '🧭 2000 – 2025 A/L Bank', kickerEn: '🧭 2000 – 2025 A/L Bank',
+      titleSi: 'වෙන් කළ ප්‍රශ්න', titleEn: 'Questions by Unit',
+      descSi: 'Physics, Chemistry, Biology පාඩම් සහ වර්ෂ අනුව වෙන් කළ ප්‍රශ්න සමඟ Step-by-Step Marking Scheme බලන්න.',
+      descEn: 'Browse Physics, Chemistry & Biology past papers by unit and year with step-by-step marking schemes.',
+      btnSi: 'දැන් බලන්න', btnEn: 'Explore Now',
+      noteSi: '5,000+ ප්‍රශ්න', noteEn: '5,000+ Questions',
+      action: () => { if (typeof go === 'function') go('walkthrough'); }
+    },
+    {
+      cls: 'hc-motive2',
+      kickerSi: '⏱️ කාල කළමනාකරණය', kickerEn: '⏱️ Time Management',
+      titleSi: 'විභාගයට පෙර පුහුණුව', titleEn: 'Beat the Clock',
+      descSi: 'සැබෑ විභාගයකදී වගේ කාලය මැනලා පිළිතුරු ලියන්න — කාල පුහුණුව හරහා ඔයාගේ වේගය වැඩි කරගන්න.',
+      descEn: 'Practice under real exam timing with live countdowns and sharpen your speed.',
+      btnSi: 'කාල පුහුණුව', btnEn: 'Timed Practice',
+      noteSi: 'Exam Ready', noteEn: 'Exam Ready',
+      action: () => { if (typeof go === 'function') go('timer'); }
+    }
+  ];
+
+  let hcIdx = 0;
+  let hcTimer = null;
+  window._hcPaused = false;
+
+  function renderDots(){
+    const wrap = document.getElementById('hcDots');
+    if (!wrap) return;
+    wrap.innerHTML = HERO_CARDS.map((_, i) =>
+      `<button type="button" class="hc-dot${i === hcIdx ? ' active' : ''}" onclick="hcGo(${i})" aria-label="Card ${i+1}"></button>`
+    ).join('');
+  }
+
+  function applyCard(idx){
+    const cardEl = document.getElementById('heroRotateCard');
+    const bodyEl = document.getElementById('heroSlideBody');
+    const kEl = document.getElementById('hcKicker');
+    const tEl = document.getElementById('hcTitle');
+    const dEl = document.getElementById('hcDesc');
+    const bEl = document.getElementById('hcBtn');
+    const nEl = document.getElementById('hcNote');
+    if (!cardEl || !bodyEl || !kEl || !tEl || !dEl || !bEl || !nEl) return;
+
+    const c = HERO_CARDS[idx];
+    const isEn = (typeof LANG !== 'undefined' && LANG === 'en');
+    bodyEl.classList.add('hc-fade');
+    setTimeout(() => {
+      cardEl.className = 'paper-card' + (c.cls ? ' ' + c.cls : '');
+      kEl.textContent = isEn ? c.kickerEn : c.kickerSi;
+      tEl.textContent = isEn ? c.titleEn : c.titleSi;
+      dEl.textContent = isEn ? c.descEn : c.descSi;
+      bEl.textContent = isEn ? c.btnEn : c.btnSi;
+      nEl.textContent = isEn ? c.noteEn : c.noteSi;
+      bEl.onclick = c.action;
+      renderDots();
+      bodyEl.classList.remove('hc-fade');
+    }, 180);
+  }
+
+  window.hcGo = function(i){
+    hcIdx = (i + HERO_CARDS.length) % HERO_CARDS.length;
+    applyCard(hcIdx);
+    restartTimer();
+  };
+  window.hcStep = function(delta){
+    window.hcGo(hcIdx + delta);
+  };
+
+  function restartTimer(){
+    clearInterval(hcTimer);
+    hcTimer = setInterval(() => {
+      if (window._hcPaused) return;
+      const home = document.getElementById('view-home');
+      if (home && !home.classList.contains('active')) return;
+      hcIdx = (hcIdx + 1) % HERO_CARDS.length;
+      applyCard(hcIdx);
+    }, 6000);
+  }
+
+  renderDots();
+  restartTimer();
+})();
 </script>
 </body>
 </html>
