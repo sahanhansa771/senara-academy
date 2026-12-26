@@ -2438,7 +2438,28 @@ function copyProAccount(){
 
 let WT_DATA = null;
 const WT_BY_SUB = {};
-const WT_FILES = { physics: './wt_physics.json', chemistry: './wt_chemistry.json', biology: './wt_biology.json' };
+const WT_FILES = {
+  physics: [
+    './wt_physics_part1.json',
+    './wt_physics_part2.json',
+    './wt_physics_part3.json',
+    './wt_physics_part4.json',
+    './wt_physics_part5.json'
+  ],
+  chemistry: [
+    './wt_chemistry_part1.json',
+    './wt_chemistry_part2.json',
+    './wt_chemistry_part3.json',
+    './wt_chemistry_part4.json'
+  ],
+  biology: [
+    './wt_biology_part1.json',
+    './wt_biology_part2.json',
+    './wt_biology_part3.json',
+    './wt_biology_part4.json',
+    './wt_biology_part5.json'
+  ]
+};
 let WT_SHOW_LIMIT = 40;
 const WT_OPEN = {};
 
@@ -2459,16 +2480,32 @@ function _rebuildWtData(){
 async function _fetchWtSubject(subKey){
   if (Array.isArray(WT_BY_SUB[subKey]) && WT_BY_SUB[subKey].length >= 10) return true;
   const f = WT_FILES[subKey];
-  if (f){
+  const fileList = Array.isArray(f) ? f : (f ? [f] : []);
+  if (fileList.length){
     try{
-      const r = await fetch(f);
-      if (r.ok){
-        const raw = await r.json();
-        const arr = Array.isArray(raw) ? raw : (Array.isArray(raw?.items) ? raw.items : []);
-        if (arr.length >= 10){
-          WT_BY_SUB[subKey] = arr;
-          return true;
+      const results = await Promise.all(fileList.map(async (url) => {
+        try{
+          const r = await fetch(url);
+          if (!r.ok) return [];
+          const raw = await r.json();
+          return Array.isArray(raw) ? raw : (Array.isArray(raw?.items) ? raw.items : []);
+        }catch(_){
+          return [];
         }
+      }));
+      const seen = new Set();
+      const merged = [];
+      results.forEach(arr => {
+        (arr || []).forEach(x => {
+          if (x && x.id && !seen.has(x.id)){
+            seen.add(x.id);
+            merged.push(x);
+          }
+        });
+      });
+      if (merged.length >= 10){
+        WT_BY_SUB[subKey] = merged;
+        return true;
       }
     }catch(_){}
   }
