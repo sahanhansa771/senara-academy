@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SENARA Academy — Sri Lanka A/L &amp; O/L Study Desk</title>
-<meta name="description" content="Sri Lanka's AI-powered A/L & O/L Study Desk — Instant Past-Paper MCQs, Spaced Flashcards, Pomodoro Timer, AI Photo Marking & 3D AI Avatar.">
-<meta property="og:title" content="SENARA Academy — A/L & O/L Study Desk">
-<meta property="og:description" content="Practice A/L & O/L MCQs, Flip Flashcards, AI Photo Marking & Study Plans in Sinhala and English.">
+<title>ViduMaga (විදුමඟ) — Sri Lanka A/L &amp; O/L Study Desk</title>
+<meta name="description" content="Sri Lanka's A/L & O/L Study Desk — Official Resource Book Past-Paper MCQs, Unit-wise Questions, Flashcards, Timing Practice & Marking Schemes.">
+<meta property="og:title" content="ViduMaga (විදුමඟ) — A/L & O/L Study Desk">
+<meta property="og:description" content="Practice A/L & O/L Past-Paper MCQs, Unit-wise Questions, Flashcards & Study Plans in Sinhala and English.">
 <meta property="og:image" content="/og.jpg">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -675,7 +675,7 @@ main { min-width: 0; max-width: 100%; }
   <div class="brand-row">
     <div class="brand secret-logo" id="logoSide" style="padding-bottom:12px;">
       <div class="brand-mark">S</div>
-      <div><div class="brand-name">SENARA</div><div class="brand-sub">Academy</div></div>
+      <div><div class="brand-name">ViduMaga</div><div class="brand-sub">විදුමඟ</div></div>
     </div>
     <button type="button" class="sidebar-toggle-btn" id="sidebarHideBtn" title="Menu හංගන්න" onclick="toggleSidebar(true)" aria-label="Hide sidebar">◀</button>
   </div>
@@ -698,7 +698,6 @@ main { min-width: 0; max-width: 100%; }
       <button class="lang-pill active" data-lang="si" onclick="setLang('si')">සිං</button>
       <button class="lang-pill" data-lang="en" onclick="setLang('en')">EN</button>
     </div>
-    <a class="ext-link" href="https://senara-cloud-app.pages.dev/" target="_blank" rel="noopener">🤖 3D AI Avatar</a>
     <a class="ext-link" href="https://t.me/SenaraALOLStudyBot" target="_blank" rel="noopener">📱 Telegram Bot</a>
   </div>
 </aside>
@@ -779,13 +778,13 @@ main { min-width: 0; max-width: 100%; }
         <span class="senara-marquee-item">CHEMISTRY <span class="senara-marquee-star">✿</span></span>
         <span class="senara-marquee-item">COMBINED MATHS <span class="senara-marquee-star">✿</span></span>
         <span class="senara-marquee-item">LIVE RAG MCQS <span class="senara-marquee-star">✿</span></span>
-        <span class="senara-marquee-item">AI STUDY DESK <span class="senara-marquee-star">✿</span></span>
+        <span class="senara-marquee-item">STUDY DESK • A/L <span class="senara-marquee-star">✿</span></span>
         <span class="senara-marquee-item">A/L BIOLOGY <span class="senara-marquee-star">✿</span></span>
         <span class="senara-marquee-item">PHYSICS <span class="senara-marquee-star">✿</span></span>
         <span class="senara-marquee-item">CHEMISTRY <span class="senara-marquee-star">✿</span></span>
         <span class="senara-marquee-item">COMBINED MATHS <span class="senara-marquee-star">✿</span></span>
         <span class="senara-marquee-item">LIVE RAG MCQS <span class="senara-marquee-star">✿</span></span>
-        <span class="senara-marquee-item">AI STUDY DESK <span class="senara-marquee-star">✿</span></span>
+        <span class="senara-marquee-item">STUDY DESK • A/L <span class="senara-marquee-star">✿</span></span>
       </div>
     </div>
 
@@ -795,7 +794,7 @@ main { min-width: 0; max-width: 100%; }
           <svg class="stamp-badge" viewBox="0 0 100 100" aria-hidden="true">
             <defs><path id="stampCircle" d="M 50,50 m -36,0 a 36,36 0 1,1 72,0 a 36,36 0 1,1 -72,0"/></defs>
             <circle cx="50" cy="50" r="46" fill="rgba(229,122,46,0.12)" stroke="rgba(229,122,46,0.55)" stroke-width="2"/>
-            <text fill="#e57a2e" font-size="11" font-weight="800" letter-spacing="2.2"><textPath href="#stampCircle">SENARA • TEACHERS • CLASSES • </textPath></text>
+            <text fill="#e57a2e" font-size="11" font-weight="800" letter-spacing="2.2"><textPath href="#stampCircle">VIDUMAGA • TEACHERS • CLASSES • </textPath></text>
             <text x="50" y="55" text-anchor="middle" fill="#eef2f7" font-size="18">✿</text>
           </svg>
           <div style="font-size:16px; font-weight:800;">අපේ ගුරුවරු (Teachers &amp; Classes)</div>
@@ -955,7 +954,7 @@ main { min-width: 0; max-width: 100%; }
         <div>
           <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:5px;" data-i18n="tt_lbl_paper">📄 Past Paper (Optional)</label>
           <select id="ttPaperSource">
-            <option value="">✨ AI Past-Paper Analysis (Auto)</option>
+            <option value="">✨ Past-Paper Analysis (Auto)</option>
           </select>
         </div>
         <div>
@@ -1091,14 +1090,14 @@ main { min-width: 0; max-width: 100%; }
     </div>
   </div>
 
-  <!-- DESK (QUICK FACTS + AI TUTOR) VIEW -->
+  <!-- DESK (QUICK FACTS + STUDY TUTOR) VIEW -->
   <section id="view-desk" class="view">
     <div class="panel" style="margin-bottom:16px;">
       <h3 style="margin:0 0 10px;">📖 කෙටි සටහන් (Key Exam Facts)</h3>
       <div id="factsList"></div>
     </div>
     <div class="panel">
-      <h3 style="margin:0 0 10px;">🤖 SENARA AI Tutor ගෙන් අහන්න</h3>
+      <h3 style="margin:0 0 10px;">📚 ViduMaga Study Tutor ගෙන් අහන්න</h3>
       <div style="display:flex; gap:8px;">
         <input id="tutorIn" placeholder="ඕනෑම A/L හෝ O/L සංකල්පයක් සිංහලෙන් හෝ English වලින් අහන්න...">
         <button class="btn-accent" onclick="askTutor()">අහන්න</button>
@@ -1130,7 +1129,7 @@ main { min-width: 0; max-width: 100%; }
       <div id="syncGuideBox" style="background:rgba(229,122,46,0.10); border:1px solid rgba(229,122,46,0.35); border-radius:12px; padding:14px; margin-bottom:12px;">
         <div style="font-weight:700; color:var(--accent); margin-bottom:6px;">👤 ඔබේ Personal Study Code එක (Telegram ඇති හා නැති සැමට)</div>
         <div style="font-size:13.5px; line-height:1.7; color:var(--text);">
-          • <strong>Telegram නැති සිසුන්:</strong> ඔබට දැනටමත් Personal Web Code එකක් (<code id="webIdShow"></code>) ස්වයංක්‍රීයව සෑදී ඇත. ඔබ AI Tutor ගෙන් අසන ප්‍රශ්න හා Quiz ලකුණු සියල්ල ඔබට පමණක් මෙහි සුරැකේ!<br>
+          • <strong>Telegram නැති සිසුන්:</strong> ඔබට දැනටමත් Personal Web Code එකක් (<code id="webIdShow"></code>) ස්වයංක්‍රීයව සෑදී ඇත. ඔබ Study Tutor ගෙන් අසන ප්‍රශ්න හා Quiz ලකුණු සියල්ල ඔබට පමණක් මෙහි සුරැකේ!<br>
           • <strong>Telegram Bot භාවිතා කරනවා නම්:</strong> <strong>@SenaraALOLStudyBot</strong> හි <code>/web</code> යවා ලැබෙන <code>SN-...</code> Code එක පහත දාලා <strong>Connect</strong> කරන්න.
         </div>
         <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
@@ -1159,8 +1158,8 @@ main { min-width: 0; max-width: 100%; }
     <div class="panel">
       <div class="row-between" style="gap:8px; flex-wrap:wrap; margin-bottom:12px;">
         <div>
-          <h3 style="margin:0 0 3px;">📅 දින 7 AI අධ්‍යයන සැලැස්ම</h3>
-          <div class="muted small">ඔබේ විභාග දිනයට සහ දිනකට ඇති පැය ගණනට ගැලපෙන AI Study Plan එක</div>
+          <h3 style="margin:0 0 3px;">📅 දින 7 අධ්‍යයන සැලැස්ම</h3>
+          <div class="muted small">ඔබේ විභාග දිනයට සහ දිනකට ඇති පැය ගණනට ගැලපෙන Study Plan එක</div>
         </div>
         <span id="pCountdownPill" class="badge pro" style="font-size:12.5px; padding:6px 10px;">⏳ විභාග දිනය තෝරන්න</span>
       </div>
@@ -1186,7 +1185,7 @@ main { min-width: 0; max-width: 100%; }
         </div>
       </div>
 
-      <button id="pGenBtn" class="btn-accent" style="margin-top:14px; width:100%;" onclick="makePlan()">🗓️ දින 7 AI Study Plan එක හදන්න</button>
+      <button id="pGenBtn" class="btn-accent" style="margin-top:14px; width:100%;" onclick="makePlan()">🗓️ දින 7 Study Plan එක හදන්න</button>
       <div id="pOut" class="pre-box" style="display:none; margin-top:12px;"></div>
     </div>
 
@@ -1312,7 +1311,7 @@ main { min-width: 0; max-width: 100%; }
   <!-- PRO VIEW -->
   <section id="view-pro" class="view">
     <div class="panel">
-      <h3 style="margin:0 0 8px;">⭐ SENARA Academy Pro (Rs. <span id="proPrice">490</span> / මාසයකට)</h3>
+      <h3 style="margin:0 0 8px;">⭐ ViduMaga Pro (Rs. <span id="proPrice">490</span> / මාසයකට)</h3>
       <div id="proStatus"></div>
       <div class="lock-box" style="margin:8px 0 12px; display:flex; gap:14px; flex-wrap:wrap; align-items:center; justify-content:space-between; border-color:rgba(255,255,255,.12); background:rgba(255,255,255,.03);">
         <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center; font-size:13px;">
@@ -1320,24 +1319,25 @@ main { min-width: 0; max-width: 100%; }
           <span>🤖 Telegram Sync: <code id="proMyTgId" style="font-weight:700;">Not linked</code> <button type="button" id="proCopyTgBtn" class="btn-ghost btn-sm" hidden onclick="copyTextVal($('proMyTgId').textContent,'Telegram ID copied!')">📋</button></span>
         </div>
       </div>
-      <p style="color:var(--muted); font-size:14px; line-height:1.7;">Past-Paper Packs, Mistake Bank, Unlimited Timing Practice සහ 3D AI Avatar සඳහා. පියවර 3යි: <strong>1)</strong> පහත ගිණුමට මුදල් ගෙවන්න <strong>2)</strong> Slip එකේ photo එක upload කරන්න <strong>3)</strong> Admin පරීක්ෂා කළ පසු දින 30ක් Pro unlock වේ.</p>
+      <p style="color:var(--muted); font-size:14px; line-height:1.7;">සම්පූර්ණ Past-Paper Packs, Unlimited අනුමාන ප්‍රශ්න, Done Tracker, Mistake Bank සහ Fullscreen Timing Practice සඳහා. පියවර 3යි: <strong>1)</strong> පහත ගිණුමට මුදල් ගෙවන්න <strong>2)</strong> Slip එකේ photo එක upload කරන්න <strong>3)</strong> Admin පරීක්ෂා කළ පසු දින 30ක් Pro unlock වේ.</p>
       <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin:10px 0 12px;">
         <div class="lock-box" style="margin:0; border-color:rgba(255,255,255,.12); background:rgba(255,255,255,.03);">
           <div style="font-weight:700; margin-bottom:6px;">🆓 Free Plan</div>
           <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--muted); line-height:1.7;">
-            <li>⚡ Offline Question Bank Unlimited</li>
-            <li>🤖 AI Quiz / Tutor / Plan — <strong>දවසට 5ක්</strong></li>
-            <li>🎯 වැරදුණු ප්‍රශ්න — <strong>අවසන් 15</strong></li>
-            <li>⏱️ Timing Practice Basic</li>
+            <li>📄 පාඩම් අනුව Past Papers &amp; Marking Schemes</li>
+            <li>⚡ අනුමාන ප්‍රශ්න / Tutor / Plan — <strong>දවසට 5ක්</strong></li>
+            <li>🎯 වැරදුණු ප්‍රශ්න (Mistake Bank) — <strong>අවසන් 15</strong></li>
+            <li>⏱️ Timing Practice Basic + 🔍 Diagram Zoom</li>
           </ul>
         </div>
         <div class="lock-box" style="margin:0; border-color:rgba(250,204,21,.45); background:rgba(250,204,21,.07);">
-          <div style="font-weight:700; margin-bottom:6px; color:#fde047;">⭐ SENARA Pro (Rs. 490/mo)</div>
+          <div style="font-weight:700; margin-bottom:6px; color:#fde047;">⭐ ViduMaga Pro (Rs. 490/mo)</div>
           <ul style="margin:0; padding-left:18px; font-size:13px; line-height:1.7;">
-            <li>🤖 <strong>Unlimited</strong> AI Quiz, Tutor &amp; Study Plan</li>
-            <li>🎯 <strong>Unlimited</strong> Mistake Bank</li>
-            <li>⏱️ Timing Practice <strong>Speed Analytics</strong></li>
-            <li>📄 Past Papers + 3D AI Avatar + ⭐ Badge</li>
+            <li>⚡ <strong>Unlimited</strong> අනුමාන ප්‍රශ්න, Tutor &amp; 7-Day Study Plan</li>
+            <li>✅ Done Tracker + 5,000+ Past Papers &amp; Resource Books</li>
+            <li>⏱️ Fullscreen Timing Practice + <strong>Speed Analytics</strong> &amp; PDF</li>
+            <li>🎯 <strong>Unlimited</strong> Mistake Bank &amp; Flashcards</li>
+            <li>📲 Telegram Bot Sync + ⭐ Pro Badge</li>
           </ul>
         </div>
       </div>
@@ -1438,7 +1438,7 @@ main { min-width: 0; max-width: 100%; }
     <div id="adminDash" hidden>
       <div class="panel">
         <div class="row-between">
-          <div><h3 style="margin:0;">🛡️ SENARA Admin Panel</h3><div class="muted small">1-Time Teacher Invite Codes &amp; Student Web / Telegram IDs</div></div>
+          <div><h3 style="margin:0;">🛡️ ViduMaga Admin Panel</h3><div class="muted small">1-Time Teacher Invite Codes &amp; Student Web / Telegram IDs</div></div>
           <div class="row">
             <button class="btn-ghost btn-sm" onclick="loadAdminOverview()">🔄 Refresh</button>
             <button class="btn-ghost btn-sm" onclick="adminLogout()">Sign out</button>
@@ -1544,7 +1544,7 @@ main { min-width: 0; max-width: 100%; }
           </div>
         </div>
         <div class="field"><label for="tPrice">Price note for locked lessons (optional)</label><input id="tPrice" placeholder="e.g. LKR 500 per month — WhatsApp 07X XXX XXXX"></div>
-        <label class="chip" style="margin-top:14px;"><input id="tAiSum" type="checkbox" checked> 🤖 AI කෙටි සටහන (summary) හදන්න</label>
+        <label class="chip" style="margin-top:14px;"><input id="tAiSum" type="checkbox" checked> 📝 කෙටි සටහන (summary) හදන්න</label>
         <div style="margin-top:16px;"><button class="btn-accent" id="tUploadBtn" onclick="uploadTeacherLesson()">🚀 Publish lesson</button></div>
         <div id="tOut" class="form-msg" role="status"></div>
         <div class="divider" style="margin:20px 0;"></div>
@@ -1707,7 +1707,7 @@ const I18N = {
   en: {
     greet_sub:'Good Day',
     nav_home:'Today', nav_quiz:'Quiz', nav_papers:'Past Papers', nav_books:'Resource Books', nav_timer:'Paper Timer', nav_desk:'Desk', nav_plan:'Plan', nav_mistakes:'Mistakes', nav_top:'Progress', nav_lessons:'Lessons', nav_teacher:'Teacher',
-    slip_kicker:"Tonight's Slip", slip_title:'Daily 5 Questions', slip_desc:'Five mixed exam questions from the instant offline bank or live AI — with a shareable Score Card.', slip_btn:'Start Daily Slip', pick_sub:'Choose a subject to practice instantly (Offline Bank + AI)',
+    slip_kicker:"Tonight's Slip", slip_title:'Daily 5 Questions', slip_desc:'Five mixed exam questions from the official Resource Books & Past Paper bank — with a shareable Score Card.', slip_btn:'Start Daily Slip', pick_sub:'Choose a subject to practice instantly (Resource Books & Past Papers)',
     pp_sub:'Select exam and subject to open or download Past Paper PDFs',
     tt_title:'⏱️ Paper Timing Training (Exam Simulator)', tt_sub:'Choose exam, subject and paper type to start fullscreen timed practice',
     tt_lbl_sub:'📚 Subject', tt_lbl_type:'📝 Paper Type', tt_lbl_paper:'📄 Past Paper (Optional)', tt_lbl_cnt:'🔢 Question Count', tt_lbl_sec:'⏱️ Seconds per Question',
@@ -2106,7 +2106,7 @@ async function startAiQuiz(targetCnt = 5){
       })
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.detail || 'AI busy');
+    if (!r.ok) throw new Error(d.detail || 'සේවාව කාර්යබහුලයි');
     const rawNewQs = d.questions || [];
     try{
       const seenIds = new Set(JSON.parse(localStorage.getItem('senara_seen_mcq_ids') || '[]'));
@@ -2123,7 +2123,7 @@ async function startAiQuiz(targetCnt = 5){
         exam_level: lvlSel.value,
         subject: sub.name,
         topic: topicName,
-        branch: 'User AI Quiz',
+        branch: 'User අනුමාන ප්‍රශ්න',
         prompt: q.question,
         options: q.options,
         answer: q.correct_index,
@@ -2195,7 +2195,7 @@ function drawScoreCard(subName, topName){
   ctx.fillStyle = '#0c1210'; ctx.fillRect(0,0,720,420);
   ctx.fillStyle = '#f6f2e8'; ctx.fillRect(24,24,672,372);
   ctx.strokeStyle = '#e57a2e'; ctx.lineWidth = 4; ctx.strokeRect(24,24,672,372);
-  ctx.fillStyle = '#2d6a4f'; ctx.font = 'bold 20px sans-serif'; ctx.fillText('SENARA ACADEMY • OFFICIAL SCORE CARD', 54, 76);
+  ctx.fillStyle = '#2d6a4f'; ctx.font = 'bold 20px sans-serif'; ctx.fillText('VIDUMAGA (විදුමඟ) • OFFICIAL SCORE CARD', 54, 76);
   ctx.fillStyle = '#1a211d'; ctx.font = 'bold 82px serif'; ctx.fillText(`${SCORE} / ${ACTIVE_QS.length}`, 54, 185);
   ctx.fillStyle = '#e57a2e'; ctx.font = 'bold 24px sans-serif'; ctx.fillText(`${qName.value} • ${lvlSel.value} ${subName}`, 54, 245);
   ctx.fillStyle = '#5a635e'; ctx.font = '18px sans-serif'; ctx.fillText(topName.slice(0,55), 54, 285);
@@ -2203,7 +2203,7 @@ function drawScoreCard(subName, topName){
 }
 
 function downloadScoreCard(){
-  const a = document.createElement('a'); a.download = 'senara_score_card.png';
+  const a = document.createElement('a'); a.download = 'vidumaga_score_card.png';
   a.href = document.getElementById('scoreCanvas').toDataURL('image/png'); a.click();
 }
 
@@ -2218,7 +2218,7 @@ function loadOfflineCards(){
 
 async function loadAiCards(){
   const { sub, top } = getSelectedSubTopic();
-  document.getElementById('fcTopicLbl').textContent = '🤖 AI Flashcards 6ක් සකසමින්...';
+  document.getElementById('fcTopicLbl').textContent = '📇 Flashcards 6ක් සකසමින්...';
   try{
     const r = await fetch(apiUrl('/api/flashcards/generate'), {
       method:'POST', headers:{'Content-Type':'application/json'},
@@ -2227,7 +2227,7 @@ async function loadAiCards(){
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || 'Error');
     FC_LIST = d.cards || []; FC_IDX = 0; FC_FLIPPED = false;
-    document.getElementById('fcTopicLbl').textContent = '✨ Live AI Cards';
+    document.getElementById('fcTopicLbl').textContent = '✨ Flashcards';
     renderCard();
   }catch(e){ document.getElementById('fcTopicLbl').textContent = '⚠️ ' + e.message; }
 }
@@ -2250,7 +2250,7 @@ function renderFacts(){
 async function askTutor(){
   const q = document.getElementById('tutorIn').value.trim();
   if (!q) return;
-  const out = document.getElementById('tutorOut'); out.style.display = 'block'; out.textContent = '🤖 SENARA පිළිතුර සකසමින්...';
+  const out = document.getElementById('tutorOut'); out.style.display = 'block'; out.textContent = '📚 ViduMaga පිළිතුර සකසමින්...';
   const { sub, top } = getSelectedSubTopic();
   try{
     const r = await fetch(apiUrl('/api/tutor/ask'), {
@@ -2258,7 +2258,7 @@ async function askTutor(){
       body: JSON.stringify({ exam_level: lvlSel.value, subject: sub?sub.name:'Science', topic: top?top.nameSi:'', question: q, lang: LANG, sync_code: activeCode(), student_name: document.getElementById('qName').value || 'Student', student_key: STUDENT_KEY })
     });
     const d = await r.json();
-    if (r.status === 402){ out.innerHTML = '🔒 ' + esc(d.detail || 'Free AI limit reached.') + ' <button class="btn-accent btn-sm" style="margin-left:8px;" onclick="go(\'pro\')">⭐ Pro Unlock</button>'; }
+    if (r.status === 402){ out.innerHTML = '🔒 ' + esc(d.detail || 'දිනකට නොමිලේ සීමාව අවසන්.') + ' <button class="btn-accent btn-sm" style="margin-left:8px;" onclick="go(\'pro\')">⭐ Pro Unlock</button>'; }
     else { out.textContent = r.ok ? d.answer : ('❌ ' + (d.detail || 'Error')); if (r.ok && FEED_SCOPE === 'mine') loadBotFeed(); }
   }catch(e){ out.textContent = '❌ ' + e.message; }
 }
@@ -2492,7 +2492,7 @@ function printStudyPlan(){
   if (!saved || !saved.raw) return;
   const w = window.open('', '_blank', 'width=800,height=900');
   if (!w){ window.print(); return; }
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>SENARA 7-Day Study Plan</title><style>body{font-family:system-ui,sans-serif;padding:24px;line-height:1.6;color:#111}h2{margin-top:0}pre{white-space:pre-wrap;font-family:inherit;font-size:14px}</style></head><body><h2>SENARA Academy — 7-Day Study Plan</h2><pre>${esc(saved.raw)}</pre></body></html>`);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>ViduMaga 7-Day Study Plan</title><style>body{font-family:system-ui,sans-serif;padding:24px;line-height:1.6;color:#111}h2{margin-top:0}pre{white-space:pre-wrap;font-family:inherit;font-size:14px}</style></head><body><h2>ViduMaga — 7-Day Study Plan</h2><pre>${esc(saved.raw)}</pre></body></html>`);
   w.document.close();
   w.focus();
   w.print();
@@ -2510,7 +2510,7 @@ async function makePlan(){
       body: JSON.stringify({ exam_level: lvlSel.value, subjects: pSubs.value, exam_date: pDate.value, weak_areas: pWeak.value, daily_hours: hrs, lang: LANG, student_key: STUDENT_KEY })
     });
     const d = await r.json();
-    if (r.status === 402){ out.innerHTML = '🔒 ' + esc(d.detail || 'Free AI limit reached.') + ' <button class="btn-accent btn-sm" style="margin-left:8px;" onclick="go(\'pro\')">⭐ Pro Unlock</button>'; }
+    if (r.status === 402){ out.innerHTML = '🔒 ' + esc(d.detail || 'දිනකට නොමිලේ සීමාව අවසන්.') + ' <button class="btn-accent btn-sm" style="margin-left:8px;" onclick="go(\'pro\')">⭐ Pro Unlock</button>'; }
     else if (r.ok && d.plan){
       try{ localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify({ raw: d.plan, done: {}, ts: Date.now() })); }catch(_){}
       out.style.display = 'none';
@@ -3168,12 +3168,12 @@ function fmtSec(sec){
 
 function mountProtectedYouTube(slot, videoId){
   const uid = 'ytp_' + Math.random().toString(36).slice(2, 9);
-  const wmCode = (typeof activeCode === 'function' ? activeCode() : STUDENT_KEY) || 'SENARA';
+  const wmCode = (typeof activeCode === 'function' ? activeCode() : STUDENT_KEY) || 'ViduMaga';
   slot.innerHTML = `<div class="video-wrap"><div class="yt-protect" id="${uid}_wrap" oncontextmenu="return false;">
     <div class="yt-stage">
       <div id="${uid}_host"></div>
       <div class="yt-shield" id="${uid}_shield" oncontextmenu="return false;" title="Play / Pause"><div class="yt-bigplay">▶</div></div>
-      <div class="yt-wm" id="${uid}_wm" style="top:12%;left:8%;">${esc(wmCode)} · SENARA</div>
+      <div class="yt-wm" id="${uid}_wm" style="top:12%;left:8%;">${esc(wmCode)} · ViduMaga</div>
     </div>
     <div class="yt-bar" oncontextmenu="return false;">
       <button type="button" id="${uid}_play" title="Play / Pause">▶</button>
@@ -3403,7 +3403,7 @@ function makeTeacherCardHtml(t){
     const m = BANK.find(b => b.name.toLowerCase() === String(s || '').toLowerCase());
     return m ? (LANG === 'si' ? m.nameSi : m.name) : s;
   };
-  const subText = (t.subjects || []).map(subNameSi).join(' · ') || 'SENARA Academy';
+  const subText = (t.subjects || []).map(subNameSi).join(' · ') || 'ViduMaga';
   const ini = String(t.name || 'T').trim().slice(0, 1).toUpperCase() || 'T';
   const bg = (t.profile_photo && t.profile_photo.startsWith('data:image/'))
     ? `<img class="tc-bg" src="${t.profile_photo}" alt="${esc(t.name)}">`
@@ -3626,8 +3626,8 @@ async function onVideoCardClick(id){
     </div>
     <div id="activePlayerSlot"><div class="skeleton"></div></div>
     <div class="lesson-tutorials" id="lesson-tutorials-${l.id}" style="margin-top:10px;"></div>
-    ${l.ai_summary ? `<details style="margin-top:10px;"><summary style="cursor:pointer;font-weight:600;">🤖 AI කෙටි සටහන</summary><div class="exp" style="white-space:pre-wrap;">${esc(l.ai_summary)}</div></details>` : ''}
-    <div style="margin-top:10px;"><button class="btn-ghost btn-sm" onclick="practiceFromLesson('${esc(l.exam_level)}','${esc(l.subject)}')">⚡ ${esc(l.subject)} AI Quiz එකක් කරන්න</button></div>
+    ${l.ai_summary ? `<details style="margin-top:10px;"><summary style="cursor:pointer;font-weight:600;">📝 කෙටි සටහන</summary><div class="exp" style="white-space:pre-wrap;">${esc(l.ai_summary)}</div></details>` : ''}
+    <div style="margin-top:10px;"><button class="btn-ghost btn-sm" onclick="practiceFromLesson('${esc(l.exam_level)}','${esc(l.subject)}')">⚡ ${esc(l.subject)} අනුමාන ප්‍රශ්න එකක් කරන්න</button></div>
   </div>`;
   stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -4221,7 +4221,7 @@ function renderHomeTeachers(){
     return m ? (LANG === 'si' ? m.nameSi : m.name) : s;
   };
   box.innerHTML = PUBLIC_TEACHERS.map(t => {
-    const subText = (t.subjects || []).map(subNameSi).join(' · ') || 'SENARA Academy';
+    const subText = (t.subjects || []).map(subNameSi).join(' · ') || 'ViduMaga';
     const ini = String(t.name || 'T').trim().slice(0, 1).toUpperCase() || 'T';
     const bg = (t.profile_photo && t.profile_photo.startsWith('data:image/'))
       ? `<img class="tc-bg" src="${t.profile_photo}" alt="${esc(t.name)}">`
@@ -4317,7 +4317,7 @@ function renderSelectedTeacherBanner(teacherIdStr){
         ${teacherAvatarHtml(t.profile_photo, t.name, 64)}
         <div>
           <div style="font-size:18px;font-weight:800;">${esc(t.name)}</div>
-          <div class="muted small">${esc(t.workspace_name || 'SENARA Teacher')} · 🟢 ${t.free_lessons} Free · 🔒 ${t.paid_lessons} Paid</div>
+          <div class="muted small">${esc(t.workspace_name || 'ViduMaga Teacher')} · 🟢 ${t.free_lessons} Free · 🔒 ${t.paid_lessons} Paid</div>
           ${subs ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${subs}</div>` : ''}
         </div>
       </div>
@@ -4522,16 +4522,43 @@ function updateSyncWarnBanner(){
   const dismissed = sessionStorage.getItem('senara_sync_warn_dismissed') === '1';
   b.hidden = hasSync || dismissed;
 }
-function restoreWebId(){
-  const raw = ($('wRestoreId')?.value || '').trim();
-  if (!raw){ toast('Web ID එක ඇතුළත් කරන්න (උදා: WEB-OPH82499)', 'err'); return; }
-  let key = raw;
-  if (/^WEB-/i.test(raw)) key = 'stu_' + raw.slice(4).toLowerCase();
-  else if (!/^stu_/i.test(raw)) key = 'stu_' + raw.toLowerCase();
+async function restoreWebId(){
+  const raw = ($('wRestoreId')?.value || '').trim().toUpperCase();
+  if (!raw){ toast('Web ID හෝ Sync Code එක ඇතුළත් කරන්න (උදා: WEB-OPH82499)', 'err'); return; }
+  // Support Telegram SN-XXXX sync code directly
+  if (/^SN-/i.test(raw)){
+    toast('Telegram Sync Code සම්බන්ධ කරමින්...', 'ok');
+    localStorage.setItem('senara_welcomed', '1');
+    await connectSyncCode(raw);
+    try { $('welcomeDlg')?.close(); } catch(_){}
+    const nextUrl = location.pathname + '?_r=' + Date.now() + (location.hash || '');
+    setTimeout(() => location.replace(nextUrl), 350);
+    return;
+  }
+  let clean = raw.replace(/\s+/g, '');
+  let key = clean;
+  if (/^WEB-/i.test(clean)) key = 'stu_' + clean.slice(4).toLowerCase();
+  else if (/^STU_/i.test(clean)) key = 'stu_' + clean.slice(4).toLowerCase();
+  else key = 'stu_' + clean.toLowerCase();
+  if (!/^stu_[a-z0-9_]{3,}$/i.test(key)){
+    toast('නිවැරදි Web ID එකක් ඇතුළත් කරන්න (උදා: WEB-OPH82499)', 'err');
+    return;
+  }
   localStorage.setItem('senara_stu_key', key);
+  localStorage.removeItem('senara_sync_code');
   localStorage.setItem('senara_welcomed', '1');
-  toast('Web ID restored! Reloading…', 'ok');
-  setTimeout(() => location.reload(), 400);
+  // Verify & pull saved display name / Pro status from backend before reloading
+  try {
+    const r = await fetch(apiUrl('/api/pro/status?student_key=' + encodeURIComponent(key)), { cache: 'no-store' });
+    if (r.ok){
+      const d = await r.json();
+      if (d && d.display_name && d.display_name !== 'Student') localStorage.setItem('senara_stu_name', d.display_name);
+      if (d && d.sync_code) localStorage.setItem('senara_sync_code', String(d.sync_code).toUpperCase());
+    }
+  } catch(_){}
+  toast('✅ Web ID restored! Reloading…', 'ok');
+  const nextUrl = location.pathname + '?_r=' + Date.now() + (location.hash || '');
+  setTimeout(() => location.replace(nextUrl), 350);
 }
 function openWelcome(){
   const n = localStorage.getItem('senara_stu_name') || '';
@@ -5355,13 +5382,13 @@ async function loadTtPastPaperOptions(){
     if (sub) qs.set('subject', sub);
     const data = await apiJson('/api/past-papers?' + qs.toString());
     const papers = (data.papers || []).filter(p => !/marking/i.test(p.paper_type || '') && !/marking/i.test(p.file_name || ''));
-    sel.innerHTML = '<option value="">✨ AI Past-Paper Analysis (Auto)</option>' +
+    sel.innerHTML = '<option value="">✨ Past-Paper Analysis (Auto)</option>' +
       papers.slice(0, 40).map(p => {
         const clean = (p.file_name || p.title || ('Paper ' + p.id)).replace(/\.pdf$/i, '');
         return `<option value="${p.id}">📄 ${escHtml(clean)}</option>`;
       }).join('');
   }catch(_){
-    sel.innerHTML = '<option value="">✨ AI Past-Paper Analysis (Auto)</option>';
+    sel.innerHTML = '<option value="">✨ Past-Paper Analysis (Auto)</option>';
   }
 }
 
@@ -5855,7 +5882,7 @@ async function ttDownloadTempPdf(btnEl){
 
   const stuName = (localStorage.getItem('senara_stu_name') || 'Student').trim();
   const todayStr = new Date().toISOString().slice(0, 10);
-  const fileName = `SENARA_${s.exam}_${s.subject}_${s.paperType}`.replace(/[^a-zA-Z0-9_-]+/g, '_') + '.pdf';
+  const fileName = `ViduMaga_${s.exam}_${s.subject}_${s.paperType}`.replace(/[^a-zA-Z0-9_-]+/g, '_') + '.pdf';
 
   let lastSec = '';
   const qPaperHtml = s.questions.map((q, i) => {
@@ -5924,13 +5951,13 @@ async function ttDownloadTempPdf(btnEl){
       <div id="ttPdfSizer" style="position:relative; margin:0 auto;">
     <div id="ttPdfSheet" style="position:relative; width:794px; max-width:none; background:#ffffff; color:#111827; padding:26px 28px; box-sizing:border-box; font-family:'Noto Sans Sinhala','Iskoola Pota',system-ui,serif; line-height:1.5; border-radius:6px; box-shadow:0 12px 40px rgba(0,0,0,.5); transform-origin:top left;">
       <div aria-hidden="true" style="position:absolute; inset:0; overflow:hidden; pointer-events:none; display:flex; flex-direction:column; justify-content:space-around; align-items:center; opacity:0.065; transform:rotate(-30deg) scale(1.2); z-index:0;">
-        <div style="font-size:44px; font-weight:900; letter-spacing:.14em; color:#f97316; white-space:nowrap;">SENARA ACADEMY</div>
-        <div style="font-size:44px; font-weight:900; letter-spacing:.14em; color:#111827; white-space:nowrap;">SENARA ACADEMY</div>
-        <div style="font-size:44px; font-weight:900; letter-spacing:.14em; color:#f97316; white-space:nowrap;">SENARA ACADEMY</div>
+        <div style="font-size:44px; font-weight:900; letter-spacing:.14em; color:#f97316; white-space:nowrap;">VIDUMAGA (විදුමඟ)</div>
+        <div style="font-size:44px; font-weight:900; letter-spacing:.14em; color:#111827; white-space:nowrap;">VIDUMAGA (විදුමඟ)</div>
+        <div style="font-size:44px; font-weight:900; letter-spacing:.14em; color:#f97316; white-space:nowrap;">VIDUMAGA (විදුමඟ)</div>
       </div>
       <div style="position:relative; z-index:1;">
         <div style="border:2px solid #111827; padding:12px 14px; margin-bottom:16px; text-align:center;">
-          <div style="font-size:11px; font-weight:700; letter-spacing:.12em; color:#f97316; text-transform:uppercase;">SENARA ACADEMY — MODEL EXAMINATION PAPER</div>
+          <div style="font-size:11px; font-weight:700; letter-spacing:.12em; color:#f97316; text-transform:uppercase;">VIDUMAGA (විදුමඟ) — MODEL EXAMINATION PAPER</div>
           <div style="font-size:18px; font-weight:800; margin:3px 0; color:#111827;">G.C.E. (${escHtml(s.exam)}) — ${escHtml(s.subject)}</div>
           <div style="font-size:13.5px; font-weight:700; color:#374151;">${escHtml(s.paperType)}</div>
           <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:10px; padding-top:8px; border-top:1px solid #d1d5db; font-size:11.5px; color:#374151;">
@@ -5942,7 +5969,7 @@ async function ttDownloadTempPdf(btnEl){
         </div>
         ${qPaperHtml}
         <div style="page-break-before:always; border-top:2px dashed #9ca3af; padding-top:14px; margin-top:18px;">
-          <div style="font-size:15px; font-weight:800; margin-bottom:10px; color:#111827;">📋 Marking Scheme &amp; Your Answers — SENARA Academy</div>
+          <div style="font-size:15px; font-weight:800; margin-bottom:10px; color:#111827;">📋 Marking Scheme &amp; Your Answers — ViduMaga</div>
           ${ansHtml}
         </div>
       </div>
@@ -6196,10 +6223,22 @@ async function openPdfViewer(pid, title, fileName, customUrl){
   if (zc) zc.style.display = 'none';
   if (titleEl) titleEl.textContent = title || fileName || 'Past Paper.pdf';
   const _directUrlEarly = customUrl || apiUrl('/api/past-papers/' + pid + '/download');
+  const _isAndroidWv = /wv|Android.*Version\/[0-9]/i.test(navigator.userAgent || '') || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (dlBtn){
     dlBtn.href = _directUrlEarly;
-    dlBtn.setAttribute('target', '_blank');
-    dlBtn.setAttribute('rel', 'noopener');
+    if (_isAndroidWv){
+      dlBtn.removeAttribute('target');
+      dlBtn.removeAttribute('download');
+      dlBtn.onclick = function(ev){
+        ev.preventDefault();
+        toast(tt('⬇️ PDF Download ආරම්භ විය (Notifications බලන්න)', '⬇️ Starting PDF download (check notifications)...'), 'ok');
+        window.location.href = _directUrlEarly;
+      };
+    } else {
+      dlBtn.setAttribute('target', '_blank');
+      dlBtn.setAttribute('rel', 'noopener');
+      dlBtn.onclick = null;
+    }
     dlBtn.style.display = 'inline-block';
   }
   if (frame) frame.style.display = 'none';
@@ -6267,11 +6306,22 @@ async function openPdfViewer(pid, title, fileName, customUrl){
     let dlName = (fileName || title || 'Past_Paper').trim();
     if (!dlName.toLowerCase().endsWith('.pdf')) dlName += '.pdf';
     if (dlBtn){
-      const isWebView = /wv|Android.*Version\/[0-9]/i.test(navigator.userAgent || '');
+      const isWebView = /wv|Android.*Version\/[0-9]/i.test(navigator.userAgent || '') || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
       dlBtn.href = isWebView ? url : (_ppBlobUrl || url);
-      dlBtn.setAttribute('target', '_blank');
-      dlBtn.setAttribute('rel', 'noopener');
-      dlBtn.download = dlName;
+      if (isWebView){
+        dlBtn.removeAttribute('target');
+        dlBtn.removeAttribute('download');
+        dlBtn.onclick = function(ev){
+          ev.preventDefault();
+          toast(tt('⬇️ PDF Download ආරම්භ විය (Notifications බලන්න)', '⬇️ Starting PDF download (check notifications)...'), 'ok');
+          window.location.href = url;
+        };
+      } else {
+        dlBtn.setAttribute('target', '_blank');
+        dlBtn.setAttribute('rel', 'noopener');
+        dlBtn.download = dlName;
+        dlBtn.onclick = null;
+      }
       dlBtn.style.display = 'inline-block';
     }
 
@@ -6437,8 +6487,8 @@ async function loadResourceBooks(){
       cls: 'hc-xmas',
       kickerSi: '🎄 Merry Christmas 2026', kickerEn: '🎄 Merry Christmas 2026',
       titleSi: 'සුභ නත්තලක්!', titleEn: 'Merry Christmas!',
-      descSi: 'මේ නත්තලේ සතුට, සාමය සහ විභාග ජයග්‍රහණයෙන් පිරුණු සුභ අනාගතයකට SENARA Academy වෙතින් උණුසුම් සුභ පැතුම්! 🎅✨',
-      descEn: 'Warm Christmas wishes from SENARA Academy — wishing you joy, peace, and exam success! 🎅✨',
+      descSi: 'මේ නත්තලේ සතුට, සාමය සහ විභාග ජයග්‍රහණයෙන් පිරුණු සුභ අනාගතයකට ViduMaga (විදුමඟ) වෙතින් උණුසුම් සුභ පැතුම්! 🎅✨',
+      descEn: 'Warm Christmas wishes from ViduMaga (විදුමඟ) — wishing you joy, peace, and exam success! 🎅✨',
       btnSi: 'පුහුණු වෙන්න', btnEn: 'Practice Now',
       noteSi: "Season's Greetings", noteEn: "Season's Greetings",
       action: () => { if (typeof go === 'function') go('quiz'); }

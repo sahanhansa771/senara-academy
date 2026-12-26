@@ -68,7 +68,7 @@ TUTORIAL_TYPES = {
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 }
 
-app = FastAPI(title="SENARA Academy API", version="4.0.0")
+app = FastAPI(title="ViduMaga API", version="4.0.0")
 
 _default_origins = [
     "https://senara-academy.sahanhansa-771.workers.dev",
@@ -506,7 +506,7 @@ Return ONLY valid JSON:
 async def tutor_ask(req: TutorReq):
     _enforce_ai_quota(req.student_key)
     lang_hint = "clear natural Sri Lankan textbook Sinhala" if req.lang == "si" else "clear concise English"
-    prompt = f"""You are SENARA, a warm, exam-focused Sri Lankan {req.exam_level} {req.subject} tutor.
+    prompt = f"""You are ViduMaga, a warm, exam-focused Sri Lankan {req.exam_level} {req.subject} tutor.
 Topic: {req.topic or 'General syllabus'}
 Student question: {req.question}
 Answer in {lang_hint} in 3-5 short, exam-accurate sentences (use clean Unicode math like H₂SO₄, ΔH, λ — no raw LaTeX)."""
@@ -610,7 +610,7 @@ def teacher_signup(req: TeacherSignup, request: Request):
     _throttle(request, "signup", 8)
     code = req.invite_code.strip()
     if not db.has_unused_teacher_invite(code):
-        raise HTTPException(status_code=403, detail="Teacher invite code is invalid or already used. Ask the SENARA admin for a fresh 1-time code.")
+        raise HTTPException(status_code=403, detail="Teacher invite code is invalid or already used. Ask the ViduMaga admin for a fresh 1-time code.")
     name, email, password = req.name.strip(), req.email.strip().lower(), req.password
     if len(name) < 2 or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
         raise HTTPException(status_code=400, detail="Enter a valid name and email address.")
@@ -619,7 +619,7 @@ def teacher_signup(req: TeacherSignup, request: Request):
     if db.get_teacher_by_email(email):
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
     if not db.consume_teacher_invite(code, email, name):
-        raise HTTPException(status_code=403, detail="Teacher invite code was already used. Ask the SENARA admin for a fresh 1-time code.")
+        raise HTTPException(status_code=403, detail="Teacher invite code was already used. Ask the ViduMaga admin for a fresh 1-time code.")
     try: teacher = db.create_teacher(name, email, _password_hash(password))
     except Exception: raise HTTPException(status_code=409, detail="Could not create account. This email may already be registered.")
     return {"ok": True, "teacher": teacher, "token": _teacher_token(teacher["id"])}
@@ -985,7 +985,7 @@ async def tutorial_upload(
 
     mime = TUTORIAL_TYPES[ext]
     clean_title = (title or "").strip() or os.path.splitext(filename)[0]
-    caption = f"📚 SENARA Tutorial\n{lesson.get('subject', '')} · {lesson.get('title', '')}\nTitle: {clean_title}\nTeacher: {teacher.get('name', '')}"
+    caption = f"📚 ViduMaga Tutorial\n{lesson.get('subject', '')} · {lesson.get('title', '')}\nTitle: {clean_title}\nTeacher: {teacher.get('name', '')}"
 
     try:
         async with httpx.AsyncClient(timeout=90.0) as client:
@@ -1123,7 +1123,7 @@ async def upload_lesson(
     saved_url = video_url.strip()
     yt_id = re.search(r"(?:youtube\.com/(?:watch\?v=|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})", saved_url)
     if not yt_id:
-        raise HTTPException(status_code=400, detail="Please paste a valid YouTube video URL. SENARA stores all lesson videos on YouTube.")
+        raise HTTPException(status_code=400, detail="Please paste a valid YouTube video URL. ViduMaga stores all lesson videos on YouTube.")
     saved_file_id = ""
     saved_msg_id = ""
     source_type = "url"
@@ -2006,7 +2006,7 @@ async def api_download_book(bid: int):
                 await client.aclose()
                 if "400" in body or "bad request" in body.lower() or "too big" in body.lower():
                     html_msg = """<!doctype html><html lang="si"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Download via Telegram — SENARA Academy</title>
+<title>Download via Telegram — ViduMaga</title>
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0e14;color:#f3f4f6;font-family:system-ui,-apple-system,sans-serif;padding:20px;}
 .card{max-width:460px;background:#11151d;border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:26px;text-align:center;}
 h2{margin:0 0 10px;font-size:20px;color:#fbbf24;}p{font-size:14px;line-height:1.6;color:#9ca3af;margin:0 0 18px;}
@@ -2058,7 +2058,7 @@ async def api_download_past_paper(pid: int):
                 await client.aclose()
                 if "400" in body or "bad request" in body.lower() or "too big" in body.lower():
                     html_msg = """<!doctype html><html lang="si"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Download via Telegram — SENARA Academy</title>
+<title>Download via Telegram — ViduMaga</title>
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0e14;color:#f3f4f6;font-family:system-ui,-apple-system,sans-serif;padding:20px;}
 .card{max-width:460px;background:#11151d;border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:28px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.5);}
 .btn{display:inline-block;margin-top:18px;background:#f97316;color:#090b0f;font-weight:800;padding:12px 22px;border-radius:12px;text-decoration:none;font-size:15px;}</style></head>
