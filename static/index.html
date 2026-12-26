@@ -954,6 +954,10 @@ body.tt-open > aside:first-of-type, body.tt-open .sidebar, body.tt-open .mob-nav
 
       <!-- SIDE PANEL: TIMER + REMINDER + PAUSE -->
       <aside id="ttArenaAside" style="background:#11151d; border:1px solid rgba(255,255,255,.09); border-radius:18px; padding:20px; display:flex; flex-direction:column; gap:14px;">
+        <div style="text-align:center; padding:10px 12px; border-radius:12px; background:rgba(56,189,248,.08); border:1px solid rgba(56,189,248,.24);">
+          <div style="font-size:11px; color:#7dd3fc; text-transform:uppercase; letter-spacing:.08em; margin-bottom:2px;">📝 මුළු කාලය (Paper Time)</div>
+          <div id="ttTotalLeft" style="font-size:24px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:.5px; color:#e0f2fe;">02:00:00</div>
+        </div>
         <div style="text-align:center;">
           <div style="font-size:12px; color:#9ca3af; text-transform:uppercase; letter-spacing:.08em; margin-bottom:6px;">⏱️ Question Timer</div>
           <div id="ttClock" style="font-size:46px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:1px; color:#f97316;">02:24</div>
@@ -5150,8 +5154,12 @@ function ttBeep(freq, dur){
 
 function ttFmtTime(s){
   s = Math.max(0, Math.floor(s));
-  const m = Math.floor(s / 60);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
   const r = s % 60;
+  if (h > 0){
+    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+  }
   return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
 }
 
@@ -5216,18 +5224,26 @@ async function startTimingTraining(){
     const targetCount = data.total_target || count;
     const hasMore = Boolean(data.has_more) && qs.length < targetCount;
 
+    const qLeftInit = qs.map(q => (usePerQSec && q && q.recommended_sec) ? Math.max(15, parseInt(q.recommended_sec, 10)) : secPerQ);
+    const loadedSum = qLeftInit.reduce((a, b) => a + b, 0);
+    const remCount = Math.max(0, targetCount - qs.length);
+    const totalPaperSec = loadedSum + (remCount * secPerQ);
+
     TT_STATE = {
       questions: qs,
       idx: 0,
       secPerQ: firstSec,
       baseSecPerQ: secPerQ,
       leftSec: firstSec,
+      totalPaperSec,
+      totalLeftSec: totalPaperSec,
       totalElapsed: 0,
       paused: false,
       muted: TT_STATE.muted,
       timerId: null,
       answers: new Array(qs.length).fill(-1),
       times: new Array(qs.length).fill(0),
+      qLeftSec: qLeftInit,
       notes: new Array(qs.length).fill(''),
       sourceLabel: (data.source_label || `${TT_EXAM} ${subject}`) + (data.cached ? ' • ⚡ Bank' : ''),
       exam: TT_EXAM,
@@ -5298,6 +5314,8 @@ async function ttPrefetchLoop(){
         s.questions.push(q);
         s.answers.push(-1);
         s.times.push(0);
+        if (!Array.isArray(s.qLeftSec)) s.qLeftSec = [];
+        s.qLeftSec.push((s.usePerQSec && q && q.recommended_sec) ? Math.max(15, parseInt(q.recommended_sec, 10)) : (s.baseSecPerQ || s.secPerQ));
         s.notes.push('');
       }
       ttRenderDots();
@@ -5332,7 +5350,10 @@ function ttRenderQuestion(){
   const q = s.questions[s.idx];
   if (!q) return;
   s.secPerQ = (s.usePerQSec && q.recommended_sec) ? Math.max(15, parseInt(q.recommended_sec, 10)) : (s.baseSecPerQ || s.secPerQ);
-  s.leftSec = s.secPerQ;
+  if (!Array.isArray(s.qLeftSec)) s.qLeftSec = [];
+  const savedLeft = s.qLeftSec[s.idx];
+  s.leftSec = (typeof savedLeft === 'number' && Number.isFinite(savedLeft)) ? Math.max(0, Math.min(s.secPerQ, savedLeft)) : s.secPerQ;
+  s.qLeftSec[s.idx] = s.leftSec;
   s.advancing = false;
 
   const totalDisp = Math.max(s.questions.length, s.targetCount || s.questions.length);
@@ -5409,9 +5430,35 @@ function ttRenderDots(){
     const bg = cur ? '#f97316' : (ans ? 'rgba(34,197,94,.28)' : (loaded ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.03)'));
     const col = cur ? '#090b0f' : (ans ? '#86efac' : (loaded ? '#9ca3af' : '#4b5563'));
     const bdr = loaded ? 'none' : '1px dashed rgba(255,255,255,.12)';
-    htmlOut += `<span style="width:28px; height:28px; border-radius:8px; border:${bdr}; display:inline-flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; background:${bg}; color:${col};">${i+1}</span>`;
+    const hasPaused = loaded && !cur && Array.isArray(TT_STATE.qLeftSec) && typeof TT_STATE.qLeftSec[i] === 'number' && TT_STATE.qLeftSec[i] < (TT_STATE.baseSecPerQ || TT_STATE.secPerQ);
+    const clickAttr = loaded ? `onclick="ttJumpTo(${i})" role="button" tabindex="0" title="Q${i+1} වෙත යන්න"` : `title="Loading..."`;
+    const cursorCss = loaded ? 'cursor:pointer; transition:transform .12s, border-color .15s;' : 'cursor:not-allowed; opacity:.65;';
+    const activeBdr = (hasPaused && !ans && loaded) ? '1px solid rgba(249,115,22,.45)' : bdr;
+    htmlOut += `<span ${clickAttr} style="width:28px; height:28px; border-radius:8px; border:${activeBdr}; display:inline-flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; background:${bg}; color:${col}; ${cursorCss}">${i+1}</span>`;
   }
   wrap.innerHTML = htmlOut;
+}
+
+function ttSaveCurrentProgress(){
+  const s = TT_STATE;
+  if (!s || !Array.isArray(s.questions) || !s.questions.length) return;
+  if ($('ttScratch') && $('ttScratchWrap') && $('ttScratchWrap').style.display !== 'none'){
+    s.notes[s.idx] = $('ttScratch').value || '';
+  }
+  if (!Array.isArray(s.qLeftSec)) s.qLeftSec = [];
+  s.qLeftSec[s.idx] = Math.max(0, s.leftSec);
+}
+
+function ttJumpTo(targetIdx){
+  const s = TT_STATE;
+  if (!s || s.exited) return;
+  if (targetIdx < 0 || targetIdx >= s.questions.length) return;
+  if (targetIdx === s.idx) return;
+  // Save & pause current question's remaining time; total paper timer keeps running!
+  ttSaveCurrentProgress();
+  s.advancing = false;
+  s.idx = targetIdx;
+  ttRenderQuestion();
 }
 
 function ttUpdateClockUI(){
@@ -5423,6 +5470,18 @@ function ttUpdateClockUI(){
 
   if (clk) clk.textContent = ttFmtTime(s.leftSec);
   if ($('ttTotalElapsed')) $('ttTotalElapsed').textContent = ttFmtTime(s.totalElapsed);
+  const tlEl = $('ttTotalLeft');
+  if (tlEl){
+    const tLeft = (typeof s.totalLeftSec === 'number') ? s.totalLeftSec : 0;
+    tlEl.textContent = ttFmtTime(tLeft);
+    if (tLeft <= 120){
+      tlEl.style.color = '#fca5a5';
+    } else if (tLeft <= 600){
+      tlEl.style.color = '#fcd34d';
+    } else {
+      tlEl.style.color = '#e0f2fe';
+    }
+  }
   if (bar) bar.style.width = pct + '%';
 
   if (s.leftSec <= 10){
@@ -5449,16 +5508,27 @@ function ttStartTick(){
   TT_STATE.timerId = setInterval(() => {
     const s = TT_STATE;
     if (s.paused || s.advancing) return;
-    s.leftSec -= 1;
+    const prevLeft = s.leftSec;
+    if (s.leftSec > 0) s.leftSec -= 1;
+    if (!Array.isArray(s.qLeftSec)) s.qLeftSec = [];
+    s.qLeftSec[s.idx] = s.leftSec;
     s.totalElapsed += 1;
+    if (typeof s.totalLeftSec === 'number'){
+      s.totalLeftSec = Math.max(0, s.totalLeftSec - 1);
+    }
     s.times[s.idx] = (s.times[s.idx] || 0) + 1;
 
-    if (s.leftSec === Math.floor(s.secPerQ / 2) && s.secPerQ >= 30) ttBeep(660, 0.15);
-    if (s.leftSec === 15) ttBeep(784, 0.2);
-    if (s.leftSec <= 3 && s.leftSec > 0) ttBeep(988, 0.12);
+    if (prevLeft > 0 && s.leftSec === Math.floor(s.secPerQ / 2) && s.secPerQ >= 30) ttBeep(660, 0.15);
+    if (prevLeft > 0 && s.leftSec === 15) ttBeep(784, 0.2);
+    if (prevLeft > 0 && s.leftSec <= 3 && s.leftSec > 0) ttBeep(988, 0.12);
 
     ttUpdateClockUI();
-    if (s.leftSec <= 0){
+    if (typeof s.totalLeftSec === 'number' && s.totalLeftSec <= 0){
+      ttBeep(523, 0.5);
+      ttFinishSession();
+      return;
+    }
+    if (prevLeft > 0 && s.leftSec <= 0){
       ttBeep(523, 0.4);
       ttNextQuestion(true);
     }
@@ -5484,9 +5554,7 @@ function ttToggleMute(){
 function ttNextQuestion(fromTimeout){
   const s = TT_STATE;
   if (s.advancing) return;
-  if ($('ttScratch') && $('ttScratchWrap').style.display !== 'none'){
-    s.notes[s.idx] = $('ttScratch').value || '';
-  }
+  ttSaveCurrentProgress();
   const goNext = () => {
     if (s.idx < s.questions.length - 1){
       s.idx += 1;
