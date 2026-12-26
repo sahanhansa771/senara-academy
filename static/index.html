@@ -615,6 +615,57 @@ main { min-width: 0; max-width: 100%; }
 .wt-done-lbl input[type="checkbox"] { width: 15px; height: 15px; accent-color: #22c55e; cursor: pointer; margin: 0; }
 .wt-done-lbl.is-done { background: rgba(34,197,94,.16); border-color: rgba(34,197,94,.45); color: #86efac; }
 .q-card.wt-card-done { border-left: 3px solid #22c55e; }
+
+/* v4.9.96: Interactive diagram magnifier loupe (mouse hover & touch drag) + lightbox */
+.q-card img, #wtList img, #ttQBody img, #quizArea img { cursor: zoom-in; -webkit-user-drag: none; user-select: none; }
+#wtZoomLens {
+  position: fixed;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  border: 2.5px solid #f97316;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.55), 0 0 0 2px rgba(255,255,255,0.65) inset;
+  background-color: #ffffff;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  z-index: 9999;
+  display: none;
+  transform: translate(-50%, -50%);
+}
+#wtImgLightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 14, 0.92);
+  z-index: 9998;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+#wtImgLightbox.open { display: flex; }
+#wtImgLightbox img {
+  max-width: 96vw;
+  max-height: 88vh;
+  background: #fff;
+  border-radius: 12px;
+  padding: 10px;
+  object-fit: contain;
+  box-shadow: 0 18px 50px rgba(0,0,0,0.6);
+}
+#wtImgLbClose {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.3);
+  background: rgba(17,24,39,0.88);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+  z-index: 10000;
+}
 </style>
 </head>
 <body>
@@ -6484,6 +6535,112 @@ async function loadResourceBooks(){
 
   renderDots();
   restartTimer();
+})();
+</script>
+
+<script>
+(function initDiagramZoomLoupe(){
+  const ZOOM = 2.4;
+  const LENS_SIZE = 170;
+  const lens = document.createElement('div');
+  lens.id = 'wtZoomLens';
+  document.body.appendChild(lens);
+
+  const lb = document.createElement('div');
+  lb.id = 'wtImgLightbox';
+  lb.innerHTML = '<button type="button" id="wtImgLbClose" aria-label="Close">✕</button><img id="wtImgLbPic" alt="Zoomed diagram">';
+  document.body.appendChild(lb);
+  const lbPic = lb.querySelector('#wtImgLbPic');
+  lb.querySelector('#wtImgLbClose').onclick = () => lb.classList.remove('open');
+  lb.addEventListener('click', (e) => { if (e.target === lb) lb.classList.remove('open'); });
+
+  function isDiagramImg(el){
+    if (!el || el.tagName !== 'IMG') return false;
+    if (el.id === 'wtImgLbPic') return false;
+    return Boolean(el.closest('#wtList, .q-card, #quizArea, #ttQBody'));
+  }
+
+  let activeImg = null;
+  let touchHoldTimer = null;
+  let touchActive = false;
+
+  function showLensAt(img, clientX, clientY, isTouch){
+    const rect = img.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
+    const y = Math.max(0, Math.min(rect.height, clientY - rect.top));
+    const bgW = rect.width * ZOOM;
+    const bgH = rect.height * ZOOM;
+    const bgX = -(x * ZOOM - LENS_SIZE / 2);
+    const bgY = -(y * ZOOM - LENS_SIZE / 2);
+
+    lens.style.backgroundImage = `url("${img.currentSrc || img.src}")`;
+    lens.style.backgroundSize = `${bgW}px ${bgH}px`;
+    lens.style.backgroundPosition = `${bgX}px ${bgY}px`;
+    // Keep lens slightly above finger on touch so thumb doesn't block zoomed area
+    const ly = isTouch ? Math.max(LENS_SIZE / 2 + 12, clientY - 95) : clientY;
+    const lx = Math.max(LENS_SIZE / 2 + 8, Math.min(window.innerWidth - LENS_SIZE / 2 - 8, clientX));
+    lens.style.left = lx + 'px';
+    lens.style.top = ly + 'px';
+    lens.style.display = 'block';
+  }
+
+  function hideLens(){
+    lens.style.display = 'none';
+    activeImg = null;
+    touchActive = false;
+  }
+
+  // Desktop mouse hover/move
+  document.addEventListener('mousemove', (e) => {
+    if (isDiagramImg(e.target)){
+      activeImg = e.target;
+      showLensAt(e.target, e.clientX, e.clientY, false);
+    } else if (!touchActive && lens.style.display !== 'none'){
+      hideLens();
+    }
+  });
+  document.addEventListener('mouseleave', hideLens);
+
+  // Mobile touch hold + slide
+  document.addEventListener('touchstart', (e) => {
+    if (!isDiagramImg(e.target) || !e.touches.length) return;
+    const img = e.target;
+    const t = e.touches[0];
+    clearTimeout(touchHoldTimer);
+    touchHoldTimer = setTimeout(() => {
+      touchActive = true;
+      activeImg = img;
+      showLensAt(img, t.clientX, t.clientY, true);
+    }, 160);
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (e) => {
+    if (!touchActive || !activeImg || !e.touches.length) {
+      clearTimeout(touchHoldTimer);
+      return;
+    }
+    const t = e.touches[0];
+    e.preventDefault();
+    showLensAt(activeImg, t.clientX, t.clientY, true);
+  }, { passive: false });
+
+  document.addEventListener('touchend', () => {
+    clearTimeout(touchHoldTimer);
+    if (touchActive) hideLens();
+  });
+  document.addEventListener('touchcancel', () => {
+    clearTimeout(touchHoldTimer);
+    hideLens();
+  });
+
+  // Tap/Click opens crisp full lightbox view
+  document.addEventListener('click', (e) => {
+    if (!isDiagramImg(e.target)) return;
+    lbPic.src = e.target.currentSrc || e.target.src;
+    lb.classList.add('open');
+    hideLens();
+  });
 })();
 </script>
 </body>
