@@ -2439,20 +2439,20 @@ function copyProAccount(){
 let WT_DATA = null;
 const WT_BY_SUB = {};
 const WT_FILES = {
-  physics: [
+  'physics': [
     './wt_physics_part1.json',
     './wt_physics_part2.json',
     './wt_physics_part3.json',
     './wt_physics_part4.json',
     './wt_physics_part5.json'
   ],
-  chemistry: [
+  'chemistry': [
     './wt_chemistry_part1.json',
     './wt_chemistry_part2.json',
     './wt_chemistry_part3.json',
     './wt_chemistry_part4.json'
   ],
-  biology: [
+  'biology': [
     './wt_biology_part1.json',
     './wt_biology_part2.json',
     './wt_biology_part3.json',
@@ -2728,8 +2728,13 @@ function renderWalkthroughs(){
     const isOpen = !!WT_OPEN[it.id];
     const WT_REQUIRE_PRO = false; // Flip to true later to re-enable Pro gating on walkthrough markings
     const unlocked = !WT_REQUIRE_PRO || !!PRO_ACTIVE || !!it.is_free_preview;
-    const stepsHtml = (it.steps || []).map(st => {
-      const rawDetail = String(st.detail || '');
+    const rawStepsArr = Array.isArray(it.steps) ? it.steps : (it.steps ? [it.steps] : []);
+    const isCharSplit = rawStepsArr.length > 5 && rawStepsArr.every(x => typeof x === 'string') && (rawStepsArr.reduce((a, b) => a + b.length, 0) / rawStepsArr.length) <= 2;
+    const normSteps = isCharSplit ? rawStepsArr.join('').split(/\n{2,}/).map(s => s.trim()).filter(Boolean) : rawStepsArr;
+    const stepsHtml = normSteps.map(st => {
+      const isObj = st && typeof st === 'object';
+      const stLabel = isObj ? String(st.label || '') : '';
+      const rawDetail = isObj ? String(st.detail || '') : String(st || '');
       const bulbIdx = rawDetail.indexOf('💡');
       let ansPart = rawDetail;
       let tipPart = '';
@@ -2737,18 +2742,19 @@ function renderWalkthroughs(){
         ansPart = rawDetail.slice(0, bulbIdx).trim();
         tipPart = rawDetail.slice(bulbIdx + 2).trim();
       }
-      const mk = Number(st.marks);
+      const mk = isObj ? Number(st.marks) : 0;
       const mkBadge = (mk > 0) ? `<span class="badge pro" style="white-space:nowrap; flex-shrink:0;">+${mk}</span>` : '';
+      if (!stLabel && !ansPart && !tipPart) return '';
       return `
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:10px 12px; border-radius:9px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08); box-sizing:border-box; max-width:100%; min-width:0;">
         <div style="flex:1 1 0%; min-width:0; max-width:100%; overflow-wrap:break-word; word-wrap:break-word;">
-          <div style="font-weight:700; font-size:13.5px; color:var(--text); line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere;">${colorizeSubQHtml(renderMathHtml(st.label))}</div>
-          ${ansPart ? `<div style="font-size:13.5px; color:rgba(255,255,255,.88); margin-top:5px; line-height:1.85; overflow-wrap:anywhere; box-sizing:border-box; max-width:100%;">${renderWtAnsHtml(ansPart)}</div>` : ''}
+          ${stLabel ? `<div style="font-weight:700; font-size:13.5px; color:var(--text); line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere;">${colorizeSubQHtml(renderMathHtml(stLabel))}</div>` : ''}
+          ${ansPart ? `<div style="font-size:13.5px; color:rgba(255,255,255,.88); margin-top:${stLabel ? '5px' : '0'}; line-height:1.85; overflow-wrap:anywhere; box-sizing:border-box; max-width:100%;">${renderWtAnsHtml(ansPart)}</div>` : ''}
           ${tipPart ? `<div style="font-size:12.8px; color:var(--muted); margin-top:7px; padding:6px 10px; border-radius:7px; background:rgba(250,204,21,.06); border-left:2.5px solid rgba(250,204,21,.45); line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; box-sizing:border-box; max-width:100%;">💡 ${renderMathHtml(tipPart)}</div>` : ''}
         </div>
         ${mkBadge}
       </div>`;
-    }).join('') + moreBtn;
+    }).join('');
 
     const elimHtml = (it.type === 'mcq' && Array.isArray(it.option_eliminations) && it.option_eliminations.length)
       ? `<div style="margin-top:10px;">
@@ -2808,7 +2814,7 @@ function renderWalkthroughs(){
         </div>
         ${bodyReveal}
       </div>`;
-  }).join('');
+  }).join('') + moreBtn;
 }
 
 async function loadProView(){
