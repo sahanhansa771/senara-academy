@@ -23,6 +23,8 @@ import db
 load_dotenv()
 
 GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or "").strip()
+GEMINI_PROXY_URL = (os.getenv("GEMINI_PROXY_URL") or "").strip()
+GEMINI_PROXY_SECRET = (os.getenv("GEMINI_PROXY_SECRET") or "").strip()
 ADMIN_SECRET = (os.getenv("ADMIN_SECRET") or "").strip()
 TEACHER_SECRET = (os.getenv("TEACHER_SECRET") or "").strip()
 TEACHER_INVITE_CODE = (os.getenv("TEACHER_INVITE_CODE") or "").strip()
@@ -155,24 +157,34 @@ CURRICULUM = {
 
 
 async def call_gemini(prompt: str, image_bytes: Optional[bytes] = None, image_mime: str = "image/jpeg", json_mode: bool = False, max_tokens: int = 2600) -> str:
-    if not GEMINI_API_KEY:
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY is not configured on the server.")
+    if not GEMINI_PROXY_URL and not GEMINI_API_KEY:
+        raise HTTPException(status_code=500, detail="Neither GEMINI_PROXY_URL nor GEMINI_API_KEY is configured on the server.")
     parts: List[Dict[str, Any]] = [{"text": prompt}]
     if image_bytes:
         parts.append({"inline_data": {"mime_type": image_mime, "data": base64.b64encode(image_bytes).decode("ascii")}})
 
-    models = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3-flash-preview"]
+    models = ["gemini-3-flash-preview", "gemini-3.1-flash-lite-preview", "gemini-flash-lite-latest"]
     last_err = ""
     async with httpx.AsyncClient(timeout=45.0) as client:
         for m in models:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={GEMINI_API_KEY}"
             gen_cfg: Dict[str, Any] = {"temperature": 0.4, "maxOutputTokens": max_tokens}
             if "gemini-3" in m:
                 gen_cfg["thinkingConfig"] = {"thinkingLevel": "minimal"}
             if json_mode:
                 gen_cfg["responseMimeType"] = "application/json"
+
+            payload: Dict[str, Any] = {"contents": [{"parts": parts}], "generationConfig": gen_cfg}
+            headers: Dict[str, str] = {"Content-Type": "application/json"}
+            if GEMINI_PROXY_URL:
+                url = GEMINI_PROXY_URL
+                payload["model"] = m
+                if GEMINI_PROXY_SECRET:
+                    headers["X-Proxy-Secret"] = GEMINI_PROXY_SECRET
+            else:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={GEMINI_API_KEY}"
+
             try:
-                r = await client.post(url, json={"contents": [{"parts": parts}], "generationConfig": gen_cfg})
+                r = await client.post(url, json=payload, headers=headers)
                 if r.status_code in (400, 404, 429, 503):
                     last_err = f"{m} HTTP {r.status_code}"
                     continue
@@ -308,7 +320,7 @@ def health():
         "postgres": db.is_postgres(),
         "teacher_code_required": True,
         "admin_configured": bool(ADMIN_SECRET),
-        "gemini_configured": bool(GEMINI_API_KEY),
+        "gemini_configured": bool(GEMINI_PROXY_URL or GEMINI_API_KEY),
         "telegram_storage_ready": bool(TG_BOT_TOKEN and TG_STORAGE_CHANNEL),
     }
 
@@ -1129,7 +1141,7 @@ async def upload_lesson(
     source_type = "url"
 
     ai_summary = ""
-    if generate_ai_summary.lower() == "true" and GEMINI_API_KEY:
+    if generate_ai_summary.lower() == "true" and (GEMINI_PROXY_URL or GEMINI_API_KEY):
         try:
             ai_summary = await call_gemini(
                 f"""Create a crisp 3-bullet Sri Lankan {exam_level} {subject} lesson study summary in natural Sinhala for students watching this recorded class.
