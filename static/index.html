@@ -629,7 +629,7 @@ main { min-width: 0; max-width: 100%; }
     <button type="button" class="sidebar-toggle-btn" id="sidebarHideBtn" title="Menu හංගන්න" onclick="toggleSidebar(true)" aria-label="Hide sidebar">◀</button>
   </div>
   <button class="nav-btn active" data-view="home" onclick="go('home')"><span class="ico">☀️</span><span data-i18n="nav_home">අද</span></button>
-  <button class="nav-btn" data-view="quiz" onclick="go('quiz')"><span class="ico">⚡</span><span data-i18n="nav_quiz">ප්‍රශ්න</span></button>
+  <button class="nav-btn" data-view="quiz" onclick="go('quiz')"><span class="ico">⚡</span><span data-i18n="nav_quiz">අනුමාන ප්‍රශ්න</span></button>
   <button class="nav-btn" data-view="timer" onclick="go('timer')"><span class="ico">⏱️</span><span data-i18n="nav_timer">කාල පුහුණුව</span></button>
   <button class="nav-btn" data-view="walkthrough" onclick="go('walkthrough')"><span class="ico">🧭</span><span data-i18n="nav_walkthrough">වෙන් කළ ප්‍රශ්න</span></button>
   <button class="nav-btn" data-view="papers" onclick="go('papers')"><span class="ico">📄</span><span data-i18n="nav_papers">ප්‍රශ්න පත්‍ර</span></button>
@@ -1645,7 +1645,7 @@ function tt(si, en){ return (typeof LANG !== 'undefined' && LANG === 'en') ? en 
 const I18N = {
   si: {
     greet_sub:'සුභ දවසක්',
-    nav_home:'අද', nav_quiz:'ප්‍රශ්න', nav_papers:'ප්‍රශ්න පත්‍ර', nav_books:'පොත්', nav_timer:'කාල පුහුණුව', nav_desk:'මේසය', nav_plan:'සැලැස්ම', nav_mistakes:'වැරදුණු ප්‍රශ්න', nav_top:'ප්‍රගතිය', nav_lessons:'පාඩම්', nav_teacher:'ගුරු',
+    nav_home:'අද', nav_quiz:'අනුමාන ප්‍රශ්න', nav_papers:'ප්‍රශ්න පත්‍ර', nav_books:'පොත්', nav_timer:'කාල පුහුණුව', nav_desk:'මේසය', nav_plan:'සැලැස්ම', nav_mistakes:'වැරදුණු ප්‍රශ්න', nav_top:'ප්‍රගතිය', nav_lessons:'පාඩම්', nav_teacher:'ගුරු',
     slip_kicker:'අද දවසේ අභියෝගය', slip_title:'අද ප්‍රශ්න 5ක්', slip_desc:'වේගයෙන් ප්‍රශ්න 5ක් කරලා බලන්න — අවසානයේ WhatsApp Score Card එකක් share කරන්න!', slip_btn:'පටන් ගන්න', pick_sub:'විෂයක් තෝරලා දැන්ම පුහුණු වෙන්න',
     pp_sub:'විභාගය සහ විෂය තෝරා PDF download කරගන්න',
     tt_title:'⏱️ Paper Timing Training (Exam Simulator)', tt_sub:'විභාගය, විෂය සහ Paper වර්ගය තෝරා Fullscreen කාල පුහුණුව අරඹන්න',
@@ -1699,6 +1699,7 @@ function setLang(l){
 const _TR_CACHE_KEY = 'senara_en_tr_cache_v1';
 const _STATIC_EN_MAP = {
   'අද': 'Today',
+  'අනුමාන ප්‍රශ්න': 'Model Questions',
   'ප්‍රශ්න': 'Quiz',
   'කාල පුහුණුව': 'Timed Practice',
   'වෙන් කළ ප්‍රශ්න': 'Past Papers by Unit',
