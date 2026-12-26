@@ -1681,7 +1681,7 @@ main { min-width: 0; max-width: 100%; }
 <script>
 const IS_CAPACITOR = !!(window.Capacitor || location.protocol === 'capacitor:' || location.protocol === 'file:' || (location.hostname === 'localhost' && !location.port));
 const IS_LOCAL = !IS_CAPACITOR && (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname.endsWith('.onrender.com'));
-const API_BASE = new URLSearchParams(location.search).get('api') || localStorage.getItem('senara_academy_api') || (IS_LOCAL ? '' : 'https://senara-academy.onrender.com');
+const API_BASE = new URLSearchParams(location.search).get('api') || localStorage.getItem('senara_academy_api') || (IS_LOCAL ? '' : 'https://senara-bank.duckdns.org:8443');
 const STUDENT_KEY = localStorage.getItem('senara_stu_key') || (() => { const k = 'stu_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('senara_stu_key', k); return k; })();
 
 let BANK = [];
