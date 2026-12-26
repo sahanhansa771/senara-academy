@@ -1627,17 +1627,64 @@ function setLang(l){
   renderHomeSubjects();
   renderFacts();
   if (typeof fillSubTopics === 'function') try{ fillSubTopics(); }catch(_){}
-  if ($('view-papers') && $('view-papers').classList.contains('active')) loadPastPapers();
-  if ($('view-books') && $('view-books').classList.contains('active')) loadResourceBooks();
   if ($('view-timer') && $('view-timer').classList.contains('active')){ populateTtPaperTypes(); }
   if (ACTIVE_QS && ACTIVE_QS.length && Q_IDX < ACTIVE_QS.length && $('view-quiz') && $('view-quiz').classList.contains('active')) renderQ();
-  if (l === 'en') scheduleLiveTranslate();
-  else restoreOrigSinhala();
+  if (l === 'en') {
+    clearTimeout(_trTimer);
+    runLiveTranslate();
+  } else {
+    clearTimeout(_trTimer);
+    restoreOrigSinhala();
+  }
 }
 
 const _TR_CACHE_KEY = 'senara_en_tr_cache_v1';
-let _TR_CACHE = {};
-try{ _TR_CACHE = JSON.parse(localStorage.getItem(_TR_CACHE_KEY) || '{}') || {}; }catch(_){ _TR_CACHE = {}; }
+const _STATIC_EN_MAP = {
+  'අද': 'Today',
+  'ප්‍රශ්න': 'Quiz',
+  'කාල පුහුණුව': 'Timed Practice',
+  'වෙන් කළ ප්‍රශ්න': 'Past Papers by Unit',
+  'ප්‍රශ්න පත්‍ර': 'Past Papers',
+  'පොත්': 'Books',
+  'පාඩම්': 'Lessons',
+  'මේසය': 'Study Desk',
+  'සැලැස්ම': 'Plan',
+  'වැරදුණු ප්‍රශ්න': 'Mistakes',
+  'ප්‍රගතිය': 'Progress',
+  'ගුරු': 'Teacher',
+  'විෂය (Subject)': 'Subject',
+  'ඒකකය (Unit)': 'Unit',
+  'වර්ගය (Type)': 'Type',
+  'වර්ෂය (Year)': 'Year',
+  'සියලුම විෂයන් (All Subjects)': 'All Subjects',
+  'සියලුම ඒකක (All Units)': 'All Units',
+  'සියල්ල (All)': 'All',
+  'සියලුම වර්ෂ (All Years)': 'All Years',
+  '⚡ ප්‍රශ්න 5ක් පටන් ගන්න': '⚡ Start 5 Questions',
+  '⚡ තව ප්‍රශ්න 5ක්': '⚡ 5 More Questions',
+  'පාඩම් අනුව වෙන් කළ ප්‍රශ්න + පියවරෙන් පියවර ලකුණු දෙන ක්‍රමය': 'Unit-wise past paper questions + step-by-step marking scheme',
+  '🧭 වෙන් කළ ප්‍රශ්න': '🧭 Questions by Unit',
+  '🧭 පාඩම් අනුව වෙන් කළ ප්‍රශ්න සොයාගන්නේ කොහොමද?': '🧭 How to find unit-wise questions?',
+  '📝 මුළු කාලය (Paper Time)': '📝 Total Paper Time',
+  '⏭️ ඊළඟ ප්‍රශ්නය': '⏭️ Next Question',
+  '🏁 අවසන් කරන්න (Finish)': '🏁 Finish',
+  '🟢 කාලය තුළ පිළිතුරු සපයන්න': '🟢 Answer within time',
+  '⏳ අඩක් කාලය අවසන්!': '⏳ Half time elapsed!',
+  '⚠️ කාලය ඉවර වෙන්න ළඟයි!': '⚠️ Time almost up!',
+  'ප්‍රශ්න ප්‍රගතිය (Progress)': 'Question Progress',
+  'මේ filter එකට ප්‍රශ්න තවම නැත.': 'No questions for this filter yet.',
+  '⏳ ප්‍රශ්න load වෙමින්...': '⏳ Loading questions...',
+  'සුභ දවසක්': 'Good day',
+  'ඔබේ නම': 'Your Name',
+  'විෂය': 'Subject',
+  'ඒකකය / පාඩම': 'Unit / Lesson',
+  'පිළිතුර': 'Answer'
+};
+let _TR_CACHE = { ..._STATIC_EN_MAP };
+try{
+  const _savedTr = JSON.parse(localStorage.getItem(_TR_CACHE_KEY) || '{}') || {};
+  _TR_CACHE = { ..._STATIC_EN_MAP, ..._savedTr };
+}catch(_){}
 const _ORIG_TEXT_NODES = new WeakMap();
 const _ORIG_PH_ATTRS = new WeakMap();
 let _trTimer = null;
@@ -1662,7 +1709,7 @@ function restoreOrigSinhala(){
 function scheduleLiveTranslate(){
   if (typeof LANG === 'undefined' || LANG !== 'en') return;
   clearTimeout(_trTimer);
-  _trTimer = setTimeout(runLiveTranslate, 180);
+  _trTimer = setTimeout(runLiveTranslate, 40);
 }
 
 async function runLiveTranslate(){
@@ -1702,23 +1749,38 @@ async function runLiveTranslate(){
     });
   }
 
-  const batch = Array.from(toFetch).slice(0, 35);
-  if (!batch.length) return;
+  const allArr = Array.from(toFetch);
+  if (!allArr.length) return;
+  const CHUNK = 60;
+  const chunks = [];
+  for (let i = 0; i < Math.min(allArr.length, 180); i += CHUNK){
+    chunks.push(allArr.slice(i, i + CHUNK));
+  }
   _trBusy = true;
   try{
-    const data = await apiJson('/api/translate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ texts: batch, target: 'en' })
-    });
-    const trs = data.translations || [];
-    batch.forEach((orig, idx) => {
-      if (trs[idx] && trs[idx].trim()) _TR_CACHE[orig] = trs[idx].trim();
-    });
+    await Promise.all(chunks.map(async (batch) => {
+      const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      const tId = ctrl ? setTimeout(() => ctrl.abort(), 2500) : null;
+      try{
+        const data = await apiJson('/api/translate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ texts: batch, target: 'en' }),
+          ...(ctrl ? { signal: ctrl.signal } : {})
+        });
+        const trs = data.translations || [];
+        batch.forEach((orig, idx) => {
+          if (trs[idx] && trs[idx].trim()) _TR_CACHE[orig] = trs[idx].trim();
+        });
+      }catch(_){}
+      finally{ if (tId) clearTimeout(tId); }
+    }));
     try{
       const keys = Object.keys(_TR_CACHE);
-      if (keys.length > 500){
-        for (const k of keys.slice(0, keys.length - 400)) delete _TR_CACHE[k];
+      if (keys.length > 2000){
+        for (const k of keys.slice(0, keys.length - 1600)){
+          if (!_STATIC_EN_MAP[k]) delete _TR_CACHE[k];
+        }
       }
       localStorage.setItem(_TR_CACHE_KEY, JSON.stringify(_TR_CACHE));
     }catch(_){}
@@ -1731,13 +1793,13 @@ async function runLiveTranslate(){
   }catch(_){}
   finally{
     _trBusy = false;
-    if (toFetch.size > 35 && LANG === 'en') scheduleLiveTranslate();
+    if (allArr.length > 180 && LANG === 'en') scheduleLiveTranslate();
   }
 }
 
 (function initTranslateObserver(){
   const obs = new MutationObserver(() => {
-    if (typeof LANG !== 'undefined' && LANG === 'en') scheduleLiveTranslate();
+    if (typeof LANG !== 'undefined' && LANG === 'en' && !_trBusy) scheduleLiveTranslate();
   });
   const mainEl = document.querySelector('main');
   if (mainEl) obs.observe(mainEl, { childList: true, subtree: true, characterData: true });
@@ -1917,7 +1979,7 @@ async function startAiQuiz(targetCnt = 5){
   if ((document.getElementById('lvlSel')?.value || 'AL').toUpperCase() !== 'AL'){ syncQuizAlGate(); go('quiz'); return; }
   const { sub, top } = getSelectedSubTopic();
   const st = document.getElementById('qStatus');
-  st.textContent = '';
+  st.textContent = '⏳ Loading...';
   document.getElementById('scoreArea').style.display = 'none';
   try{
     const topicName = LANG === 'en' ? (top ? (top.name || top.nameSi) : 'General') : (top ? (top.nameSi || top.name) : 'General');
@@ -1962,9 +2024,7 @@ async function startAiQuiz(targetCnt = 5){
       renderHomeSubjects();
       refreshLiveBank();
     }
-    st.textContent = (d.source === 'vm_bank')
-      ? tt('⚡ Clean Bank ප්‍රශ්න (0 API Calls)', '⚡ Clean Bank Questions (0 API Calls)')
-      : tt('✨ Live AI ප්‍රශ්න (Bank එකටත් save වුණා)', '✨ Live AI Questions (Saved to Bank)');
+    st.textContent = '';
     renderQ();
   }catch(e){ st.textContent = '⚠️ ' + e.message; }
 }
